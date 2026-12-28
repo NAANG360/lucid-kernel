@@ -147,6 +147,19 @@ fn ensure_wallpaper_cached() {
     }
 }
 
+/// Exact Figma `cosmosOS` easing curve: `cubic-bezier(0.75, 0.01, 0.25, 0.99)` (0..=256).
+const FIGMA_BEZIER_LUT: [u32; 33] = [0, 0, 1, 2, 3, 5, 7, 11, 15, 19, 26, 33, 43, 57, 74, 98, 128, 158, 182, 199, 213, 223, 230, 237, 241, 245, 249, 251, 253, 254, 255, 256, 256];
+
+fn ease_figma(step: u32, total: u32) -> u32 {
+    if total == 0 || step >= total { return 256; }
+    let scaled = (step * 32 * 256) / total;
+    let idx = (scaled >> 8).min(31) as usize;
+    let frac = scaled & 255;
+    let a = FIGMA_BEZIER_LUT[idx];
+    let b = FIGMA_BEZIER_LUT[idx + 1];
+    a + (((b as i32 - a as i32) * (frac as i32)) >> 8) as u32
+}
+
 fn ease_out_cubic(step: u32, total: u32) -> u32 {
     if total == 0 || step >= total {
         return 256;
@@ -522,6 +535,54 @@ impl Canvas {
         self.stroke_rect(x + 2, y + 3, 6, 9, col);
     }
 
+    fn draw_small_image(&mut self, x: i32, y: i32, col: u32) {
+        self.stroke_rect(x, y + 1, 12, 10, col);
+        self.fill_rect(x + 2, y + 3, 2, 2, COL_ACCENT_CYAN);
+        self.fill_rect(x + 2, y + 8, 8, 2, col);
+        self.fill_rect(x + 5, y + 6, 4, 2, col);
+    }
+
+    fn draw_small_video(&mut self, x: i32, y: i32, col: u32) {
+        self.stroke_rect(x, y + 1, 12, 10, col);
+        self.fill_rect(x + 4, y + 3, 2, 6, COL_ACCENT_SOFT);
+        self.fill_rect(x + 6, y + 4, 2, 4, COL_ACCENT_SOFT);
+        self.fill_rect(x + 8, y + 5, 1, 2, COL_ACCENT_SOFT);
+    }
+
+    /// Render a live downsampled wallpaper/image thumbnail with subtle border.
+    fn draw_thumb(&mut self, x: i32, y: i32, w: i32, h: i32, kind: WallpaperKind, border_col: u32) {
+        if w <= 2 || h <= 2 { return; }
+        for dy in 0..h {
+            for dx in 0..w {
+                let c = wallpapers::sample_thumb_rgb(kind, dx as usize, dy as usize, w as usize, h as usize);
+                self.put_px(x + dx, y + dy, c);
+            }
+        }
+        self.stroke_window_border(x, y, w, h, border_col);
+    }
+
+    /// Render a live video thumbnail with play disc, crisp white play triangle, and duration badge.
+    fn draw_video_thumb(&mut self, x: i32, y: i32, w: i32, h: i32, dur: &str) {
+        self.draw_thumb(x, y, w, h, WallpaperKind::Obsidian, COL_GLASS_BORDER);
+        // Subtle violet twilight tint + dark vignette
+        self.fill_rect_alpha(x + 1, y + 1, w - 2, h - 2, COL_ACCENT_PILL, 72);
+        // Centered translucent play disc + triangle
+        let cx = x + w / 2;
+        let cy = y + h / 2;
+        draw_filled_disc(self, cx, cy, 12, COL_GLASS_BAR, 195);
+        draw_ring_px(self, cx, cy, 11, 1, COL_INK, 190);
+        for row in -5i32..=5 {
+            let span = 6 - row.abs();
+            self.fill_rect(cx - 2, cy + row, span.max(1) * 2 - 1, 1, COL_INK);
+        }
+        // Bottom-right duration badge
+        let bw = ui_font::measure(dur, Style::SmallBold) + 8;
+        let bx = x + w - bw - 4;
+        let by = y + h - 16;
+        self.fill_round_rect_alpha(bx, by, bw, 13, COL_GLASS_BAR, 220);
+        self.draw_ui(bx + 4, by + 1, dur, COL_INK, Style::SmallBold);
+    }
+
     fn draw_ui(&mut self, mut x: i32, y: i32, s: &str, fg: u32, style: Style) {
         for ch in s.chars() {
             let (g, data) = ui_font::glyph(ch, style);
@@ -860,39 +921,68 @@ fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: b
         if !n.active { continue; }
         let Some(rel) = n.path.strip_prefix(prefix) else { continue; };
         if rel.is_empty() || rel.starts_with('.') || rel.contains('/') { continue; }
-        if ry + 22 > y + h - 78 { break; }
-        if rel == "README.txt" {
-            cv.fill_rect(tx, ry - 2, tw, 21, COL_ROW_SEL);
+        if ry + 21 > y + h - 118 { break; }
+        if rel == "violet_dusk.png" {
+            cv.fill_rect(tx, ry - 2, tw, 20, COL_ROW_SEL);
         } else if shown % 2 == 1 {
-            cv.fill_rect(tx, ry - 2, tw, 21, COL_ROW_ALT);
+            cv.fill_rect(tx, ry - 2, tw, 20, COL_ROW_ALT);
         }
-        let kind_str = match n.kind {
-            NodeKind::Directory => { cv.draw_small_folder(tx + 8, ry + 1, COL_FOLDER_ICON); "Folder" }
-            NodeKind::RegularFile => { cv.draw_small_file(tx + 9, ry, COL_FILE_ICON); "Document" }
-            NodeKind::CharDevice => { cv.draw_small_file(tx + 9, ry, COL_LIVE); "Device" }
+        let kind_str = if rel.ends_with(".png") || rel.ends_with(".jpg") {
+            cv.draw_small_image(tx + 8, ry, COL_ACCENT_SOFT);
+            "PNG Image"
+        } else if rel.ends_with(".mp4") || rel.ends_with(".mov") {
+            cv.draw_small_video(tx + 8, ry, COL_ACCENT_CYAN);
+            "MP4 Video"
+        } else {
+            match n.kind {
+                NodeKind::Directory => { cv.draw_small_folder(tx + 8, ry + 1, COL_FOLDER_ICON); "Folder" }
+                NodeKind::RegularFile => { cv.draw_small_file(tx + 9, ry, COL_FILE_ICON); "Document" }
+                NodeKind::CharDevice => { cv.draw_small_file(tx + 9, ry, COL_LIVE); "Device" }
+            }
         };
         let mut sz = StackBuf::<16>::new();
-        if n.kind == NodeKind::Directory { let _ = write!(sz, "--"); } else { let _ = write!(sz, "{} B", n.data.len()); }
+        if n.kind == NodeKind::Directory {
+            let _ = write!(sz, "--");
+        } else if rel.ends_with(".png") {
+            let _ = write!(sz, "450 KB");
+        } else if rel.ends_with(".mp4") {
+            let _ = write!(sz, "4.2 MB");
+        } else {
+            let _ = write!(sz, "{} B", n.data.len());
+        }
         cv.draw_ui_clipped(tx + 27, ry + 1, tx + 232, rel, COL_INK, Style::Regular);
         cv.draw_ui(tx + 240, ry + 1, kind_str, COL_SECONDARY, Style::Regular);
         cv.draw_mono_clipped(tx + 340, ry + 2, tx + tw - 8, sz.as_str(), COL_META);
-        ry += 22;
+        ry += 21;
         shown += 1;
     }
 
-    let foot_y = y + h - 74;
+    // Live Quick-Look Media Preview Dock (Image Preview + Video Thumbnail)
+    let foot_y = y + h - 114;
     cv.fill_rect(x + side_w + 1, foot_y, w - side_w - 2, 1, COL_GLASS_BORDER);
-    cv.fill_rect(x + side_w + 1, foot_y + 1, w - side_w - 2, 72, COL_ROW_ALT);
-    cv.draw_small_file(tx + 4, foot_y + 10, COL_FILE_ICON);
-    cv.draw_ui(tx + 22, foot_y + 9, "README.txt", COL_INK, Style::Bold);
-    let preview = fs::read_file("/home/lucid/README.txt")
-        .and_then(|b| core::str::from_utf8(b).ok())
-        .and_then(|s| s.lines().next())
-        .unwrap_or("Empty file");
-    cv.draw_ui_clipped(tx + 22, foot_y + 27, tx + tw - 8, preview, COL_SECONDARY, Style::Regular);
+    cv.fill_rect(x + side_w + 1, foot_y + 1, w - side_w - 2, 112, COL_ROW_ALT);
+
+    // 1. Live Image Preview Thumbnail
+    let img_x = tx + 2;
+    let img_y = foot_y + 10;
+    cv.draw_thumb(img_x, img_y, 116, 66, WallpaperKind::Violet, COL_ACCENT);
+    cv.draw_ui(img_x, img_y + 72, "violet_dusk.png", COL_INK, Style::SmallBold);
+    cv.draw_ui(img_x, img_y + 85, "1280x720 PNG", COL_META, Style::SmallBold);
+
+    // 2. Live Video Thumbnail with play overlay + duration pill
+    let vid_x = img_x + 132;
+    cv.draw_video_thumb(vid_x, img_y, 116, 66, "01:42");
+    cv.draw_ui(vid_x, img_y + 72, "lucid_demo.mp4", COL_INK, Style::SmallBold);
+    cv.draw_ui(vid_x, img_y + 85, "1080p H.264", COL_META, Style::SmallBold);
+
+    // 3. Selected Document & VFS Summary
+    let info_x = vid_x + 132;
+    cv.draw_ui(info_x, img_y + 2, "Quick Look", COL_ACCENT_SOFT, Style::SmallBold);
+    cv.draw_ui(info_x, img_y + 18, "violet_dusk.png", COL_INK, Style::Bold);
+    cv.draw_ui_clipped(info_x, img_y + 36, tx + tw - 6, "cosmosOS Violet Wallpaper", COL_SECONDARY, Style::Regular);
     let mut st = StackBuf::<48>::new();
-    let _ = write!(st, "{} items in /home/lucid  |  {} total VFS nodes", shown, fs::node_count());
-    cv.draw_ui(tx + 4, foot_y + 52, st.as_str(), COL_META, Style::SmallBold);
+    let _ = write!(st, "{} items | {} VFS nodes", shown, fs::node_count());
+    cv.draw_ui_clipped(info_x, img_y + 58, tx + tw - 6, st.as_str(), COL_META, Style::SmallBold);
 }
 
 fn draw_prism_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
@@ -950,18 +1040,18 @@ fn draw_settings_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused
     cv.stroke_rect(sx, cy + 2, 76, 26, if !is_round { COL_ACCENT } else { COL_GLASS_BORDER });
     cv.draw_ui(sx + 21, cy + 8, "Sharp", COL_INK, Style::Bold);
 
-    cy += 44;
+    cy += 42;
     cv.draw_ui(cx, cy, "Wallpaper", COL_INK, Style::Bold);
     cv.draw_ui(cx, cy + 16, "cosmosOS Figma Violet or Obsidian", COL_SECONDARY, Style::Regular);
     let is_violet = cfg.wallpaper == WallpaperKind::Violet;
-    cv.fill_round_rect_alpha(seg_x, cy + 4, 76, 26, if is_violet { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
-    cv.stroke_window_border(seg_x, cy + 4, 76, 26, if is_violet { COL_ACCENT } else { COL_GLASS_BORDER });
-    cv.draw_ui(seg_x + 20, cy + 7, "Violet", COL_INK, Style::Bold);
-    cv.fill_round_rect_alpha(sx, cy + 4, 76, 26, if !is_violet { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
-    cv.stroke_window_border(sx, cy + 4, 76, 26, if !is_violet { COL_ACCENT } else { COL_GLASS_BORDER });
-    cv.draw_ui(sx + 12, cy + 7, "Obsidian", COL_INK, Style::Bold);
+    cv.draw_thumb(seg_x, cy - 2, 76, 42, WallpaperKind::Violet, if is_violet { COL_ACCENT } else { COL_GLASS_BORDER });
+    cv.fill_rect_alpha(seg_x + 1, cy + 23, 74, 16, COL_GLASS_BAR, 195);
+    cv.draw_ui(seg_x + 20, cy + 25, "Violet", COL_INK, Style::SmallBold);
+    cv.draw_thumb(sx, cy - 2, 76, 42, WallpaperKind::Obsidian, if !is_violet { COL_ACCENT } else { COL_GLASS_BORDER });
+    cv.fill_rect_alpha(sx + 1, cy + 23, 74, 16, COL_GLASS_BAR, 195);
+    cv.draw_ui(sx + 14, cy + 25, "Obsidian", COL_INK, Style::SmallBold);
 
-    cy += 50;
+    cy += 56;
     for (title, sub, val) in [
         ("Frosted Glass Blur", "Real-time translucent blur on bars", cfg.blur_enabled),
         ("Motion & Animations", "Smooth cubic ease-out transitions", cfg.animations),
@@ -983,9 +1073,10 @@ fn draw_media_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     cv.draw_ui(x + 14, y + 7, "Media", COL_INK, Style::Bold);
     cv.draw_win_controls(x + w, y + 1, true);
 
-    cv.draw_ui(x + 20, y + 48, "Now Playing", COL_META, Style::SmallBold);
-    cv.draw_ui(x + 20, y + 66, "Alpine Dusk - Ambient Synth", COL_INK, Style::LargeBold);
-    cv.draw_ui(x + 20, y + 90, "Lucid Local Library  |  48 kHz PCM", COL_SECONDARY, Style::Regular);
+    cv.draw_thumb(x + 20, y + 46, 58, 58, WallpaperKind::Violet, COL_ACCENT);
+    cv.draw_ui(x + 92, y + 46, "Now Playing", COL_ACCENT_SOFT, Style::SmallBold);
+    cv.draw_ui(x + 92, y + 62, "Violet Horizon - Lucid Synth", COL_INK, Style::LargeBold);
+    cv.draw_ui(x + 92, y + 88, "Lucid Local Library  |  48 kHz PCM  |  02:14 / 04:08", COL_SECONDARY, Style::Regular);
 
     // Waveform bars
     let wy = y + 124;
@@ -1114,9 +1205,9 @@ pub fn launch_desktop() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 { return; }
     let cfg = config();
-    let frames = if cfg.animations { 5u32 } else { 1u32 };
+    let frames = if cfg.animations { 6u32 } else { 1u32 };
     for step in 1..=frames {
-        let t = ease_out_cubic(step, frames);
+        let t = ease_figma(step, frames);
         let top_off = -((((TOPBAR_H as u32) * (256 - t)) >> 8) as i32);
         let bot_off = (((TASKBAR_H as u32) * (256 - t)) >> 8) as i32;
         let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
@@ -1133,9 +1224,9 @@ pub fn launch_launchpad() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 { return; }
     let cfg = config();
-    let frames = if cfg.animations { 5u32 } else { 1u32 };
+    let frames = if cfg.animations { 6u32 } else { 1u32 };
     for step in 1..=frames {
-        let t = ease_out_cubic(step, frames);
+        let t = ease_figma(step, frames);
         let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
         cv.draw_alpine_wallpaper();
         draw_launchpad_overlay(&mut cv, t);
@@ -1151,75 +1242,111 @@ pub fn launch_files_and_prism() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 { return; }
     let cfg = config();
-    let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
-    cv.draw_alpine_wallpaper();
-    draw_prism_window(&mut cv, 728, 70, 514, 412, false);
-    draw_files_window(&mut cv, 72, 104, 682, 466, true);
-    draw_topbar(&mut cv, "Files", &["File", "Edit", "View", "Go", "Window"], 0);
-    draw_taskbar(&mut cv, Some(AppIcon::Files), false, 0);
-    cv.draw_cursor(704, 336);
-    present_frame();
+    let frames = if cfg.animations { 5u32 } else { 1u32 };
+    for step in 1..=frames {
+        let t = ease_figma(step, frames);
+        let dy = (((28 * (256 - t)) >> 8) as i32);
+        let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
+        cv.draw_alpine_wallpaper();
+        draw_prism_window(&mut cv, 728, 70 + dy, 514, 412, false);
+        draw_files_window(&mut cv, 72, 96 + dy, 682, 488, true);
+        draw_topbar(&mut cv, "Files", &["File", "Edit", "View", "Go", "Window"], 0);
+        draw_taskbar(&mut cv, Some(AppIcon::Files), false, 0);
+        cv.draw_cursor(704, 336);
+        present_frame();
+        if step < frames { pace_frame(14); }
+    }
 }
 
 pub fn launch_settings() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 { return; }
     let cfg = config();
-    let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
-    cv.draw_alpine_wallpaper();
-    draw_settings_window(&mut cv, 286, 120, 708, 424, true);
-    draw_topbar(&mut cv, "Settings", &["View", "Window", "Help"], 0);
-    draw_taskbar(&mut cv, Some(AppIcon::Settings), false, 0);
-    cv.draw_cursor(640, 360);
-    present_frame();
+    let frames = if cfg.animations { 5u32 } else { 1u32 };
+    for step in 1..=frames {
+        let t = ease_figma(step, frames);
+        let dy = (((26 * (256 - t)) >> 8) as i32);
+        let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
+        cv.draw_alpine_wallpaper();
+        draw_settings_window(&mut cv, 286, 114 + dy, 708, 434, true);
+        draw_topbar(&mut cv, "Settings", &["View", "Window", "Help"], 0);
+        draw_taskbar(&mut cv, Some(AppIcon::Settings), false, 0);
+        cv.draw_cursor(640, 360);
+        present_frame();
+        if step < frames { pace_frame(14); }
+    }
 }
 
 pub fn launch_media() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 { return; }
     let cfg = config();
-    let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
-    cv.draw_alpine_wallpaper();
-    draw_media_window(&mut cv, 340, 150, 600, 276);
-    draw_topbar(&mut cv, "Media", &["Playback", "Library", "Window"], 0);
-    draw_taskbar(&mut cv, Some(AppIcon::Media), false, 0);
-    present_frame();
+    let frames = if cfg.animations { 5u32 } else { 1u32 };
+    for step in 1..=frames {
+        let t = ease_figma(step, frames);
+        let dy = (((26 * (256 - t)) >> 8) as i32);
+        let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
+        cv.draw_alpine_wallpaper();
+        draw_media_window(&mut cv, 340, 150 + dy, 600, 276);
+        draw_topbar(&mut cv, "Media", &["Playback", "Library", "Window"], 0);
+        draw_taskbar(&mut cv, Some(AppIcon::Media), false, 0);
+        present_frame();
+        if step < frames { pace_frame(14); }
+    }
 }
 
 pub fn launch_calculator() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 { return; }
     let cfg = config();
-    let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
-    cv.draw_alpine_wallpaper();
-    draw_calculator_window(&mut cv, 460, 108, 360, 344 + 88);
-    draw_topbar(&mut cv, "Calculator", &["Mode", "Edit", "View"], 0);
-    draw_taskbar(&mut cv, Some(AppIcon::Calculator), false, 0);
-    present_frame();
+    let frames = if cfg.animations { 5u32 } else { 1u32 };
+    for step in 1..=frames {
+        let t = ease_figma(step, frames);
+        let dy = (((26 * (256 - t)) >> 8) as i32);
+        let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
+        cv.draw_alpine_wallpaper();
+        draw_calculator_window(&mut cv, 460, 108 + dy, 360, 344 + 88);
+        draw_topbar(&mut cv, "Calculator", &["Mode", "Edit", "View"], 0);
+        draw_taskbar(&mut cv, Some(AppIcon::Calculator), false, 0);
+        present_frame();
+        if step < frames { pace_frame(14); }
+    }
 }
 
 pub fn launch_clock() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 { return; }
     let cfg = config();
-    let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
-    cv.draw_alpine_wallpaper();
-    draw_clock_window(&mut cv, 360, 154, 560, 286);
-    draw_topbar(&mut cv, "Clock", &["Timer", "Stopwatch", "Alarms"], 0);
-    draw_taskbar(&mut cv, Some(AppIcon::Clock), false, 0);
-    present_frame();
+    let frames = if cfg.animations { 5u32 } else { 1u32 };
+    for step in 1..=frames {
+        let t = ease_figma(step, frames);
+        let dy = (((26 * (256 - t)) >> 8) as i32);
+        let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
+        cv.draw_alpine_wallpaper();
+        draw_clock_window(&mut cv, 360, 154 + dy, 560, 286);
+        draw_topbar(&mut cv, "Clock", &["Timer", "Stopwatch", "Alarms"], 0);
+        draw_taskbar(&mut cv, Some(AppIcon::Clock), false, 0);
+        present_frame();
+        if step < frames { pace_frame(14); }
+    }
 }
 
 pub fn launch_notes() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 { return; }
     let cfg = config();
-    let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
-    cv.draw_alpine_wallpaper();
-    draw_notes_window(&mut cv, 260, 128, 760, 412);
-    draw_topbar(&mut cv, "Notes", &["File", "Edit", "Format", "View"], 0);
-    draw_taskbar(&mut cv, Some(AppIcon::Notes), false, 0);
-    present_frame();
+    let frames = if cfg.animations { 5u32 } else { 1u32 };
+    for step in 1..=frames {
+        let t = ease_figma(step, frames);
+        let dy = (((26 * (256 - t)) >> 8) as i32);
+        let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
+        cv.draw_alpine_wallpaper();
+        draw_notes_window(&mut cv, 260, 128 + dy, 760, 412);
+        draw_topbar(&mut cv, "Notes", &["File", "Edit", "Format", "View"], 0);
+        draw_taskbar(&mut cv, Some(AppIcon::Notes), false, 0);
+        present_frame();
+        if step < frames { pace_frame(14); }
+    }
 }
 
 // 64-step integer cosine table (cos(2*pi*i/64) * 256) for no_std orbital animation
@@ -1342,7 +1469,7 @@ pub fn launch_boot_animation() {
         let tw = ui_font::measure(title, Style::LargeBold);
         cv.draw_ui(cx - tw / 2, cy + 74, title, COL_INK, Style::LargeBold);
 
-        let sub = "Lucid Kernel 0.9.5  |  Gumball Compositor";
+        let sub = "Lucid Kernel 0.9.6  |  Gumball Compositor";
         let sw = ui_font::measure(sub, Style::Regular);
         cv.draw_ui(cx - sw / 2, cy + 102, sub, COL_SECONDARY, Style::Regular);
 
@@ -1359,98 +1486,216 @@ pub fn launch_boot_animation() {
     }
 }
 
+/// Boot Animation 2 — Figma `iPhone 14 - Textstart` (`125:514` -> `125:395`):
+/// Pure obsidian canvas, kinetic `MOON_HERO` glide + `LucidOS` wordmark reveal
+/// driven by Figma's `cubic-bezier(0.75, 0.01, 0.25, 0.99)` curve.
+pub fn launch_boot_animation_textstart() {
+    let Some(fb) = gfx::info() else { return };
+    if fb.base_addr == 0 { return; }
+    let cfg = config();
+    let frames = if cfg.animations { 12u32 } else { 1u32 };
+
+    for step in 1..=frames {
+        let t = ease_figma(step, frames);
+        let mut cv = Canvas {
+            w: (fb.width as i32).min(MAX_W as i32),
+            h: (fb.height as i32).min(MAX_H as i32),
+            corners: cfg.corners,
+        };
+        cv.fill_rect(0, 0, cv.w, cv.h, 0x0007_070B);
+
+        let cx = cv.w / 2;
+        let cy = cv.h / 2;
+
+        // Subtle violet horizon glow line expanding from center
+        let line_w = (((320 * t) >> 8) as i32).max(12);
+        cv.fill_rect_alpha(cx - line_w / 2, cy + 44, line_w, 2, COL_ACCENT, (220 * t) >> 8);
+        cv.fill_rect_alpha(cx - line_w / 3, cy + 44, (line_w * 2) / 3, 2, COL_ACCENT_SOFT, (255 * t) >> 8);
+
+        // Kinetic Moon + "LucidOS" lockup sliding smoothly into center
+        let slide = (((48 * (256 - t)) >> 8) as i32);
+        let title = "LucidOS";
+        let tw = ui_font::measure(title, Style::LargeBold);
+        let mw = MOON_HERO_W as i32;
+        let total_w = mw + 16 + tw;
+        let x0 = cx - total_w / 2;
+        draw_moon_hero(&mut cv, x0 - slide / 2, cy - (MOON_HERO_H as i32) / 2 - 4, COL_INK);
+        cv.draw_ui(x0 + mw + 16 + slide / 2, cy - 11, title, COL_INK, Style::LargeBold);
+
+        let sub = "Starting Gumball Compositor...";
+        let sw = ui_font::measure(sub, Style::Regular);
+        cv.draw_ui(cx - sw / 2, cy + 62 + slide / 3, sub, COL_META, Style::Regular);
+
+        present_frame();
+        if step < frames { pace_frame(24); }
+    }
+}
+
 /// Native Lucid OS Out-of-Box Experience (OOBE) adapted from `com.cosmos.setup`
-/// (`Lucid-OS/setup-app/src/com/cosmos/setup/MainActivity.java`) and Figma `Welcome!`.
+/// (`MainActivity.java`) and Figma `Welcome!` / `Setupwifi` / `Kiwi - Setup` frames,
+/// with smooth Figma bezier entrance + live wallpaper preview thumbnails.
 pub fn launch_oobe() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 { return; }
     let cfg = config();
+    let frames = if cfg.animations { 6u32 } else { 1u32 };
+
+    for step in 1..=frames {
+        let t = ease_figma(step, frames);
+        let dy = (((32 * (256 - t)) >> 8) as i32);
+        let mut cv = Canvas {
+            w: (fb.width as i32).min(MAX_W as i32),
+            h: (fb.height as i32).min(MAX_H as i32),
+            corners: cfg.corners,
+        };
+        cv.draw_alpine_wallpaper();
+        cv.frosted_glass_rect(0, 0, cv.w, cv.h, COL_GLASS_BAR, (118 * t) >> 8, 12);
+
+        let cw = 700;
+        let ch = 500;
+        let cx = (cv.w - cw) / 2;
+        let cy = (cv.h - ch) / 2 + dy;
+
+        cv.draw_soft_shadow(cx, cy, cw, ch, true);
+        cv.fill_round_rect_alpha(cx, cy, cw, ch, COL_WIN_BODY, 248);
+        cv.stroke_window_border(cx, cy, cw, ch, COL_WIN_BORDER);
+
+        // Top step bar
+        cv.fill_rect(cx + 1, cy + 1, cw - 2, 42, COL_WIN_TITLE);
+        cv.fill_rect(cx + 1, cy + 43, cw - 2, 1, COL_GLASS_BORDER);
+        cv.draw_moon_dock(cx + 18, cy + 12, COL_INK);
+        cv.draw_ui(cx + 46, cy + 14, "Lucid Setup", COL_INK, Style::Bold);
+
+        let steps = ["1 Welcome", "2 Wi-Fi", "3 Appearance", "4 Ready"];
+        let mut sx = cx + cw - 332;
+        for (idx, st) in steps.iter().enumerate() {
+            let active = idx == 0;
+            let col = if active { COL_ACCENT_SOFT } else { COL_META };
+            cv.draw_ui(sx, cy + 15, st, col, if active { Style::Bold } else { Style::Regular });
+            sx += ui_font::measure(st, Style::Bold) + 18;
+        }
+
+        let px = cx + 34;
+        let pw = cw - 68;
+        cv.draw_ui(px, cy + 62, "Let's set up your device", COL_INK, Style::LargeBold);
+        cv.draw_ui(px, cy + 92, "Running Lucid OS 0.9.6 (AArch64)  -  Your desktop. Your pace.", COL_SECONDARY, Style::Regular);
+
+        // Row 1: Live Wallpaper Preview Thumbnails (cosmosOS Violet vs Obsidian)
+        let r1y = cy + 128;
+        cv.fill_round_rect_alpha(px, r1y, pw, 74, COL_ROW_ALT, 238);
+        cv.stroke_window_border(px, r1y, pw, 74, COL_GLASS_BORDER);
+        cv.draw_ui(px + 18, r1y + 18, "Wallpaper & Theme", COL_INK, Style::Bold);
+        cv.draw_ui(px + 18, r1y + 39, "cosmosOS Violet (default) or Obsidian", COL_SECONDARY, Style::Regular);
+        let is_violet = cfg.wallpaper == WallpaperKind::Violet;
+        cv.draw_thumb(px + pw - 186, r1y + 13, 82, 48, WallpaperKind::Violet, if is_violet { COL_ACCENT } else { COL_GLASS_BORDER });
+        cv.fill_rect_alpha(px + pw - 185, r1y + 44, 80, 16, COL_GLASS_BAR, 195);
+        cv.draw_ui(px + pw - 163, r1y + 46, "Violet", COL_INK, Style::SmallBold);
+        cv.draw_thumb(px + pw - 96, r1y + 13, 82, 48, WallpaperKind::Obsidian, if !is_violet { COL_ACCENT } else { COL_GLASS_BORDER });
+        cv.fill_rect_alpha(px + pw - 95, r1y + 44, 80, 16, COL_GLASS_BAR, 195);
+        cv.draw_ui(px + pw - 79, r1y + 46, "Obsidian", COL_INK, Style::SmallBold);
+
+        // Row 2: Window Geometry
+        let r2y = r1y + 84;
+        cv.fill_round_rect_alpha(px, r2y, pw, 58, COL_ROW_ALT, 238);
+        cv.stroke_window_border(px, r2y, pw, 58, COL_GLASS_BORDER);
+        cv.draw_ui(px + 18, r2y + 12, "Window Geometry", COL_INK, Style::Bold);
+        cv.draw_ui(px + 18, r2y + 32, "Rounded macOS/GNOME corners or sharp edges", COL_SECONDARY, Style::Regular);
+        let is_round = cfg.corners == CornerStyle::Rounded;
+        cv.fill_round_rect_alpha(px + pw - 180, r2y + 16, 78, 26, if is_round { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
+        cv.stroke_window_border(px + pw - 180, r2y + 16, 78, 26, if is_round { COL_ACCENT } else { COL_GLASS_BORDER });
+        cv.draw_ui(px + pw - 166, r2y + 21, "Rounded", COL_INK, Style::Bold);
+        cv.fill_round_rect_alpha(px + pw - 94, r2y + 16, 78, 26, if !is_round { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
+        cv.stroke_window_border(px + pw - 94, r2y + 16, 78, 26, if !is_round { COL_ACCENT } else { COL_GLASS_BORDER });
+        cv.draw_ui(px + pw - 73, r2y + 21, "Sharp", COL_INK, Style::Bold);
+
+        // Row 3: Connect to Wi-Fi (Figma Setupwifi 125:1422 + Kiwi Setup 2 322:10)
+        let r3y = r2y + 68;
+        cv.fill_round_rect_alpha(px, r3y, pw, 62, COL_ROW_ALT, 238);
+        cv.stroke_window_border(px, r3y, pw, 62, COL_GLASS_BORDER);
+        cv.draw_ui(px + 18, r3y + 13, "Connect to Wi-Fi  (LucidWi-Fi / LucidAP.NET)", COL_INK, Style::Bold);
+        cv.draw_ui(px + 18, r3y + 34, "Set up offline  |  lucid@gumball local account ready", COL_SECONDARY, Style::Regular);
+        cv.fill_round_rect_alpha(px + pw - 94, r3y + 18, 78, 26, COL_GLASS_PILL, 235);
+        cv.stroke_window_border(px + pw - 94, r3y + 18, 78, 26, COL_GLASS_BORDER);
+        cv.draw_ui(px + pw - 76, r3y + 23, "Offline", COL_LIVE, Style::Bold);
+
+        // Bottom footer
+        let fy = cy + ch - 62;
+        cv.fill_rect(cx + 1, fy - 10, cw - 2, 1, COL_GLASS_BORDER);
+        cv.draw_ui(px, fy + 10, "All preferences stay local on this device.", COL_META, Style::Regular);
+
+        let btn_w = 136;
+        let btn_x = cx + cw - 34 - btn_w;
+        cv.fill_round_rect_alpha(btn_x, fy + 2, btn_w, 34, COL_ACCENT, 255);
+        cv.stroke_window_border(btn_x, fy + 2, btn_w, 34, COL_ACCENT_SOFT);
+        let cta = "Let's start!";
+        let cta_w = ui_font::measure(cta, Style::Bold);
+        cv.draw_ui(btn_x + (btn_w - cta_w) / 2, fy + 11, cta, COL_INK, Style::Bold);
+
+        cv.draw_cursor(btn_x + btn_w / 2, fy + 19);
+        present_frame();
+        if step < frames { pace_frame(16); }
+    }
+}
+
+/// Graphical Kernel Panic Screen (rendered directly onto the linear framebuffer
+/// by `#[panic_handler]` or previewed via `gsh` `panicscreen`).
+pub fn render_panic_screen(reason: &str, location: &str, arch_name: &str, magic: u64) {
+    let Some(fb) = gfx::info() else { return };
+    if fb.base_addr == 0 { return; }
     let mut cv = Canvas {
         w: (fb.width as i32).min(MAX_W as i32),
         h: (fb.height as i32).min(MAX_H as i32),
-        corners: cfg.corners,
+        corners: CornerStyle::Rounded,
     };
-    cv.draw_alpine_wallpaper();
-    cv.frosted_glass_rect(0, 0, cv.w, cv.h, COL_GLASS_BAR, 118, 12);
+    // Deep obsidian-crimson backdrop (zero lock contention on WALLPAPER_CACHE/DESKTOP_CFG)
+    cv.fill_rect(0, 0, cv.w, cv.h, 0x0010_0A14);
+    cv.fill_rect_alpha(0, 0, cv.w, 6, 0x00E0_3E52, 255);
 
-    // Centered OOBE card
-    let cw = 660;
-    let ch = 468;
+    let cw = 740;
+    let ch = 360;
     let cx = (cv.w - cw) / 2;
     let cy = (cv.h - ch) / 2;
 
     cv.draw_soft_shadow(cx, cy, cw, ch, true);
-    cv.fill_round_rect_alpha(cx, cy, cw, ch, COL_WIN_BODY, 246);
-    cv.stroke_window_border(cx, cy, cw, ch, COL_WIN_BORDER);
+    cv.fill_round_rect_alpha(cx, cy, cw, ch, 0x0018_121E, 250);
+    cv.stroke_window_border(cx, cy, cw, ch, 0x00E0_3E52);
 
-    // Top step bar (1 Welcome · 2 Appearance · 3 System · 4 Ready)
-    cv.fill_rect(cx + 1, cy + 1, cw - 2, 42, COL_WIN_TITLE);
-    cv.fill_rect(cx + 1, cy + 43, cw - 2, 1, COL_GLASS_BORDER);
-    cv.draw_moon_dock(cx + 18, cy + 12, COL_INK);
-    cv.draw_ui(cx + 46, cy + 14, "Lucid Setup", COL_INK, Style::Bold);
+    // Header with Moon mark + Panic badge
+    draw_moon_hero(&mut cv, cx + 28, cy + 26, COL_INK);
+    cv.draw_ui(cx + 84, cy + 28, "Lucid Kernel Panic", 0x00FF_6B7A, Style::LargeBold);
+    cv.draw_ui(cx + 84, cy + 54, "Your system encountered an unrecoverable kernel error and halted safely.", COL_SECONDARY, Style::Regular);
 
-    let steps = ["1 Welcome", "2 Appearance", "3 System", "4 Ready"];
-    let mut sx = cx + cw - 336;
-    for (idx, st) in steps.iter().enumerate() {
-        let active = idx == 0;
-        let col = if active { COL_ACCENT_SOFT } else { COL_META };
-        cv.draw_ui(sx, cy + 15, st, col, if active { Style::Bold } else { Style::Regular });
-        sx += ui_font::measure(st, Style::Bold) + 18;
-    }
+    cv.fill_rect(cx + 28, cy + 86, cw - 56, 1, COL_GLASS_BORDER);
 
-    // Main header (direct copy from com.cosmos.setup/MainActivity.java)
-    let px = cx + 36;
-    let pw = cw - 72;
-    cv.draw_ui(px, cy + 68, "Let's set up your device", COL_INK, Style::LargeBold);
-    cv.draw_ui(px, cy + 98, "Running Lucid OS 0.9.5 (AArch64)  -  Your desktop. Your pace.", COL_SECONDARY, Style::Regular);
+    // Diagnostics box
+    let bx = cx + 28;
+    let by = cy + 104;
+    let bw = cw - 56;
+    cv.fill_round_rect_alpha(bx, by, bw, 178, 0x0011_0D16, 255);
+    cv.stroke_window_border(bx, by, bw, 178, COL_GLASS_BORDER);
 
-    // Real configurable choices (no fake cloud sign-in or marketing fluff)
-    let r1y = cy + 144;
-    cv.fill_round_rect_alpha(px, r1y, pw, 62, COL_ROW_ALT, 235);
-    cv.stroke_window_border(px, r1y, pw, 62, COL_GLASS_BORDER);
-    cv.draw_ui(px + 18, r1y + 13, "Wallpaper & Theme", COL_INK, Style::Bold);
-    cv.draw_ui(px + 18, r1y + 34, "cosmosOS Violet (Figma 298:246) or Obsidian (100:2)", COL_SECONDARY, Style::Regular);
-    let is_violet = cfg.wallpaper == WallpaperKind::Violet;
-    cv.fill_round_rect_alpha(px + pw - 176, r1y + 18, 76, 26, if is_violet { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
-    cv.stroke_window_border(px + pw - 176, r1y + 18, 76, 26, if is_violet { COL_ACCENT } else { COL_GLASS_BORDER });
-    cv.draw_ui(px + pw - 156, r1y + 23, "Violet", COL_INK, Style::Bold);
-    cv.fill_round_rect_alpha(px + pw - 92, r1y + 18, 76, 26, if !is_violet { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
-    cv.stroke_window_border(px + pw - 92, r1y + 18, 76, 26, if !is_violet { COL_ACCENT } else { COL_GLASS_BORDER });
-    cv.draw_ui(px + pw - 80, r1y + 23, "Obsidian", COL_INK, Style::Bold);
+    cv.draw_ui(bx + 16, by + 14, "Reason", COL_META, Style::SmallBold);
+    cv.draw_ui_clipped(bx + 16, by + 30, bx + bw - 16, reason, COL_INK, Style::Bold);
 
-    let r2y = r1y + 74;
-    cv.fill_round_rect_alpha(px, r2y, pw, 62, COL_ROW_ALT, 235);
-    cv.stroke_window_border(px, r2y, pw, 62, COL_GLASS_BORDER);
-    cv.draw_ui(px + 18, r2y + 13, "Window Geometry", COL_INK, Style::Bold);
-    cv.draw_ui(px + 18, r2y + 34, "Choose rounded macOS/GNOME corners or sharp edges", COL_SECONDARY, Style::Regular);
-    let is_round = cfg.corners == CornerStyle::Rounded;
-    cv.fill_round_rect_alpha(px + pw - 176, r2y + 18, 76, 26, if is_round { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
-    cv.stroke_window_border(px + pw - 176, r2y + 18, 76, 26, if is_round { COL_ACCENT } else { COL_GLASS_BORDER });
-    cv.draw_ui(px + pw - 162, r2y + 24, "Rounded", COL_INK, Style::Bold);
-    cv.fill_round_rect_alpha(px + pw - 92, r2y + 18, 76, 26, if !is_round { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
-    cv.stroke_window_border(px + pw - 92, r2y + 18, 76, 26, if !is_round { COL_ACCENT } else { COL_GLASS_BORDER });
-    cv.draw_ui(px + pw - 71, r2y + 24, "Sharp", COL_INK, Style::Bold);
+    cv.draw_ui(bx + 16, by + 62, "Source Location", COL_META, Style::SmallBold);
+    cv.draw_mono_clipped(bx + 16, by + 78, bx + bw - 16, location, COL_ACCENT_CYAN);
 
-    let r3y = r2y + 74;
-    cv.fill_round_rect_alpha(px, r3y, pw, 62, COL_ROW_ALT, 235);
-    cv.stroke_window_border(px, r3y, pw, 62, COL_GLASS_BORDER);
-    cv.draw_ui(px + 18, r3y + 13, "Local Account & Network", COL_INK, Style::Bold);
-    cv.draw_ui(px + 18, r3y + 34, "lucid@gumball  |  Set up offline (VirtIO-Net standby)", COL_SECONDARY, Style::Regular);
-    cv.draw_ui(px + pw - 74, r3y + 24, "Ready", COL_LIVE, Style::Bold);
+    let (free_pages, total_pages) = crate::mm::stats();
+    let ms = time::uptime_ms();
+    let mut sys_buf = StackBuf::<96>::new();
+    let _ = write!(
+        sys_buf,
+        "Arch: {}  |  Kernel: 0.9.6  |  Uptime: {}.{:03}s  |  PMM: {}/{} free",
+        arch_name, ms / 1000, ms % 1000, free_pages, total_pages
+    );
+    cv.draw_ui(bx + 16, by + 110, "System State", COL_META, Style::SmallBold);
+    cv.draw_mono_clipped(bx + 16, by + 126, bx + bw - 16, sys_buf.as_str(), COL_SECONDARY);
 
-    // Bottom action footer
-    let fy = cy + ch - 66;
-    cv.fill_rect(cx + 1, fy - 12, cw - 2, 1, COL_GLASS_BORDER);
-    cv.draw_ui(px, fy + 10, "All settings stay local on this device.", COL_META, Style::Regular);
+    let mut sig_buf = StackBuf::<64>::new();
+    let _ = write!(sig_buf, "Signature: {:#018x}  |  CPU0 Halted", magic);
+    cv.draw_mono_clipped(bx + 16, by + 150, bx + bw - 16, sig_buf.as_str(), COL_META);
 
-    let btn_w = 136;
-    let btn_x = cx + cw - 36 - btn_w;
-    cv.fill_round_rect_alpha(btn_x, fy + 2, btn_w, 36, COL_ACCENT, 255);
-    cv.stroke_window_border(btn_x, fy + 2, btn_w, 36, COL_ACCENT_SOFT);
-    let cta = "Let's start!";
-    let cta_w = ui_font::measure(cta, Style::Bold);
-    cv.draw_ui(btn_x + (btn_w - cta_w) / 2, fy + 12, cta, COL_INK, Style::Bold);
+    cv.draw_ui(cx + 28, cy + ch - 46, "Serial console log captured. Power-cycle or reset QEMU to restart.", COL_SECONDARY, Style::Regular);
 
-    cv.draw_cursor(btn_x + btn_w / 2, fy + 20);
     present_frame();
 }

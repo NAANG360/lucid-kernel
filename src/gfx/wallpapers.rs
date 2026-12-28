@@ -64,3 +64,17 @@ pub fn render_to_buffer(kind: WallpaperKind, dst: &mut [u32; 1280 * 720]) {
         }
     }
 }
+
+/// Sample a crisp downsampled pixel from an embedded wallpaper for live
+/// thumbnails (Files image/video previews, OOBE & Settings wallpaper cards).
+#[inline]
+pub fn sample_thumb_rgb(kind: WallpaperKind, x: usize, y: usize, w: usize, h: usize) -> u32 {
+    let data = match kind {
+        WallpaperKind::Violet => VIOLET_RGB565,
+        WallpaperKind::Obsidian => OBSIDIAN_RGB565,
+    };
+    let sx = ((x * WP_W) / w.max(1)).min(WP_W - 1);
+    let sy = ((y * WP_H) / h.max(1)).min(WP_H - 1);
+    let (r, g, b) = sample_rgb(data, sx, sy);
+    (r << 16) | (g << 8) | b
+}

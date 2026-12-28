@@ -27,13 +27,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y qemu-system-arm python3-pil socat
 
-      - name: Build x86_64 kernel
-        run: cargo build --release --target x86_64-unknown-none
+      - name: Build & verify x86_64 kernel ELF
+        run: |
+          cargo build --release --target x86_64-unknown-none
+          rust-readobj --file-headers --symbols target/x86_64-unknown-none/release/lucid-kernel | grep -E "Entry:|_start|kmain|panic"
 
       - name: Build AArch64 raw Image
         run: cargo objcopy --release --target aarch64-unknown-none-softfloat -- -O binary target/lucid-aarch64-Image
 
-      - name: Boot Lucid Kernel v0.9.5 in QEMU & capture screenshots
+      - name: Boot Lucid Kernel v0.9.6 in QEMU & capture screenshots
         run: |
           mkfifo /tmp/qemu-in
           qemu-system-aarch64 \
@@ -57,9 +59,14 @@ jobs:
           printf "screendump qemu-boot-fetch.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
           sleep 0.4
 
-          printf "bootanim\n" >&3
+          printf "bootanim 1\n" >&3
           sleep 2.4
           printf "screendump qemu-bootanim.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
+          sleep 0.4
+
+          printf "bootanim 2\n" >&3
+          sleep 2.2
+          printf "screendump qemu-bootanim2.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
           sleep 0.4
 
           printf "oobe\n" >&3
@@ -107,6 +114,11 @@ jobs:
           printf "screendump qemu-settings.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
           sleep 0.4
 
+          printf "panicscreen\n" >&3
+          sleep 1.2
+          printf "screendump qemu-panic.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
+          sleep 0.4
+
           printf "tty\nhalt\n" >&3
           sleep 0.5
           exec 3>&-
@@ -114,12 +126,12 @@ jobs:
           wait $QEMU_PID 2>/dev/null || true
 
           cat qemu.log
-          grep -q "Lucid Kernel 0.9.5 (AArch64)" qemu.log
+          grep -q "Lucid Kernel 0.9.6 (AArch64)" qemu.log
           grep -q "\[gsh\] Halting Lucid Kernel cleanly." qemu.log
 
           python3 -c "
           from PIL import Image
-          for name in ('qemu-boot-fetch', 'qemu-bootanim', 'qemu-oobe', 'qemu-desktop', 'qemu-launchpad', 'qemu-files', 'qemu-calc', 'qemu-clock', 'qemu-notes', 'qemu-media', 'qemu-settings'):
+          for name in ('qemu-boot-fetch', 'qemu-bootanim', 'qemu-bootanim2', 'qemu-oobe', 'qemu-desktop', 'qemu-launchpad', 'qemu-files', 'qemu-calc', 'qemu-clock', 'qemu-notes', 'qemu-media', 'qemu-settings', 'qemu-panic'):
               im = Image.open(f'{name}.ppm')
               im.save(f'{name}.png')
           "
@@ -144,5 +156,5 @@ jobs:
           git rm -rf . >/dev/null 2>&1 || true
           cp /tmp/shots/* .
           git add qemu-*.png qemu.log
-          git commit -m "ci: Lucid v0.9.5 screenshots for ${GITHUB_SHA::7}"
+          git commit -m "ci: Lucid v0.9.6 screenshots for ${GITHUB_SHA::7}"
           git push --force origin screenshots

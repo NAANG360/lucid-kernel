@@ -35,7 +35,7 @@ pub extern "C" fn _start() -> ! {
 pub extern "C" fn kmain(boot_arg: usize) -> ! {
     gfx::init();
 
-    kprintln!("Lucid Kernel 0.9.5 ({})", arch::ARCH_NAME);
+    kprintln!("Lucid Kernel 0.9.6 ({})", arch::ARCH_NAME);
 
     time::init();
     arch::report_boot_state(boot_arg);
@@ -79,7 +79,49 @@ pub extern "C" fn kmain(boot_arg: usize) -> ! {
 
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
-    kprintln!("\n[KERNEL PANIC] {}", info);
-    kprintln!("[KERNEL PANIC] signature={:#018x} | CPU0 halted.", LUCID_CREATOR_MAGIC);
+    use core::fmt::Write;
+    let mut msg_buf = PanicBuf::<160>::new();
+    let _ = write!(msg_buf, "{}", info.message());
+    let mut loc_buf = PanicBuf::<128>::new();
+    if let Some(loc) = info.location() {
+        let _ = write!(loc_buf, "{}:{}:{}", loc.file(), loc.line(), loc.column());
+    } else {
+        let _ = write!(loc_buf, "<unknown location>");
+    }
+
+    kprintln!("\n============================================================");
+    kprintln!("[KERNEL PANIC] Lucid Kernel 0.9.6 ({})", arch::ARCH_NAME);
+    kprintln!("[KERNEL PANIC] Reason   : {}", msg_buf.as_str());
+    kprintln!("[KERNEL PANIC] Location : {}", loc_buf.as_str());
+    kprintln!("[KERNEL PANIC] Signature: {:#018x} | CPU0 halted.", LUCID_CREATOR_MAGIC);
+    kprintln!("============================================================");
+
+    gfx::compositor::render_panic_screen(
+        msg_buf.as_str(),
+        loc_buf.as_str(),
+        arch::ARCH_NAME,
+        LUCID_CREATOR_MAGIC,
+    );
     arch::halt_forever()
+}
+
+struct PanicBuf<const N: usize> {
+    buf: [u8; N],
+    len: usize,
+}
+
+impl<const N: usize> PanicBuf<N> {
+    const fn new() -> Self { Self { buf: [0; N], len: 0 } }
+    fn as_str(&self) -> &str { core::str::from_utf8(&self.buf[..self.len]).unwrap_or("") }
+}
+
+impl<const N: usize> core::fmt::Write for PanicBuf<N> {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        for &b in s.as_bytes() {
+            if self.len >= N { break; }
+            self.buf[self.len] = b;
+            self.len += 1;
+        }
+        Ok(())
+    }
 }
