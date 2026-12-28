@@ -1,4 +1,14 @@
+//! # Userspace Binary & Dynamic Library Loader (`loader`)
+//!
+//! Classifies native Lucid executables (`.lbin`) and shared libraries (`.llib`),
+//! as well as compatibility ELF64 (`.so`) and Mach-O 64-bit (`.dylib`) binaries.
+
 use crate::abi::Personality;
+
+/// Native Lucid executable magic (`"LBIN"`).
+pub const LBIN_MAGIC: [u8; 4] = *b"LBIN";
+/// Native Lucid shared library magic (`"LLIB"`).
+pub const LLIB_MAGIC: [u8; 4] = *b"LLIB";
 
 /// 64-bit little-endian Mach-O magic (`MH_MAGIC_64`).
 pub const MH_MAGIC_64: u32 = 0xfeed_facf;
@@ -19,7 +29,7 @@ pub const LC_SYMTAB: u32 = 0x02;
 pub const LC_LOAD_DYLINKER: u32 = 0x0e;
 pub const LC_MAIN: u32 = 0x8000_0028;
 
-// ELF64 file & program header types (for executables + .so shared libraries)
+// ELF64 file & program header types
 pub const ET_EXEC: u16 = 2;
 pub const ET_DYN: u16 = 3;
 pub const PT_LOAD: u32 = 1;
@@ -41,6 +51,8 @@ pub struct MachHeader64 {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UserspaceKind {
+    LucidExecutable,     // .lbin
+    LucidSharedLibrary,  // .llib
     LinuxExecutable,
     LinuxSharedObject,   // .so (ET_DYN)
     DarwinExecutable,
@@ -51,6 +63,9 @@ pub enum UserspaceKind {
 pub fn detect_personality(image: &[u8]) -> Option<Personality> {
     if image.len() < 4 {
         return None;
+    }
+    if image[0..4] == LBIN_MAGIC || image[0..4] == LLIB_MAGIC {
+        return Some(Personality::Lucid);
     }
     if image[0..4] == ELF_MAGIC {
         return Some(Personality::Linux);
@@ -63,8 +78,16 @@ pub fn detect_personality(image: &[u8]) -> Option<Personality> {
     None
 }
 
-/// Classify a userspace binary (executable, `.so`, or `.dylib`).
+/// Classify a userspace binary (`.lbin`, `.llib`, `.so`, `.dylib`, or executables).
 pub fn classify_userspace(image: &[u8]) -> Option<UserspaceKind> {
+    if image.len() >= 4 {
+        if image[0..4] == LBIN_MAGIC {
+            return Some(UserspaceKind::LucidExecutable);
+        }
+        if image[0..4] == LLIB_MAGIC {
+            return Some(UserspaceKind::LucidSharedLibrary);
+        }
+    }
     if image.len() >= 20 && image[0..4] == ELF_MAGIC {
         let e_type = u16::from_le_bytes([image[16], image[17]]);
         return match e_type {

@@ -1,14 +1,8 @@
-//! # Display, Linear Framebuffer HAL & Graphical Console (`gfx`)
+//! # Display, Linear Framebuffer HAL & HD Console (`gfx`)
 //!
-//! Hardware-independent linear framebuffer abstraction designed to sit beneath
-//! Lucid-OS's future window compositor, plus an early 8x8 bitmap font console
-//! with a dark-violet header bar.
-//!
-//! ## Backends
-//! - **AArch64 (QEMU)**: Auto-probed via [`ramfb::try_init`] (`-device ramfb`)
-//! - **x86_64**: Populated from Limine GOP (`FramebufferResponse`)
-//! - **Mobile / SDM660**: Populated from DTB `simple-framebuffer`
-//! - **Headless Serial Boot**: Falls back to a virtual descriptor (`base_addr = 0`).
+//! Hardware-independent linear framebuffer abstraction and crisp 8x16 HD console
+//! following `DESIGN.md` (neutral workstation charcoal ground, semantic ink roles,
+//! generous margins, zero decorative slop).
 
 pub mod font;
 pub mod ramfb;
@@ -36,25 +30,44 @@ pub struct FramebufferInfo {
     pub driver_name: &'static str,
 }
 
-// Lucid dark-violet palette (0x00RRGGBB)
-const COLOR_BG: u32 = 0x000B_0A12;
-const COLOR_HEADER_BG: u32 = 0x0016_1226;
-const COLOR_VIOLET_ACCENT: u32 = 0x007C_3AED;
-const COLOR_TEXT: u32 = 0x00E2_E8F0;
-const COLOR_TITLE: u32 = 0x00C4_B5FD;
+// Workstation Charcoal palette (see DESIGN.md)
+const COLOR_BG: u32 = 0x0014_1517;
+const COLOR_SURFACE: u32 = 0x001B_1D20;
+const COLOR_HAIRLINE: u32 = 0x002B_2E33;
+const COLOR_INK: u32 = 0x00E6_E6E2;
+const COLOR_MUTED: u32 = 0x008B_9098;
+const COLOR_PASS: u32 = 0x0068_B97A;
+const COLOR_INFO: u32 = 0x006A_A1D6;
+const COLOR_PROMPT: u32 = 0x00D8_A24A;
 
-const HEADER_HEIGHT: u32 = 34;
-const MARGIN_X: u32 = 12;
-const CELL_W: u32 = 8;
-const CELL_H: u32 = 10;
+const HEADER_HEIGHT: u32 = 40;
+const MARGIN_X: u32 = 24;
+const MARGIN_Y: u32 = 16;
+const CELL_W: u32 = 9;   // 8px glyph + 1px horizontal tracking
+const CELL_H: u32 = 20;  // 16px glyph + 4px line leading
 
 struct FbConsoleState {
     col: u32,
     row: u32,
+    line_fg: u32,
+    line_prefix: [u8; 8],
+    prefix_len: usize,
+}
+
+impl FbConsoleState {
+    const fn new() -> Self {
+        Self {
+            col: 0,
+            row: 0,
+            line_fg: COLOR_INK,
+            line_prefix: [0; 8],
+            prefix_len: 0,
+        }
+    }
 }
 
 static ACTIVE_FB: SpinLock<Option<FramebufferInfo>> = SpinLock::new(None);
-static FB_CON: SpinLock<FbConsoleState> = SpinLock::new(FbConsoleState { col: 0, row: 0 });
+static FB_CON: SpinLock<FbConsoleState> = SpinLock::new(FbConsoleState::new());
 
 /// Probe live display hardware (`qemu-ramfb`) and fall back to a headless virtual
 /// descriptor if no display device is attached.
@@ -117,10 +130,10 @@ pub fn fill_rect(x: u32, y: u32, w: u32, h: u32, argb: u32) {
     }
 }
 
-/// Draw a single 8x8 ASCII glyph at pixel coordinates `(px, py)`.
+/// Draw a single 8x16 ASCII glyph at pixel coordinates `(px, py)`.
 pub fn draw_char(px: u32, py: u32, ch: u8, fg: u32, bg: u32) {
     let Some(fb) = info() else { return };
-    if fb.base_addr == 0 || px + 8 > fb.width || py + 8 > fb.height {
+    if fb.base_addr == 0 || px + 8 > fb.width || py + 16 > fb.height {
         return;
     }
     let bitmap = font::glyph(ch);
@@ -144,35 +157,60 @@ pub fn draw_str(mut px: u32, py: u32, s: &str, fg: u32, bg: u32) {
     }
 }
 
-/// Clear the framebuffer and draw the dark-violet Lucid OS top status bar.
+/// Clear the framebuffer and draw a restrained workstation status strip.
 pub fn clear_and_draw_chrome() {
     let Some(fb) = info() else { return };
     if fb.base_addr == 0 {
         return;
     }
     fill_rect(0, 0, fb.width, fb.height, COLOR_BG);
-    fill_rect(0, 0, fb.width, HEADER_HEIGHT - 2, COLOR_HEADER_BG);
-    fill_rect(0, HEADER_HEIGHT - 2, fb.width, 2, COLOR_VIOLET_ACCENT);
-    draw_str(
-        MARGIN_X,
-        12,
-        "LUCID KERNEL v0.5.1  |  GUMBALL PID 1  |  DARWIN + LINUX HYBRID  |  NAANG360",
-        COLOR_TITLE,
-        COLOR_HEADER_BG,
-    );
+    fill_rect(0, 0, fb.width, HEADER_HEIGHT - 1, COLOR_SURFACE);
+    fill_rect(0, HEADER_HEIGHT - 1, fb.width, 1, COLOR_HAIRLINE);
+
+    draw_str(MARGIN_X, 12, "Lucid 0.6.0", COLOR_INK, COLOR_SURFACE);
+    draw_str(MARGIN_X + 12 * CELL_W, 12, "Gumball Console", COLOR_MUTED, COLOR_SURFACE);
+
+    let right_label = "1280x720  tty0";
+    let right_x = fb.width.saturating_sub(MARGIN_X + (right_label.len() as u32) * CELL_W);
+    draw_str(right_x, 12, right_label, COLOR_MUTED, COLOR_SURFACE);
+
     let mut con = FB_CON.lock();
     con.col = 0;
     con.row = 0;
+    con.line_fg = COLOR_INK;
+    con.prefix_len = 0;
 }
 
-/// Mirror a single character from the serial console onto the graphical framebuffer.
+/// Scroll the framebuffer console region up by one text row (in-place blit).
+fn scroll_up_one_row(fb: &FramebufferInfo) {
+    let top_y = (HEADER_HEIGHT + MARGIN_Y) as usize;
+    let bot_y = (fb.height.saturating_sub(MARGIN_Y)) as usize;
+    let shift = CELL_H as usize;
+    if bot_y <= top_y + shift {
+        return;
+    }
+    let stride_u32 = (fb.pitch as usize) / 4;
+    let base = fb.base_addr as *mut u32;
+
+    unsafe {
+        for y in top_y..(bot_y - shift) {
+            let dst = base.add(y * stride_u32);
+            let src = base.add((y + shift) * stride_u32);
+            core::ptr::copy(src, dst, fb.width as usize);
+        }
+    }
+    fill_rect(0, (bot_y - shift) as u32, fb.width, shift as u32, COLOR_BG);
+}
+
+/// Mirror a character from the serial console onto the HD graphical framebuffer
+/// with subtle semantic coloring for `[PASS]`, subsystem tags, and `gumball#`.
 pub fn console_putc(ch: u8) {
     let Some(fb) = info() else { return };
     if fb.base_addr == 0 {
         return;
     }
     let max_cols = (fb.width.saturating_sub(MARGIN_X * 2)) / CELL_W;
-    let max_rows = (fb.height.saturating_sub(HEADER_HEIGHT + 16)) / CELL_H;
+    let max_rows = (fb.height.saturating_sub(HEADER_HEIGHT + MARGIN_Y * 2)) / CELL_H;
     if max_cols == 0 || max_rows == 0 {
         return;
     }
@@ -183,30 +221,68 @@ pub fn console_putc(ch: u8) {
         b'\n' => {
             con.col = 0;
             con.row += 1;
+            con.line_fg = COLOR_INK;
+            con.prefix_len = 0;
             if con.row >= max_rows {
-                drop(con);
-                clear_and_draw_chrome();
+                con.row = max_rows - 1;
+                scroll_up_one_row(&fb);
             }
         }
         0x08 => {
             if con.col > 0 {
                 con.col -= 1;
                 let px = MARGIN_X + con.col * CELL_W;
-                let py = HEADER_HEIGHT + 8 + con.row * CELL_H;
-                draw_char(px, py, b' ', COLOR_TEXT, COLOR_BG);
+                let py = HEADER_HEIGHT + MARGIN_Y + con.row * CELL_H;
+                draw_char(px, py, b' ', COLOR_INK, COLOR_BG);
             }
         }
         0x20..=0x7e => {
+            if con.prefix_len < 8 {
+                let idx = con.prefix_len;
+                con.line_prefix[idx] = ch;
+                con.prefix_len += 1;
+
+                // Classify semantic color once we recognize the line start
+                if con.prefix_len == 6 && &con.line_prefix[..6] == b"[PASS]" {
+                    con.line_fg = COLOR_PASS;
+                    let py = HEADER_HEIGHT + MARGIN_Y + con.row * CELL_H;
+                    draw_str(MARGIN_X, py, "[PASS]", COLOR_PASS, COLOR_BG);
+                    con.col = 6;
+                    return;
+                } else if con.prefix_len == 8 && &con.line_prefix[..8] == b"gumball#" {
+                    con.line_fg = COLOR_INK;
+                    let py = HEADER_HEIGHT + MARGIN_Y + con.row * CELL_H;
+                    draw_str(MARGIN_X, py, "gumball#", COLOR_PROMPT, COLOR_BG);
+                    con.col = 8;
+                    return;
+                } else if con.prefix_len == 6
+                    && (&con.line_prefix[..6] == b"[boot]" || &con.line_prefix[..6] == b"[kmod]")
+                {
+                    let py = HEADER_HEIGHT + MARGIN_Y + con.row * CELL_H;
+                    let tag = core::str::from_utf8(&con.line_prefix[..6]).unwrap_or("");
+                    draw_str(MARGIN_X, py, tag, COLOR_INFO, COLOR_BG);
+                    con.col = 6;
+                    return;
+                }
+            }
+
+            let fg = if con.line_fg == COLOR_PASS && con.col >= 6 {
+                COLOR_INK
+            } else {
+                con.line_fg
+            };
             let px = MARGIN_X + con.col * CELL_W;
-            let py = HEADER_HEIGHT + 8 + con.row * CELL_H;
-            draw_char(px, py, ch, COLOR_TEXT, COLOR_BG);
+            let py = HEADER_HEIGHT + MARGIN_Y + con.row * CELL_H;
+            draw_char(px, py, ch, fg, COLOR_BG);
             con.col += 1;
             if con.col >= max_cols {
                 con.col = 0;
                 con.row += 1;
+                con.line_fg = COLOR_INK;
+                con.prefix_len = 0;
                 if con.row >= max_rows {
-                    drop(con);
-                    clear_and_draw_chrome();
+                    con.row = max_rows - 1;
+                    scroll_up_one_row(&fb);
                 }
             }
         }

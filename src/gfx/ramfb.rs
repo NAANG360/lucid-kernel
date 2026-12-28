@@ -1,9 +1,7 @@
-//! # QEMU `ramfb` Display Driver (`gfx::ramfb`)
+//! # QEMU `ramfb` HD Display Driver (`gfx::ramfb`)
 //!
-//! Brings up a live 800x600 32-bit XRGB8888 graphical framebuffer on QEMU
-//! AArch64 `virt` (`-device ramfb`) using the `fw_cfg` MMIO DMA interface at
-//! `0x0902_0000`. Requires no PCI enumeration or VirtIO driver stack, making it
-//! ideal for early boot splashes and graphical console bring-up.
+//! Brings up a live **1280x720** 32-bit XRGB8888 framebuffer on QEMU AArch64
+//! `virt` (`-device ramfb`) using the `fw_cfg` MMIO DMA interface at `0x0902_0000`.
 
 #[cfg(target_arch = "aarch64")]
 use super::{FramebufferInfo, PixelFormat};
@@ -31,9 +29,9 @@ const FW_CFG_DMA_CTL_WRITE: u32 = 1 << 4;
 const DRM_FORMAT_XRGB8888: u32 = 0x3432_5258;
 
 #[cfg(target_arch = "aarch64")]
-pub const RAMFB_WIDTH: u32 = 800;
+pub const RAMFB_WIDTH: u32 = 1280;
 #[cfg(target_arch = "aarch64")]
-pub const RAMFB_HEIGHT: u32 = 600;
+pub const RAMFB_HEIGHT: u32 = 720;
 #[cfg(target_arch = "aarch64")]
 const RAMFB_PIXELS: usize = (RAMFB_WIDTH as usize) * (RAMFB_HEIGHT as usize);
 
@@ -79,11 +77,10 @@ unsafe fn fw_cfg_read_bytes(dst: &mut [u8]) {
     }
 }
 
-/// Probe QEMU `fw_cfg` for `etc/ramfb` and configure an 800x600 XRGB8888 framebuffer.
+/// Probe QEMU `fw_cfg` for `etc/ramfb` and configure a 1280x720 XRGB8888 framebuffer.
 #[cfg(target_arch = "aarch64")]
 pub fn try_init() -> Option<FramebufferInfo> {
     unsafe {
-        // 1. Verify QEMU fw_cfg signature ("QEMU")
         fw_cfg_select(FW_CFG_SIGNATURE);
         let mut sig = [0u8; 4];
         fw_cfg_read_bytes(&mut sig);
@@ -91,7 +88,6 @@ pub fn try_init() -> Option<FramebufferInfo> {
             return None;
         }
 
-        // 2. Scan FW_CFG_FILE_DIR for "etc/ramfb"
         fw_cfg_select(FW_CFG_FILE_DIR);
         let mut count_be = [0u8; 4];
         fw_cfg_read_bytes(&mut count_be);
@@ -109,7 +105,6 @@ pub fn try_init() -> Option<FramebufferInfo> {
         }
         let select = ramfb_selector?;
 
-        // 3. Submit big-endian RamfbCfg via fw_cfg DMA write
         let fb_phys = core::ptr::addr_of_mut!(RAMFB_MEM.pixels) as usize;
         let cfg = RamfbCfg {
             addr: (fb_phys as u64).to_be(),

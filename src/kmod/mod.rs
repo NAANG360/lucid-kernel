@@ -1,16 +1,11 @@
 //! # Universal Kernel Module Loader (`kmod`)
 //!
-//! Detects and loads both Linux kernel modules (`.ko`, ELF64 `ET_REL`) and macOS
-//! kernel extensions (`.kext`, Mach-O `MH_KEXT_BUNDLE` / `MH_OBJECT`), resolving
-//! undefined KPI symbols against Lucid's unified [`ksymtab`].
-//!
-//! ## Architecture Note for Contributors
-//! Instead of duplicating driver subsystems, `.ko` and `.kext` modules both bind
-//! against thin C-ABI shims in `src/kpi/` that forward into Lucid's native PMM,
-//! console, and device registry.
+//! Loads native Lucid Kernel Extensions (`.lkx`) as first-class drivers, and
+//! optionally loads compatibility drivers (`.ko` and `.kext`) when needed.
 
 pub mod elf_ko;
 pub mod ksymtab;
+pub mod lucid_lkx;
 pub mod macho_kext;
 
 use crate::kernel::sync::SpinLock;
@@ -22,9 +17,11 @@ pub const MAX_MODULES: usize = 16;
 /// Binary container format of a loaded kernel driver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModuleFormat {
-    /// Linux ELF64 relocatable object (`.ko`).
+    /// Native Lucid Kernel Extension (`.lkx`).
+    LucidLkx,
+    /// Linux ELF64 compatibility module (`.ko`).
     LinuxKo,
-    /// Darwin/macOS Mach-O 64-bit kext bundle (`.kext`).
+    /// Darwin Mach-O 64-bit compatibility extension (`.kext`).
     DarwinKext,
 }
 
@@ -42,7 +39,7 @@ impl LoadedModule {
         Self {
             active: false,
             name: "",
-            format: ModuleFormat::LinuxKo,
+            format: ModuleFormat::LucidLkx,
             bound_syms: 0,
         }
     }
@@ -71,7 +68,7 @@ pub fn snapshot_modules() -> [LoadedModule; MAX_MODULES] {
     *MODULE_REGISTRY.lock()
 }
 
-/// Inspect `image`, auto-detect `.ko` vs `.kext`, verify required KPI symbols, and register it.
+/// Inspect `image`, auto-detect `.lkx` (native) or `.ko`/`.kext` (compat), and bind KPI symbols.
 pub fn load_module(
     name: &'static str,
     image: &[u8],
@@ -79,6 +76,11 @@ pub fn load_module(
 ) -> Result<ModuleFormat, &'static str> {
     if image.len() < 4 {
         return Err("module image too small");
+    }
+    if image[0..4] == lucid_lkx::LKX_MAGIC {
+        let info = lucid_lkx::load_lkx(name, image, required_syms)?;
+        register_module(name, ModuleFormat::LucidLkx, info.resolved_syms);
+        return Ok(ModuleFormat::LucidLkx);
     }
     if image[0..4] == elf_ko::ELF_MAGIC {
         let info = elf_ko::load_ko(name, image, required_syms)?;
@@ -91,5 +93,5 @@ pub fn load_module(
         register_module(name, ModuleFormat::DarwinKext, info.resolved_syms);
         return Ok(ModuleFormat::DarwinKext);
     }
-    Err("unknown kernel module format (expected .ko ELF64 or .kext Mach-O64)")
+    Err("unknown kernel module format (expected .lkx, .ko, or .kext)")
 }

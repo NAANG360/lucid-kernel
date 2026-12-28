@@ -1,16 +1,12 @@
 //! # Virtual Filesystem & Early RamFS (`fs`)
 //!
-//! Lightweight `no_std` in-memory filesystem providing the core POSIX/Darwin
-//! directory hierarchy needed before userspace services and a UI launch:
-//! - `/etc/os-release` — OS identification metadata
+//! Lightweight `no_std` in-memory filesystem providing the core directory
+//! hierarchy needed before userspace services and a UI launch:
+//! - `/etc/os-release` — Lucid OS identification metadata
 //! - `/etc/hostname`   — Default host name (`lucid`)
-//! - `/proc/version`   — Kernel build & ABI banner
+//! - `/proc/version`   — Kernel build banner
 //! - `/dev/console`    — Primary serial/framebuffer console device node
 //! - `/dev/null`       — Bit-bucket device node
-//!
-//! ## Future Team Notes
-//! Replace the fixed `MAX_NODES` table with a heap-backed `Vnode` tree and mount
-//! table once `alloc` + block storage (VirtIO-Blk / NVMe / UFS) are enabled.
 
 use crate::kernel::sync::SpinLock;
 
@@ -50,13 +46,13 @@ pub fn init() {
     register_node(
         "/etc/os-release",
         NodeKind::RegularFile,
-        b"NAME=\"Lucid OS\"\nINIT=\"Gumball\"\nVERSION=\"0.5.0\"\nID=lucid\nABIS=\"darwin,linux\"\n",
+        b"NAME=\"Lucid\"\nINIT=\"Gumball\"\nVERSION=\"0.6.0\"\nID=lucid\nFORMATS=\"lkx,llib,lbin\"\n",
     );
     register_node("/etc/hostname", NodeKind::RegularFile, b"lucid\n");
     register_node(
         "/proc/version",
         NodeKind::RegularFile,
-        b"Lucid Kernel 0.5.0 Hybrid (Darwin Mach-O/.kext + Linux ELF64/.ko)\n",
+        b"Lucid Kernel 0.6.0 (Gumball PID 1)\n",
     );
     register_node("/dev/console", NodeKind::CharDevice, b"");
     register_node("/dev/null", NodeKind::CharDevice, b"");
