@@ -33,7 +33,7 @@ jobs:
       - name: Build AArch64 raw Image
         run: cargo objcopy --release --target aarch64-unknown-none-softfloat -- -O binary target/lucid-aarch64-Image
 
-      - name: Boot Lucid Kernel v0.9.1 in QEMU & capture Desktop, Launchpad, Files+Prism, and Settings screenshots
+      - name: Boot Lucid Kernel v0.9.2 in QEMU & capture Desktop, Start Popover, Files+Prism, and Settings screenshots
         run: |
           mkfifo /tmp/qemu-in
           qemu-system-aarch64 \
@@ -58,22 +58,22 @@ jobs:
           sleep 0.5
 
           printf "gui\n" >&3
-          sleep 2.2
+          sleep 3.0
           printf "screendump qemu-desktop.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
           sleep 0.5
 
-          printf "launchpad\n" >&3
-          sleep 2.6
+          printf "start\n" >&3
+          sleep 2.2
           printf "screendump qemu-launchpad.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
           sleep 0.5
 
           printf "files\n" >&3
-          sleep 2.4
+          sleep 2.2
           printf "screendump qemu-files.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
           sleep 0.5
 
           printf "corners sharp\nsettings\n" >&3
-          sleep 2.2
+          sleep 2.0
           printf "screendump qemu-settings.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
           sleep 0.5
 
@@ -84,10 +84,10 @@ jobs:
           wait $QEMU_PID 2>/dev/null || true
 
           cat qemu.log
-          grep -q "Lucid Kernel 0.9.1 (AArch64)" qemu.log
+          grep -q "Lucid Kernel 0.9.2 (AArch64)" qemu.log
           grep -q "\[PASS\] Driver Stack" qemu.log
           grep -q "\[desktop\] Lucid Desktop Manager active" qemu.log
-          grep -q "\[desktop\] Lucid Launchpad active (6 real apps)." qemu.log
+          grep -q "\[desktop\] Lucid Start popover active (6 real apps)." qemu.log
           grep -q "\[desktop\] Lucid Files & Prism active." qemu.log
           grep -q "\[settings\] Window corners set to Sharp." qemu.log
           grep -q "\[gsh\] Halting Lucid Kernel cleanly." qemu.log
@@ -125,5 +125,5 @@ jobs:
           git rm -rf . >/dev/null 2>&1 || true
           cp /tmp/shots/* .
           git add qemu-boot-fetch.png qemu-desktop.png qemu-launchpad.png qemu-files.png qemu-settings.png qemu-compositor.png qemu.log
-          git commit -m "ci: update 1280x720 Lucid v0.9.1 Desktop, Launchpad, Files & Settings screenshots for ${GITHUB_SHA::7}"
+          git commit -m "ci: update 1280x720 Lucid v0.9.2 Desktop, Start Popover, Files & Settings screenshots for ${GITHUB_SHA::7}"
           git push --force origin screenshots

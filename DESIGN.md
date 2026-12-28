@@ -1,17 +1,12 @@
 # Lucid OS & Gumball Design Contract (`DESIGN.md`)
 
-A real, zero-bloat desktop environment combining Windows-first taskbar ergonomics, macOS's global menu bar and Launchpad, and GNOME's neutral minimalism — built with **frosted-glass blur**, **distinct semantic app icons**, **switchable Rounded/Sharp window corners**, and **eased animations**.
+A high-density, authentic 720p desktop environment combining Windows 11 taskbar/Start ergonomics, macOS contextual menu bar clarity, and GNOME neutral minimalism — built with **frosted-glass blur**, **crisp 11px UI typography**, **real pill toggle widgets**, and **layered alpine dusk wallpaper**.
 
-## 1. Real Apps Only (Zero Mock Bloat)
-Only apps backed by real kernel/OS functionality appear in Launchpad and the taskbar:
-- **Files:** Live VFS-backed file explorer with `< > ↑` nav buttons, relative directory filtering, inline folder/file icons, and **Trash** (`/home/lucid/.Trash`).
-- **Prism:** Minimal local browser shell (`lucid://start`) with centered URL bar and plain bookmark links.
-- **Terminal:** Native `gsh` console shell.
-- **Monitor:** Live PMM/IPC/VFS resource monitor & hardware drivers.
-- **Modules:** Loaded `.lkx` / `.ko` / `.kext` kernel modules.
-- **Settings:** Live desktop appearance controls (including **Window Corners: Rounded / Sharp** and **Frosted Blur**).
-
-## 2. Neutral Charcoal Glass & Semantic Color
-- **Surfaces:** Pure neutral charcoal (`#18191C` bars, `#1E2024` windows, `#272A30` active titlebars) over a calm dark architectural graphite wallpaper — zero purple-orb wallpaper, zero monochrome icon soup.
-- **Icons:** Cohesive 48x48 supersampled squircle icons with distinct semantic colors (Files = steel blue, Prism = ocean cyan, Terminal = charcoal, Monitor = emerald, Modules = amber, Settings = brushed silver, Trash = brushed steel).
-- **Accent:** Restrained System Blue (`#3B82F6`) reserved strictly for focus and active selections.
+## 1. Real Desktop Proportions (720p)
+- **Typography (`ui_font.rs`):** 10px SmallBold, 11px Regular, 11px Bold, and 14px LargeBold DejaVu Sans with gamma-tuned strokes — matching native ~12.5px Segoe UI / SF Pro density.
+- **Clean Desktop (`gui`):** Atmospheric 5-layer alpine dusk wallpaper, contextual `24 px` frosted top bar, and sleek `44 px` Windows-first bottom taskbar with tight `28x28` semantic squircle icons and unified Tray + Clock. No duplicate desktop shortcuts or lone oversized Trash icon.
+- **Compact Start Menu Popover (`start` / `launchpad`):** Frosted-glass `408x432 px` popover anchored above the Crescent launcher button with search input, 6 real pinned apps, live VFS Recent files, and user/power footer.
+- **Native Apps:**
+  - **Files:** Explorer toolbar (`< > ^`, breadcrumb, search box, New Folder, List/Grid toggle), sorted relative `/home/lucid` listing with inline icons, and live VFS preview footer.
+  - **Prism:** Authentic browser chrome (tab bar, `< > ↻`, full-width address bar, bookmark bar) and minimal local start page.
+  - **Settings:** Contextual menu bar (`Settings View Window Help`), real right-aligned pill toggle switches, and live **Window Borders (`Rounded` / `Sharp`)** switcher.

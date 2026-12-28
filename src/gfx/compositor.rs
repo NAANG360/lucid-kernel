@@ -1,18 +1,17 @@
 //! # Lucid Desktop Manager & Frosted-Glass Compositor (`gfx::compositor`)
 //!
-//! Neutral charcoal frosted-glass desktop environment with:
-//! - **Clean Desktop (`gui`):** Calm architectural graphite wallpaper, Trash on
-//!   desktop (no duplicate app icons), frosted-glass top menu bar, and
-//!   Windows-first bottom taskbar with 6 real pinned apps + unified Tray/Clock.
-//! - **Lucid Launchpad (`launchpad`):** Full-screen blurred frosted-glass
-//!   launcher with ONLY the 6 real OS apps (no fake bloat, no second page dot,
-//!   and no dead menu-bar items while open).
-//! - **Lucid Files (`files`):** Real directory-filtered VFS explorer with
-//!   `< > ↑` nav controls, relative filenames, inline folder/file icons, and
-//!   Trash sidebar entry, alongside a stripped-down **Lucid Prism** browser.
-//! - **Lucid Settings (`settings`):** Live **Window Corners (`Rounded` / `Sharp`)**
-//!   toggle (`corners sharp` / `corners rounded`) and smooth cubic ease-out
-//!   animations across desktop, Launchpad, and window transitions.
+//! Real-OS 720p density desktop environment:
+//! - **Clean Desktop (`gui`):** 5-layer atmospheric alpine dusk wallpaper,
+//!   `24 px` contextual frosted top bar, and sleek `44 px` Windows-first bottom
+//!   taskbar with tight `28x28` semantic squircle icons & unified Tray + Clock.
+//! - **Compact Start Menu Popover (`start` / `launchpad`):** Windows 11-style
+//!   frosted-glass `408x432 px` popover anchored above the Crescent launcher
+//!   with search bar, 6 real pinned apps, live VFS Recent files, and user/power footer.
+//! - **Lucid Files & Prism (`files`):** Full explorer toolbar (`< > ^`,
+//!   breadcrumb, search, New Folder, List/Grid toggle, sort arrow, VFS preview
+//!   footer) alongside Prism with real tab bar, nav controls, and bookmark bar.
+//! - **Lucid Settings (`settings`):** Contextual menu bar (`Settings View Window Help`),
+//!   real right-aligned pill toggle switches, and live **Rounded / Sharp** border switcher.
 
 use core::fmt::{self, Write};
 
@@ -30,36 +29,38 @@ const MAX_W: usize = 1280;
 const MAX_H: usize = 720;
 const BACKBUF_PIXELS: usize = MAX_W * MAX_H;
 
-// Pure neutral charcoal frosted-glass palette — zero purple/slate soup (0x00RRGGBB)
-const COL_GLASS_BAR: u32 = 0x0015_1619;
-const COL_GLASS_SIDEBAR: u32 = 0x001A_1B1F;
-const COL_GLASS_PILL: u32 = 0x0024_262B;
-const COL_GLASS_BORDER: u32 = 0x003B_3E46;
-const COL_SPECULAR: u32 = 0x007E_828E;
+// Pure neutral charcoal frosted-glass palette (0x00RRGGBB)
+const COL_GLASS_BAR: u32 = 0x0014_1518;
+const COL_GLASS_SIDEBAR: u32 = 0x0019_1A1E;
+const COL_GLASS_PILL: u32 = 0x0023_252A;
+const COL_GLASS_BORDER: u32 = 0x003A_3D45;
+const COL_SPECULAR: u32 = 0x007A_7F8B;
 
-const COL_WIN_BODY: u32 = 0x001B_1C20;
-const COL_WIN_TITLE: u32 = 0x0025_272C;
-const COL_WIN_BORDER: u32 = 0x004D_515B;
-const COL_ROW_ALT: u32 = 0x0021_2328;
+const COL_WIN_BODY: u32 = 0x001A_1B1F;
+const COL_WIN_TITLE: u32 = 0x0022_2429;
+const COL_WIN_BORDER: u32 = 0x004B_4F59;
+const COL_ROW_ALT: u32 = 0x0020_2227;
+const COL_ROW_SEL: u32 = 0x0026_3347;
 
-// Single restrained semantic accent (System Blue)
+// Restrained System Blue accent
 const COL_ACCENT: u32 = 0x003B_82F6;
 const COL_ACCENT_SOFT: u32 = 0x0060_A5FA;
-const COL_ACCENT_PILL: u32 = 0x0024_3044;
+const COL_ACCENT_PILL: u32 = 0x0022_2F42;
+const COL_SWITCH_OFF: u32 = 0x0038_3B42;
 
-// WCAG AA+ neutral inks
-const COL_INK: u32 = 0x00F4_F5F7;
-const COL_MENU_INK: u32 = 0x00E0_E2E6;
-const COL_SECONDARY: u32 = 0x00BE_C2CA;
-const COL_META: u32 = 0x00A4_A8B2;
+// Crisp WCAG AA+ neutral inks
+const COL_INK: u32 = 0x00F2_F4F7;
+const COL_MENU_INK: u32 = 0x00DC_DFE4;
+const COL_SECONDARY: u32 = 0x00B4_B9C2;
+const COL_META: u32 = 0x008F_95A0;
 const COL_FOLDER_ICON: u32 = 0x0060_A5FA;
-const COL_FILE_ICON: u32 = 0x00C8_CCD4;
+const COL_FILE_ICON: u32 = 0x00C4_C9D2;
 const COL_LIVE: u32 = 0x005C_B878;
 
-const TOPBAR_H: i32 = 26;
-const TASKBAR_H: i32 = 50;
+const TOPBAR_H: i32 = 24;
+const TASKBAR_H: i32 = 44;
 const TASKBAR_Y: i32 = (MAX_H as i32) - TASKBAR_H;
-const TITLEBAR_H: i32 = 30;
+const TITLEBAR_H: i32 = 28;
 
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -107,6 +108,10 @@ static mut COMPOSITOR_FB: Backbuffer = Backbuffer {
 
 static mut BLUR_TMP: [u32; BACKBUF_PIXELS] = [0; BACKBUF_PIXELS];
 
+// Cached alpine dusk wallpaper so animations never recompute noise per frame
+static mut WALLPAPER_CACHE: [u32; BACKBUF_PIXELS] = [0; BACKBUF_PIXELS];
+static mut WALLPAPER_READY: bool = false;
+
 struct StackBuf<const N: usize> {
     buf: [u8; N],
     len: usize,
@@ -133,7 +138,188 @@ impl<const N: usize> Write for StackBuf<N> {
     }
 }
 
-/// Integer cubic ease-out in fixed-point `0..=256` (`1 - (1 - t)^3`).
+#[inline]
+fn hash1d(i: u32, seed: u32) -> i32 {
+    let mut x = i.wrapping_mul(374_761_393).wrapping_add(seed.wrapping_mul(668_265_263));
+    x = (x ^ (x >> 13)).wrapping_mul(1_274_126_177);
+    ((x ^ (x >> 16)) & 0xff) as i32
+}
+
+#[inline]
+fn noise1d(x: u32, period: u32, seed: u32) -> i32 {
+    let xi = x / period;
+    let xf = x % period;
+    let t = ((xf * 256) / period) as i32;
+    let s = (t * t * (768 - 2 * t)) >> 16;
+    let a = hash1d(xi, seed);
+    let b = hash1d(xi + 1, seed);
+    a + (((b - a) * s) >> 8)
+}
+
+#[inline]
+fn hash2d(ix: u32, iy: u32, seed: u32) -> i32 {
+    let mut x = ix
+        .wrapping_mul(374_761_393)
+        .wrapping_add(iy.wrapping_mul(668_265_263))
+        .wrapping_add(seed.wrapping_mul(1_442_695_041));
+    x = (x ^ (x >> 13)).wrapping_mul(1_274_126_177);
+    ((x ^ (x >> 16)) & 0xff) as i32
+}
+
+#[inline]
+fn noise2d(x: u32, y: u32, px: u32, py: u32, seed: u32) -> i32 {
+    let xi = x / px;
+    let xf = x % px;
+    let yi = y / py;
+    let yf = y % py;
+    let tx = ((xf * 256) / px) as i32;
+    let ty = ((yf * 256) / py) as i32;
+    let sx = (tx * tx * (768 - 2 * tx)) >> 16;
+    let sy = (ty * ty * (768 - 2 * ty)) >> 16;
+    let v00 = hash2d(xi, yi, seed);
+    let v10 = hash2d(xi + 1, yi, seed);
+    let v01 = hash2d(xi, yi + 1, seed);
+    let v11 = hash2d(xi + 1, yi + 1, seed);
+    let a = v00 + (((v10 - v00) * sx) >> 8);
+    let b = v01 + (((v11 - v01) * sx) >> 8);
+    a + (((b - a) * sy) >> 8)
+}
+
+fn fbm_ridge(x: u32, base_y: i32, amp: i32, seed: u32, octaves: u32) -> i32 {
+    let mut h = 0i32;
+    let mut w = 128i32;
+    let mut period = 360u32;
+    for o in 0..octaves {
+        let n = noise1d(x + seed * 97, period, seed + o * 17);
+        let mut r = 255 - (n * 2 - 255).abs();
+        r = (r * r) >> 8;
+        h += (r * w) >> 8;
+        period = (period / 2).max(18);
+        w /= 2;
+    }
+    base_y - ((h * amp) >> 8)
+}
+
+/// Build the 5-layer atmospheric alpine dusk mountain wallpaper once into `WALLPAPER_CACHE`.
+fn ensure_wallpaper_cached() {
+    unsafe {
+        if WALLPAPER_READY {
+            return;
+        }
+    }
+
+    let mut ridges = [[0i32; MAX_W]; 5];
+    let params: [(i32, i32, u32, u32); 5] = [
+        (455, 195, 11, 5),
+        (495, 185, 29, 5),
+        (545, 165, 53, 5),
+        (600, 135, 81, 4),
+        (650, 95, 109, 4),
+    ];
+    for l in 0..5 {
+        let (by, amp, seed, oct) = params[l];
+        for x in 0..MAX_W {
+            ridges[l][x] = fbm_ridge(x as u32, by, amp, seed, oct);
+        }
+    }
+
+    // (fog_rgb, base_rgb, rim_rgb) — natural alpine dusk steel-navy & mist, zero purple
+    let palettes: [([i32; 3], [i32; 3], [i32; 3]); 5] = [
+        ([72, 86, 108], [44, 54, 72], [120, 134, 156]),
+        ([54, 66, 84], [32, 40, 54], [96, 110, 130]),
+        ([40, 48, 62], [22, 27, 36], [72, 84, 102]),
+        ([28, 33, 42], [15, 18, 24], [54, 62, 74]),
+        ([20, 23, 29], [10, 12, 16], [36, 42, 50]),
+    ];
+
+    unsafe {
+        for y in 0..MAX_H {
+            let yi = y as i32;
+            let t = if yi < 480 { (yi * 255) / 480 } else { 255 };
+            let (sr, sg, sb) = if t < 160 {
+                let u = (t * 255) / 160;
+                (10 + ((u * 18) >> 8), 15 + ((u * 26) >> 8), 26 + ((u * 38) >> 8))
+            } else {
+                let u = ((t - 160) * 255) / 95;
+                (28 + ((u * 56) >> 8), 41 + ((u * 48) >> 8), 64 + ((u * 42) >> 8))
+            };
+
+            let off = y * MAX_W;
+            for x in 0..MAX_W {
+                let xi = x as i32;
+                let dx = (xi - 860) / 2;
+                let dy = yi - 395;
+                let d2 = dx * dx + dy * dy * 2;
+                let glow = if d2 < 140_000 { (140_000 - d2) / 5500 } else { 0 };
+
+                let mut r = (sr + glow).min(255);
+                let mut g = (sg + (glow * 3) / 4).min(255);
+                let mut b = (sb + glow / 2).min(255);
+
+                if yi < 380 {
+                    let c1 = noise2d((x + y / 3) as u32, (y * 2) as u32, 220, 72, 7);
+                    let c2 = noise2d(x as u32, (y * 2) as u32, 110, 36, 19);
+                    let cloud = (c1 * 160 + c2 * 96) >> 8;
+                    if cloud > 125 {
+                        let cw = ((cloud - 125) * (380 - yi)) >> 11;
+                        r = (r + cw).min(255);
+                        g = (g + cw + (cw >> 3)).min(255);
+                        b = (b + cw + (cw >> 2)).min(255);
+                    }
+                }
+
+                if yi < 270 {
+                    let st = hash2d(x as u32, y as u32, 313);
+                    if st == 255 && hash2d((x + 7) as u32, (y + 3) as u32, 99) > 228 {
+                        let fade = ((270 - yi) * 90) / 270;
+                        r = (r + fade).min(255);
+                        g = (g + fade).min(255);
+                        b = (b + fade + 10).min(255);
+                    }
+                }
+
+                for l in 0..5 {
+                    let ry = ridges[l][x];
+                    if yi >= ry {
+                        let depth = yi - ry;
+                        let slope = if x >= 2 && x + 2 < MAX_W {
+                            ridges[l][x - 2] - ridges[l][x + 2]
+                        } else {
+                            0
+                        };
+                        let shade = (slope * 2).clamp(-14, 20);
+                        let (fog, base, rim) = palettes[l];
+                        let m_t = ((depth * 255) / 135).min(255);
+                        let mr = (base[0] * m_t + fog[0] * (255 - m_t)) >> 8;
+                        let mg = (base[1] * m_t + fog[1] * (255 - m_t)) >> 8;
+                        let mb = (base[2] * m_t + fog[2] * (255 - m_t)) >> 8;
+                        r = (mr + shade).clamp(0, 255);
+                        g = (mg + shade).clamp(0, 255);
+                        b = (mb + shade + (shade >> 2)).clamp(0, 255);
+                        if depth < 2 && slope >= -2 {
+                            let bl = if depth == 0 { 140 } else { 65 };
+                            r = (r * (255 - bl) + rim[0] * bl) >> 8;
+                            g = (g * (255 - bl) + rim[1] * bl) >> 8;
+                            b = (b * (255 - bl) + rim[2] * bl) >> 8;
+                        }
+                        let tex = (noise2d(x as u32, y as u32, 28, 18, 41) - 128) >> 5;
+                        r = (r + tex).clamp(0, 255);
+                        g = (g + tex).clamp(0, 255);
+                        b = (b + tex).clamp(0, 255);
+                    }
+                }
+
+                let gn = (((x * 37) ^ (y * 17)) & 3) as i32 - 1;
+                let ru = (r + gn).clamp(0, 255) as u32;
+                let gu = (g + gn).clamp(0, 255) as u32;
+                let bu = (b + gn).clamp(0, 255) as u32;
+                WALLPAPER_CACHE[off + x] = (ru << 16) | (gu << 8) | bu;
+            }
+        }
+        WALLPAPER_READY = true;
+    }
+}
+
 fn ease_out_cubic(step: u32, total: u32) -> u32 {
     if total == 0 || step >= total {
         return 256;
@@ -203,7 +389,17 @@ impl Canvas {
         self.blend_px(x, y, fg, (alpha4 as u32) * 17);
     }
 
-    /// Fast O(W*H) separable two-pass box blur for frosted translucent glass.
+    fn draw_alpine_wallpaper(&mut self) {
+        ensure_wallpaper_cached();
+        unsafe {
+            core::ptr::copy_nonoverlapping(
+                WALLPAPER_CACHE.as_ptr(),
+                COMPOSITOR_FB.pixels.as_mut_ptr(),
+                BACKBUF_PIXELS,
+            );
+        }
+    }
+
     fn blur_region(&mut self, x: i32, y: i32, w: i32, h: i32, radius: i32) {
         let x0 = x.max(0);
         let y0 = y.max(0);
@@ -276,45 +472,6 @@ impl Canvas {
         for row in y0..y1 {
             for col in x0..x1 {
                 self.blend_px(col, row, tint, alpha);
-            }
-        }
-    }
-
-    /// Clean dark architectural graphite wallpaper — layered geometric shadow planes,
-    /// zero purple radial orb blobs, ready to be swapped for a custom user image later.
-    fn draw_architectural_wallpaper(&mut self) {
-        unsafe {
-            for y in 0..self.h {
-                // Calm matte graphite vertical slope: #1E2025 (top) -> #131418 (bottom)
-                let ty = (y as u32) * 256 / (self.h as u32);
-                let base = 30u32.saturating_sub((ty * 11) >> 8);
-                let off = (y as usize) * MAX_W;
-
-                // Subtle architectural diagonal light planes (pure neutral luminance, no neon/purple)
-                let ridge1 = (self.h * 56) / 100 - (y * 1) / 3;
-                let _ = ridge1;
-                for x in 0..self.w {
-                    let mut v = base;
-                    // Diagonal architectural plane 1 (soft brushed-aluminum light edge)
-                    let p1 = y * 3 + x - 1480;
-                    if p1 > 0 {
-                        v = v.saturating_add(5);
-                        if p1 < 24 {
-                            v = v.saturating_add((24 - p1 as u32) / 5);
-                        }
-                    }
-                    // Diagonal architectural plane 2 (deeper foreground ridge)
-                    let p2 = y * 4 - x - 1320;
-                    if p2 > 0 {
-                        v = v.saturating_sub(4);
-                    }
-                    // Subtle micro-dither grain so gradients never band
-                    let grain = (((x * 17) ^ (y * 31)) & 1) as u32;
-                    let r = (v + grain).min(255);
-                    let g = (v + grain + 1).min(255);
-                    let b = (v + grain + 3).min(255);
-                    COMPOSITOR_FB.pixels[off + x as usize] = (r << 16) | (g << 8) | b;
-                }
             }
         }
     }
@@ -430,18 +587,27 @@ impl Canvas {
         self.put_px(x + w - 2, y + h - 2, col);
     }
 
-    fn draw_icon_48(&mut self, x: i32, y: i32, icon: AppIcon, alpha_scale: u32) {
-        let data = icons::get(icon);
-        for row in 0..ICON_SIZE {
-            let py = y + row as i32;
-            let base = row * ICON_SIZE;
-            for col in 0..ICON_SIZE {
-                let c = data.palette[data.pixels[base + col] as usize];
-                let a = (((c >> 24) & 0xff) * alpha_scale) >> 8;
-                if a > 0 {
-                    self.blend_px(x + col as i32, py, c & 0x00ff_ffff, a);
-                }
-            }
+    /// Real native OS pill toggle switch (`34x18 px`, rounded track + thumb knob).
+    fn draw_toggle_switch(&mut self, x: i32, y: i32, on: bool) {
+        let w = 34;
+        let h = 18;
+        let track = if on { COL_ACCENT } else { COL_SWITCH_OFF };
+        // Always pill-shaped unless Sharp mode is active
+        if self.corners == CornerStyle::Sharp {
+            self.fill_rect(x, y, w, h, track);
+            self.stroke_rect(x, y, w, h, if on { COL_ACCENT_SOFT } else { COL_GLASS_BORDER });
+            let kx = if on { x + w - 15 } else { x + 3 };
+            self.fill_rect(kx, y + 3, 12, 12, COL_INK);
+        } else {
+            self.fill_rect(x + 4, y, w - 8, h, track);
+            self.fill_rect(x + 2, y + 1, w - 4, h - 2, track);
+            self.fill_rect(x + 1, y + 2, w - 2, h - 4, track);
+            self.fill_rect(x, y + 4, w, h - 8, track);
+            let kx = if on { x + w - 15 } else { x + 3 };
+            let ky = y + 3;
+            self.fill_rect(kx + 3, ky, 6, 12, COL_INK);
+            self.fill_rect(kx + 1, ky + 1, 10, 10, COL_INK);
+            self.fill_rect(kx, ky + 3, 12, 6, COL_INK);
         }
     }
 
@@ -483,28 +649,25 @@ impl Canvas {
         }
     }
 
-    /// Crisp 14x12 inline folder icon for Lucid Files rows & sidebar.
     fn draw_small_folder(&mut self, x: i32, y: i32, col: u32) {
-        self.fill_rect(x, y + 1, 6, 2, col);
-        self.fill_rect(x, y + 3, 14, 9, col);
-        self.fill_rect(x + 1, y + 4, 12, 1, 0x00BF_DBFE);
+        self.fill_rect(x, y + 1, 5, 2, col);
+        self.fill_rect(x, y + 3, 13, 8, col);
+        self.fill_rect(x + 1, y + 4, 11, 1, 0x00BF_DBFE);
     }
 
-    /// Crisp 12x14 inline document/file icon for Lucid Files rows.
     fn draw_small_file(&mut self, x: i32, y: i32, col: u32) {
-        self.stroke_rect(x + 1, y, 10, 13, col);
-        self.fill_rect(x + 3, y + 4, 6, 1, col);
-        self.fill_rect(x + 3, y + 7, 6, 1, col);
-        self.fill_rect(x + 3, y + 10, 4, 1, col);
+        self.stroke_rect(x + 1, y, 9, 12, col);
+        self.fill_rect(x + 3, y + 3, 5, 1, col);
+        self.fill_rect(x + 3, y + 6, 5, 1, col);
+        self.fill_rect(x + 3, y + 9, 3, 1, col);
     }
 
-    /// Crisp 12x14 inline trash bin icon for Lucid Files sidebar.
     fn draw_small_trash(&mut self, x: i32, y: i32, col: u32) {
-        self.fill_rect(x + 4, y, 4, 1, col);
-        self.fill_rect(x + 1, y + 2, 10, 1, col);
-        self.stroke_rect(x + 2, y + 3, 8, 10, col);
-        self.fill_rect(x + 5, y + 5, 1, 6, col);
-        self.fill_rect(x + 7, y + 5, 1, 6, col);
+        self.fill_rect(x + 3, y, 4, 1, col);
+        self.fill_rect(x + 1, y + 2, 8, 1, col);
+        self.stroke_rect(x + 2, y + 3, 6, 9, col);
+        self.fill_rect(x + 4, y + 5, 1, 5, col);
+        self.fill_rect(x + 6, y + 5, 1, 5, col);
     }
 
     fn draw_ui(&mut self, mut x: i32, y: i32, s: &str, fg: u32, style: Style) {
@@ -527,11 +690,6 @@ impl Canvas {
             }
             x += g.advance as i32;
         }
-    }
-
-    fn draw_ui_shadow(&mut self, x: i32, y: i32, s: &str, fg: u32, style: Style) {
-        self.draw_ui(x, y + 1, s, 0x0008_080C, style);
-        self.draw_ui(x, y, s, fg, style);
     }
 
     fn draw_ui_clipped(&mut self, mut x: i32, y: i32, max_x: i32, s: &str, fg: u32, style: Style) {
@@ -582,21 +740,19 @@ impl Canvas {
     }
 
     fn draw_lucid_crescent(&mut self, x: i32, y: i32, col: u32) {
-        const ICON: [&[u8; 14]; 14] = [
-            b".....1111.....",
-            b"...11111......",
-            b"..1111........",
-            b".1111.........",
-            b".111..........",
-            b"1111..........",
-            b"1111..........",
-            b"1111..........",
-            b"1111..........",
-            b".111..........",
-            b".1111.......1.",
-            b"..1111....11..",
-            b"...11111111...",
-            b".....1111.....",
+        const ICON: [&[u8; 12]; 12] = [
+            b"....1111....",
+            b"..1111......",
+            b".111........",
+            b".111........",
+            b"111.........",
+            b"111.........",
+            b"111.........",
+            b"111.........",
+            b".111........",
+            b".111......1.",
+            b"..1111..11..",
+            b"....1111....",
         ];
         for (dy, row) in ICON.iter().enumerate() {
             for (dx, &px) in row.iter().enumerate() {
@@ -608,30 +764,30 @@ impl Canvas {
     }
 
     fn draw_tray_icons(&mut self, x: i32, y: i32, col: u32) {
-        self.fill_rect(x, y + 8, 2, 4, col);
-        self.fill_rect(x + 3, y + 6, 2, 6, col);
-        self.fill_rect(x + 6, y + 4, 2, 8, col);
-        self.fill_rect(x + 9, y + 2, 2, 10, col);
+        self.fill_rect(x, y + 7, 2, 4, col);
+        self.fill_rect(x + 3, y + 5, 2, 6, col);
+        self.fill_rect(x + 6, y + 3, 2, 8, col);
+        self.fill_rect(x + 9, y + 1, 2, 10, col);
 
-        let vx = x + 22;
-        self.fill_rect(vx, y + 4, 3, 4, col);
-        self.fill_rect(vx + 3, y + 3, 1, 6, col);
-        self.fill_rect(vx + 4, y + 2, 1, 8, col);
-        self.fill_rect(vx + 5, y + 1, 1, 10, col);
-        self.fill_rect(vx + 8, y + 4, 1, 4, col);
-        self.fill_rect(vx + 10, y + 3, 1, 6, col);
+        let vx = x + 20;
+        self.fill_rect(vx, y + 4, 3, 3, col);
+        self.fill_rect(vx + 3, y + 3, 1, 5, col);
+        self.fill_rect(vx + 4, y + 2, 1, 7, col);
+        self.fill_rect(vx + 5, y + 1, 1, 9, col);
+        self.fill_rect(vx + 8, y + 4, 1, 3, col);
+        self.fill_rect(vx + 10, y + 3, 1, 5, col);
 
-        let px = x + 44;
-        self.fill_rect(px + 4, y + 1, 2, 5, col);
-        self.fill_rect(px + 1, y + 3, 1, 6, col);
-        self.fill_rect(px + 8, y + 3, 1, 6, col);
-        self.fill_rect(px + 2, y + 9, 6, 1, col);
+        let px = x + 40;
+        self.fill_rect(px + 4, y + 1, 2, 4, col);
+        self.fill_rect(px + 1, y + 3, 1, 5, col);
+        self.fill_rect(px + 8, y + 3, 1, 5, col);
+        self.fill_rect(px + 2, y + 8, 6, 1, col);
         self.put_px(px + 2, y + 2, col);
         self.put_px(px + 7, y + 2, col);
     }
 
     fn draw_win_controls(&mut self, right_x: i32, top_y: i32, focused: bool) {
-        let btn_w = 36;
+        let btn_w = 34;
         let cy = top_y + TITLEBAR_H / 2;
         let fg = if focused { COL_MENU_INK } else { COL_SECONDARY };
 
@@ -643,10 +799,10 @@ impl Canvas {
         }
 
         let max_x = close_x - btn_w;
-        self.stroke_rect(max_x + (btn_w - 9) / 2, cy - 4, 9, 9, fg);
+        self.stroke_rect(max_x + (btn_w - 8) / 2, cy - 4, 8, 8, fg);
 
         let min_x = max_x - btn_w;
-        self.fill_rect(min_x + (btn_w - 9) / 2, cy, 9, 1, fg);
+        self.fill_rect(min_x + (btn_w - 8) / 2, cy, 8, 1, fg);
     }
 
     fn draw_cursor(&mut self, cx: i32, cy: i32) {
@@ -679,36 +835,33 @@ impl Canvas {
     }
 }
 
-/// Frosted-glass top bar (`26 px`). When `show_menus` is false (e.g. Launchpad), hides dead menus.
-fn draw_topbar(cv: &mut Canvas, active_app: &str, show_menus: bool, y_off: i32) {
+/// Contextual `24 px` frosted-glass top menu bar — only shows menus relevant to the active app.
+fn draw_topbar(cv: &mut Canvas, active_app: &str, menus: &[&str], y_off: i32) {
     let y = y_off;
     cv.frosted_glass_rect(0, y, cv.w, TOPBAR_H, COL_GLASS_BAR, 165, 6);
     cv.fill_rect_alpha(0, y + TOPBAR_H - 1, cv.w, 1, COL_GLASS_BORDER, 165);
 
-    cv.draw_lucid_crescent(14, y + 6, COL_INK);
-    cv.draw_ui(36, y + 5, active_app, COL_INK, Style::Bold);
-    if show_menus {
-        let mut mx = 36 + ui_font::measure(active_app, Style::Bold) + 22;
-        for item in ["File", "Edit", "View", "Window", "Help"] {
-            cv.draw_ui(mx, y + 5, item, COL_MENU_INK, Style::Regular);
-            mx += ui_font::measure(item, Style::Regular) + 18;
-        }
+    cv.draw_lucid_crescent(12, y + 6, COL_INK);
+    cv.draw_ui(32, y + 5, active_app, COL_INK, Style::Bold);
+    let mut mx = 32 + ui_font::measure(active_app, Style::Bold) + 20;
+    for &item in menus {
+        cv.draw_ui(mx, y + 5, item, COL_MENU_INK, Style::Regular);
+        mx += ui_font::measure(item, Style::Regular) + 16;
     }
 }
 
-/// Frosted-glass Windows-first bottom taskbar (`50 px`) with the 6 real pinned apps + unified Tray & Clock.
-fn draw_taskbar(cv: &mut Canvas, active_icon: Option<AppIcon>, launchpad_open: bool, y_off: i32) {
+/// Sleek `44 px` Windows-first frosted-glass taskbar with tight `28x28` semantic icons + unified Tray/Clock.
+fn draw_taskbar(cv: &mut Canvas, active_icon: Option<AppIcon>, start_open: bool, y_off: i32) {
     let ty = TASKBAR_Y + y_off;
-    cv.frosted_glass_rect(0, ty, cv.w, TASKBAR_H, COL_GLASS_BAR, 170, 8);
-    cv.fill_rect_alpha(0, ty, cv.w, 1, COL_SPECULAR, 95);
+    cv.frosted_glass_rect(0, ty, cv.w, TASKBAR_H, COL_GLASS_BAR, 175, 8);
+    cv.fill_rect_alpha(0, ty, cv.w, 1, COL_SPECULAR, 90);
 
-    // Contained workspace switcher on far left
-    cv.fill_round_rect_alpha(14, ty + 11, 44, 28, COL_GLASS_PILL, 185);
-    cv.stroke_window_border(14, ty + 11, 44, 28, COL_GLASS_BORDER);
-    cv.fill_round_rect(22, ty + 22, 16, 6, COL_MENU_INK);
-    cv.fill_rect(43, ty + 23, 4, 4, COL_META);
+    // Compact workspace switcher on far left
+    cv.fill_round_rect_alpha(12, ty + 10, 40, 24, COL_GLASS_PILL, 185);
+    cv.stroke_window_border(12, ty + 10, 40, 24, COL_GLASS_BORDER);
+    cv.fill_round_rect(19, ty + 19, 14, 5, COL_MENU_INK);
+    cv.fill_rect(38, ty + 20, 4, 4, COL_META);
 
-    // 6 REAL pinned apps only (zero fake apps)
     const PINNED: [AppIcon; 6] = [
         AppIcon::Files,
         AppIcon::Prism,
@@ -717,44 +870,43 @@ fn draw_taskbar(cv: &mut Canvas, active_icon: Option<AppIcon>, launchpad_open: b
         AppIcon::Modules,
         AppIcon::Settings,
     ];
-    let slot_w = 44;
-    let group_w = 38 + 14 + (PINNED.len() as i32) * slot_w;
+    let slot_w = 38;
+    let group_w = 34 + 12 + (PINNED.len() as i32) * slot_w;
     let mut x = (cv.w - group_w) / 2;
 
-    // Lucid Launchpad / Crescent button
-    let lbg = if launchpad_open { COL_ACCENT_PILL } else { COL_GLASS_PILL };
-    cv.fill_round_rect_alpha(x, ty + 8, 34, 34, lbg, 210);
+    // Lucid Crescent Start button
+    let lbg = if start_open { COL_ACCENT_PILL } else { COL_GLASS_PILL };
+    cv.fill_round_rect_alpha(x, ty + 6, 32, 32, lbg, 215);
     cv.stroke_window_border(
         x,
-        ty + 8,
-        34,
-        34,
-        if launchpad_open { COL_ACCENT_SOFT } else { COL_GLASS_BORDER },
+        ty + 6,
+        32,
+        32,
+        if start_open { COL_ACCENT_SOFT } else { COL_GLASS_BORDER },
     );
-    cv.draw_lucid_crescent(x + 10, ty + 18, COL_INK);
-    if launchpad_open {
-        cv.fill_rect(x + 9, ty + TASKBAR_H - 3, 16, 2, COL_ACCENT_SOFT);
+    cv.draw_lucid_crescent(x + 10, ty + 16, COL_INK);
+    if start_open {
+        cv.fill_rect(x + 9, ty + TASKBAR_H - 3, 14, 2, COL_ACCENT_SOFT);
     }
-    x += 42;
+    x += 38;
 
-    // 1 px divider
-    cv.fill_rect_alpha(x, ty + 13, 1, 24, COL_GLASS_BORDER, 200);
-    x += 10;
+    cv.fill_rect_alpha(x, ty + 11, 1, 22, COL_GLASS_BORDER, 195);
+    x += 8;
 
     for &ic in PINNED.iter() {
         let is_active = active_icon == Some(ic);
         if is_active {
-            cv.fill_round_rect_alpha(x, ty + 5, 40, 40, COL_ACCENT_PILL, 205);
-            cv.stroke_window_border(x, ty + 5, 40, 40, COL_ACCENT);
+            cv.fill_round_rect_alpha(x, ty + 4, 34, 34, COL_ACCENT_PILL, 210);
+            cv.stroke_window_border(x, ty + 4, 34, 34, COL_ACCENT);
         }
-        cv.draw_icon_scaled(x + 4, ty + 9, 32, ic);
+        cv.draw_icon_scaled(x + 3, ty + 7, 28, ic);
         if is_active {
-            cv.fill_rect(x + 12, ty + TASKBAR_H - 3, 16, 2, COL_ACCENT_SOFT);
+            cv.fill_rect(x + 10, ty + TASKBAR_H - 3, 14, 2, COL_ACCENT_SOFT);
         }
         x += slot_w;
     }
 
-    // Unified Windows-first bottom-right System Tray + Live Clock
+    // Unified System Tray + Live Clock
     let unix = drivers::irq::rtc_unix_secs();
     let (_y, m, d, hh, mm, _ss) = drivers::irq::unix_to_utc(unix);
     let mon = MONTHS.get((m.saturating_sub(1)) as usize).copied().unwrap_or("Dec");
@@ -763,46 +915,41 @@ fn draw_taskbar(cv: &mut Canvas, active_icon: Option<AppIcon>, launchpad_open: b
     let cs = clk.as_str();
     let cw = ui_font::measure(cs, Style::Regular);
 
-    let tray_w = 64 + 14 + cw + 14;
-    let tray_x = cv.w - tray_w - 14;
-    cv.fill_round_rect_alpha(tray_x, ty + 11, tray_w, 28, COL_GLASS_PILL, 185);
-    cv.stroke_window_border(tray_x, ty + 11, tray_w, 28, COL_GLASS_BORDER);
-    cv.draw_tray_icons(tray_x + 10, ty + 19, COL_MENU_INK);
-    cv.fill_rect(tray_x + 70, ty + 17, 1, 16, COL_GLASS_BORDER);
-    cv.draw_ui(tray_x + 80, ty + 17, cs, COL_INK, Style::Regular);
+    let tray_w = 58 + 12 + cw + 12;
+    let tray_x = cv.w - tray_w - 12;
+    cv.fill_round_rect_alpha(tray_x, ty + 9, tray_w, 26, COL_GLASS_PILL, 185);
+    cv.stroke_window_border(tray_x, ty + 9, tray_w, 26, COL_GLASS_BORDER);
+    cv.draw_tray_icons(tray_x + 9, ty + 16, COL_MENU_INK);
+    cv.fill_rect(tray_x + 63, ty + 15, 1, 14, COL_GLASS_BORDER);
+    cv.draw_ui(tray_x + 71, ty + 15, cs, COL_INK, Style::Regular);
 }
 
-/// Clean desktop: ONLY Trash in the bottom-right corner above the taskbar (zero duplicate app icons).
-fn draw_desktop_trash(cv: &mut Canvas) {
-    let tx = cv.w - 88;
-    let ty = TASKBAR_Y - 96;
-    cv.draw_icon_48(tx, ty, AppIcon::Trash, 256);
-    let lbl = "Trash";
-    let lw = ui_font::measure(lbl, Style::Regular);
-    cv.draw_ui_shadow(tx + (48 - lw) / 2, ty + 54, lbl, COL_INK, Style::Regular);
-}
+/// Compact Windows 11-style frosted-glass **Start Menu Popover** (`408x428 px`) anchored above taskbar.
+fn draw_start_popover(cv: &mut Canvas, t: u32) {
+    let pw = 408;
+    let ph = 428;
+    let px = (cv.w - pw) / 2;
+    let slide = ((26 * (256 - t)) >> 8) as i32;
+    let py = TASKBAR_Y - ph - 10 + slide;
 
-/// Launchpad showing ONLY the 6 real Lucid OS apps (single page, no fake bloat, eased animation `t` 0..=256).
-fn draw_launchpad_overlay(cv: &mut Canvas, t: u32) {
-    let blur_r = ((14 * t) >> 8).max(2) as i32;
-    let bg_alpha = (150 * t) >> 8;
-    cv.frosted_glass_rect(0, TOPBAR_H, cv.w, TASKBAR_Y - TOPBAR_H, 0x0011_1216, bg_alpha, blur_r);
+    cv.draw_soft_shadow(px, py, pw, ph, true);
+    cv.frosted_glass_rect(px, py, pw, ph, COL_GLASS_SIDEBAR, (212 * t) >> 8, 12);
+    cv.stroke_window_border(px, py, pw, ph, COL_WIN_BORDER);
+    cv.fill_rect(px + 2, py + 1, pw - 4, 1, COL_SPECULAR);
 
-    let slide = ((28 * (256 - t)) >> 8) as i32;
+    // Search bar at top
+    let sx = px + 20;
+    let sy = py + 18;
+    let sw = pw - 40;
+    cv.fill_round_rect_alpha(sx, sy, sw, 28, COL_GLASS_PILL, 235);
+    cv.stroke_window_border(sx, sy, sw, 28, COL_GLASS_BORDER);
+    cv.stroke_rect(sx + 10, sy + 8, 9, 9, COL_SECONDARY);
+    cv.put_px(sx + 19, sy + 17, COL_SECONDARY);
+    cv.put_px(sx + 20, sy + 18, COL_SECONDARY);
+    cv.draw_ui(sx + 28, sy + 7, "Search apps, files, and settings", COL_META, Style::Regular);
 
-    // Centered search pill
-    let sw = 320;
-    let sh = 34;
-    let sx = (cv.w - sw) / 2;
-    let sy = TOPBAR_H + 54 + slide;
-    cv.fill_round_rect_alpha(sx, sy, sw, sh, COL_GLASS_PILL, (215 * t) >> 8);
-    cv.stroke_window_border(sx, sy, sw, sh, COL_GLASS_BORDER);
-    cv.stroke_rect(sx + 14, sy + 10, 10, 10, COL_SECONDARY);
-    cv.put_px(sx + 24, sy + 20, COL_SECONDARY);
-    cv.put_px(sx + 25, sy + 21, COL_SECONDARY);
-    cv.draw_ui(sx + 34, sy + 9, "Search applications...", COL_SECONDARY, Style::Regular);
-
-    // 3 x 2 Grid of the 6 REAL OS apps (no Lucid Store, no Recovery, no fake stubs)
+    // Pinned section (6 REAL OS apps in a tight, purposeful 3x2 grid)
+    cv.draw_ui(sx, sy + 44, "Pinned", COL_INK, Style::Bold);
     const REAL_APPS: [(AppIcon, &str); 6] = [
         (AppIcon::Files, "Files"),
         (AppIcon::Prism, "Prism"),
@@ -811,102 +958,148 @@ fn draw_launchpad_overlay(cv: &mut Canvas, t: u32) {
         (AppIcon::Modules, "Modules"),
         (AppIcon::Settings, "Settings"),
     ];
-
-    let cols = 3;
-    let cell_w = 210;
-    let cell_h = 152;
-    let grid_w = cols * cell_w;
-    let start_x = (cv.w - grid_w) / 2;
-    let start_y = sy + 92;
-
+    let cell_w = sw / 3;
+    let cell_h = 74;
+    let grid_y = sy + 68;
     for (idx, (ic, name)) in REAL_APPS.iter().enumerate() {
-        let col = (idx as i32) % cols;
-        let row = (idx as i32) / cols;
-        let cx = start_x + col * cell_w + (cell_w - 48) / 2;
-        let cy = start_y + row * cell_h + slide;
-
-        cv.darken_rect(cx + 2, cy + 6, 44, 46, (68 * t) >> 8);
-        cv.draw_icon_48(cx, cy, *ic, t);
+        let col = (idx as i32) % 3;
+        let row = (idx as i32) / 3;
+        let cx = sx + col * cell_w + (cell_w - 36) / 2;
+        let cy = grid_y + row * cell_h;
+        cv.draw_icon_scaled(cx, cy, 36, *ic);
         let lw = ui_font::measure(name, Style::Regular);
-        cv.draw_ui_shadow(cx + (48 - lw) / 2, cy + 58, name, COL_INK, Style::Regular);
+        cv.draw_ui(cx + (36 - lw) / 2, cy + 42, name, COL_MENU_INK, Style::Regular);
     }
+
+    // Live VFS Recent section (real files, zero mock filler)
+    let rec_y = grid_y + 156;
+    cv.fill_rect(sx, rec_y - 8, sw, 1, COL_GLASS_BORDER);
+    cv.draw_ui(sx, rec_y + 2, "Recent", COL_INK, Style::Bold);
+    let mut ry = rec_y + 24;
+    for (name, path) in [
+        ("README.txt", "/home/lucid/README.txt"),
+        ("notes.md", "/home/lucid/notes.md"),
+        ("os-release", "/etc/os-release"),
+    ] {
+        let sz = fs::read_file(path).map(|b| b.len()).unwrap_or(0);
+        cv.draw_small_file(sx + 4, ry + 1, COL_FILE_ICON);
+        cv.draw_ui(sx + 22, ry, name, COL_INK, Style::Regular);
+        let mut meta = StackBuf::<40>::new();
+        let _ = write!(meta, "{}  ({} B)", path, sz);
+        let mw = ui_font::measure(meta.as_str(), Style::SmallBold);
+        cv.draw_ui(sx + sw - mw, ry + 1, meta.as_str(), COL_META, Style::SmallBold);
+        ry += 24;
+    }
+
+    // Footer bar (User badge + Power button)
+    let fy = py + ph - 42;
+    cv.fill_rect_alpha(px + 1, fy, pw - 2, 41, COL_GLASS_BAR, 200);
+    cv.fill_rect(px + 1, fy, pw - 2, 1, COL_GLASS_BORDER);
+    cv.fill_round_rect(sx, fy + 10, 22, 22, COL_ACCENT_PILL);
+    cv.draw_ui(sx + 7, fy + 14, "L", COL_INK, Style::Bold);
+    cv.draw_ui(sx + 30, fy + 14, "lucid", COL_INK, Style::Regular);
+
+    // Power icon on bottom right
+    let pow_x = px + pw - 34;
+    let pow_y = fy + 15;
+    cv.fill_rect(pow_x + 4, pow_y, 2, 5, COL_MENU_INK);
+    cv.fill_rect(pow_x + 1, pow_y + 2, 1, 6, COL_MENU_INK);
+    cv.fill_rect(pow_x + 8, pow_y + 2, 1, 6, COL_MENU_INK);
+    cv.fill_rect(pow_x + 2, pow_y + 8, 6, 1, COL_MENU_INK);
 }
 
-/// Real **Lucid Files** explorer: `< > ↑` nav buttons, filtered `/home/lucid` relative entries,
-/// inline folder/file icons, plain white/grey text, and Trash in the sidebar.
+/// Rich, real-OS **Lucid Files** explorer: `< > ^` nav, breadcrumb, search box, New Folder,
+/// List/Grid toggle, sorted relative `/home/lucid` entries, and live VFS preview footer.
 fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
     cv.draw_soft_shadow(x, y, w, h, focused);
-    let side_w = 166;
+    let side_w = 152;
+    let tb_h = 34;
 
-    cv.frosted_glass_rect(x, y, side_w, h, COL_GLASS_SIDEBAR, 192, 9);
+    cv.frosted_glass_rect(x, y, side_w, h, COL_GLASS_SIDEBAR, 198, 9);
     cv.fill_rect(x + side_w, y, w - side_w, h, COL_WIN_BODY);
-
-    let tb_h = TITLEBAR_H + 8;
-    cv.fill_rect_alpha(x + side_w, y, w - side_w, tb_h, COL_WIN_TITLE, 245);
+    cv.fill_rect_alpha(x + side_w, y, w - side_w, tb_h, COL_WIN_TITLE, 248);
     cv.fill_rect(x + side_w, y, 1, h, COL_GLASS_BORDER);
     cv.fill_rect(x + side_w, y + tb_h, w - side_w, 1, COL_GLASS_BORDER);
-
     cv.stroke_window_border(x, y, w, h, if focused { COL_WIN_BORDER } else { COL_GLASS_BORDER });
     if focused {
         cv.fill_rect(x + 2, y + 1, w - 4, 1, COL_SPECULAR);
     }
 
-    // Sidebar (clean neutral pill selection, zero glowing left accent stripe)
-    cv.draw_ui(x + 16, y + 11, "Files", COL_INK, Style::Bold);
-    let mut sy = y + 48;
-    cv.draw_ui(x + 16, sy, "Places", COL_META, Style::SmallBold);
-    sy += 22;
+    // Sidebar
+    cv.draw_ui(x + 14, y + 10, "Files", COL_INK, Style::Bold);
+    let mut sy = y + 44;
+    cv.draw_ui(x + 14, sy, "Places", COL_META, Style::SmallBold);
+    sy += 19;
     for (i, item) in ["Home", "Desktop", "Documents", "Applications"].iter().enumerate() {
         if i == 0 {
-            cv.fill_round_rect_alpha(x + 10, sy - 4, side_w - 20, 24, COL_GLASS_PILL, 235);
-            cv.draw_small_folder(x + 18, sy + 1, COL_FOLDER_ICON);
-            cv.draw_ui(x + 38, sy, item, COL_INK, Style::Bold);
+            cv.fill_round_rect_alpha(x + 8, sy - 3, side_w - 16, 22, COL_GLASS_PILL, 235);
+            cv.draw_small_folder(x + 16, sy + 1, COL_FOLDER_ICON);
+            cv.draw_ui(x + 34, sy, item, COL_INK, Style::Bold);
         } else {
-            cv.draw_small_folder(x + 18, sy + 1, COL_SECONDARY);
-            cv.draw_ui(x + 38, sy, item, COL_MENU_INK, Style::Regular);
+            cv.draw_small_folder(x + 16, sy + 1, COL_SECONDARY);
+            cv.draw_ui(x + 34, sy, item, COL_MENU_INK, Style::Regular);
         }
-        sy += 26;
+        sy += 23;
     }
-    // Trash entry with real trash icon
-    cv.draw_small_trash(x + 19, sy + 1, COL_SECONDARY);
-    cv.draw_ui(x + 38, sy, "Trash", COL_MENU_INK, Style::Regular);
-    sy += 34;
+    cv.draw_small_trash(x + 17, sy + 1, COL_SECONDARY);
+    cv.draw_ui(x + 34, sy, "Trash", COL_MENU_INK, Style::Regular);
+    sy += 30;
 
-    cv.draw_ui(x + 16, sy, "System", COL_META, Style::SmallBold);
-    sy += 22;
+    cv.draw_ui(x + 14, sy, "System", COL_META, Style::SmallBold);
+    sy += 19;
     for item in ["/etc", "/dev", "/proc"] {
-        cv.draw_small_folder(x + 18, sy + 1, COL_META);
-        cv.draw_ui(x + 38, sy, item, COL_SECONDARY, Style::Regular);
-        sy += 24;
+        cv.draw_small_folder(x + 16, sy + 1, COL_META);
+        cv.draw_ui(x + 34, sy, item, COL_SECONDARY, Style::Regular);
+        sy += 22;
     }
 
-    // Explorer toolbar: `<` `>` `↑` nav buttons + accurate breadcrumb
-    let nav_x = x + side_w + 12;
+    // Top explorer toolbar: `< > ^` + Breadcrumb + Search input + Window controls
+    let nav_x = x + side_w + 10;
     for (i, sym) in ["<", ">", "^"].iter().enumerate() {
-        let bx = nav_x + (i as i32) * 28;
-        cv.fill_round_rect_alpha(bx, y + 7, 24, 24, COL_GLASS_PILL, 220);
-        cv.stroke_window_border(bx, y + 7, 24, 24, COL_GLASS_BORDER);
-        cv.draw_ui(bx + 8, y + 11, sym, if i == 1 { COL_META } else { COL_INK }, Style::Bold);
+        let bx = nav_x + (i as i32) * 24;
+        cv.fill_round_rect_alpha(bx, y + 6, 22, 22, COL_GLASS_PILL, 225);
+        cv.stroke_window_border(bx, y + 6, 22, 22, COL_GLASS_BORDER);
+        cv.draw_ui(bx + 7, y + 10, sym, if i == 1 { COL_META } else { COL_INK }, Style::Bold);
     }
 
-    let bc_x = nav_x + 90;
-    cv.fill_round_rect_alpha(bc_x, y + 7, 210, 24, COL_GLASS_PILL, 220);
-    cv.stroke_window_border(bc_x, y + 7, 210, 24, COL_GLASS_BORDER);
-    cv.draw_ui(bc_x + 10, y + 11, "Home  /  lucid", COL_INK, Style::Regular);
-    cv.draw_win_controls(x + w, y + 4, focused);
+    let bc_x = nav_x + 78;
+    cv.fill_round_rect_alpha(bc_x, y + 6, 152, 22, COL_GLASS_PILL, 225);
+    cv.stroke_window_border(bc_x, y + 6, 152, 22, COL_GLASS_BORDER);
+    cv.draw_ui(bc_x + 9, y + 10, "Home / lucid", COL_INK, Style::Regular);
 
-    // Sentence-case table header bar
-    let tx = x + side_w + 16;
-    let tw = w - side_w - 32;
-    let mut ry = y + tb_h + 12;
-    cv.fill_rect(tx, ry, tw, 22, COL_ROW_ALT);
-    cv.fill_rect(tx, ry + 22, tw, 1, COL_GLASS_BORDER);
-    cv.draw_ui(tx + 8, ry + 4, "Name", COL_MENU_INK, Style::Bold);
-    cv.draw_ui(tx + 240, ry + 4, "Kind", COL_MENU_INK, Style::Bold);
-    cv.draw_ui(tx + 340, ry + 4, "Size", COL_MENU_INK, Style::Bold);
-    ry += 28;
+    let srch_x = bc_x + 160;
+    cv.fill_round_rect_alpha(srch_x, y + 6, 128, 22, COL_GLASS_PILL, 210);
+    cv.stroke_window_border(srch_x, y + 6, 128, 22, COL_GLASS_BORDER);
+    cv.draw_ui(srch_x + 8, y + 10, "Search Home", COL_META, Style::Regular);
+    cv.draw_win_controls(x + w, y + 3, focused);
 
-    // Filter VFS strictly to `/home/lucid/` children and display clean relative names + icons
+    // Secondary action strip: New Folder + List / Grid toggle
+    let act_y = y + tb_h + 7;
+    let tx = x + side_w + 12;
+    let tw = w - side_w - 24;
+    cv.fill_round_rect_alpha(tx, act_y, 84, 22, COL_GLASS_PILL, 225);
+    cv.stroke_window_border(tx, act_y, 84, 22, COL_GLASS_BORDER);
+    cv.draw_ui(tx + 9, act_y + 4, "+ New Folder", COL_MENU_INK, Style::Regular);
+
+    // List / Grid view toggle on right
+    let vg_x = tx + tw - 84;
+    cv.fill_round_rect_alpha(vg_x, act_y, 42, 22, COL_ACCENT_PILL, 235);
+    cv.stroke_window_border(vg_x, act_y, 42, 22, COL_ACCENT);
+    cv.draw_ui(vg_x + 11, act_y + 4, "List", COL_INK, Style::Bold);
+    cv.fill_round_rect_alpha(vg_x + 42, act_y, 42, 22, COL_GLASS_PILL, 220);
+    cv.stroke_window_border(vg_x + 42, act_y, 42, 22, COL_GLASS_BORDER);
+    cv.draw_ui(vg_x + 51, act_y + 4, "Grid", COL_SECONDARY, Style::Regular);
+
+    // Table header bar with sort arrow (`Name v`)
+    let mut ry = act_y + 29;
+    cv.fill_rect(tx, ry, tw, 20, COL_ROW_ALT);
+    cv.fill_rect(tx, ry + 20, tw, 1, COL_GLASS_BORDER);
+    cv.draw_ui(tx + 8, ry + 4, "Name  v", COL_MENU_INK, Style::SmallBold);
+    cv.draw_ui(tx + 240, ry + 4, "Kind", COL_MENU_INK, Style::SmallBold);
+    cv.draw_ui(tx + 340, ry + 4, "Size", COL_MENU_INK, Style::SmallBold);
+    ry += 24;
+
+    // Tight 22px rows for `/home/lucid/`
     let prefix = "/home/lucid/";
     let nodes = fs::snapshot_nodes();
     let mut shown = 0usize;
@@ -920,11 +1113,14 @@ fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: b
         if rel.is_empty() || rel.starts_with('.') || rel.contains('/') {
             continue;
         }
-        if ry + 24 > y + h - 28 {
+        if ry + 22 > y + h - 78 {
             break;
         }
-        if shown % 2 == 1 {
-            cv.fill_rect(tx, ry - 3, tw, 24, COL_ROW_ALT);
+        let is_selected = rel == "README.txt";
+        if is_selected {
+            cv.fill_rect(tx, ry - 2, tw, 21, COL_ROW_SEL);
+        } else if shown % 2 == 1 {
+            cv.fill_rect(tx, ry - 2, tw, 21, COL_ROW_ALT);
         }
         let kind_str = match n.kind {
             NodeKind::Directory => {
@@ -946,125 +1142,175 @@ fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: b
         } else {
             let _ = write!(sz, "{} B", n.data.len());
         }
-        // Plain high-contrast neutral text (zero dim purple links)
-        cv.draw_ui_clipped(tx + 28, ry, tx + 230, rel, COL_INK, Style::Regular);
-        cv.draw_ui(tx + 240, ry, kind_str, COL_SECONDARY, Style::Regular);
-        cv.draw_mono_clipped(tx + 340, ry, tx + tw - 8, sz.as_str(), COL_META);
-        ry += 26;
+        cv.draw_ui_clipped(tx + 27, ry + 1, tx + 232, rel, COL_INK, Style::Regular);
+        cv.draw_ui(tx + 240, ry + 1, kind_str, COL_SECONDARY, Style::Regular);
+        cv.draw_mono_clipped(tx + 340, ry + 2, tx + tw - 8, sz.as_str(), COL_META);
+        ry += 22;
         shown += 1;
     }
 
+    // Live VFS Preview Footer (eliminates empty bottom void, shows real README.txt contents)
+    let foot_y = y + h - 74;
+    cv.fill_rect(x + side_w + 1, foot_y, w - side_w - 2, 1, COL_GLASS_BORDER);
+    cv.fill_rect(x + side_w + 1, foot_y + 1, w - side_w - 2, 72, COL_ROW_ALT);
+    cv.draw_small_file(tx + 4, foot_y + 10, COL_FILE_ICON);
+    cv.draw_ui(tx + 22, foot_y + 9, "README.txt", COL_INK, Style::Bold);
+    let preview = fs::read_file("/home/lucid/README.txt")
+        .and_then(|b| core::str::from_utf8(b).ok())
+        .and_then(|s| s.lines().next())
+        .unwrap_or("Empty file");
+    cv.draw_ui_clipped(tx + 22, foot_y + 27, tx + tw - 8, preview, COL_SECONDARY, Style::Regular);
     let mut st = StackBuf::<48>::new();
-    let _ = write!(st, "{} items in /home/lucid  ({} total VFS)", shown, fs::node_count());
-    cv.draw_ui(tx + 8, y + h - 22, st.as_str(), COL_META, Style::SmallBold);
+    let _ = write!(st, "{} items in /home/lucid  |  {} total VFS nodes", shown, fs::node_count());
+    cv.draw_ui(tx + 4, foot_y + 52, st.as_str(), COL_META, Style::SmallBold);
 }
 
-/// Stripped-down, honest **Lucid Prism** browser: clean centered URL bar + plain bookmark row.
-/// Zero 3-card grid, zero purple top dashes, zero fake marketing/privacy banners.
+/// Real browser chrome for **Lucid Prism**: tab strip, `< > R` nav bar, full-width address bar,
+/// and bookmark bar (no floating 3-link quest screen).
 fn draw_prism_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
     cv.draw_soft_shadow(x, y, w, h, focused);
-    cv.frosted_glass_rect(x, y, w, 40, COL_GLASS_SIDEBAR, 200, 8);
-    cv.fill_rect(x, y + 40, w, h - 40, COL_WIN_BODY);
-    cv.fill_rect(x, y + 40, w, 1, COL_GLASS_BORDER);
+    cv.fill_rect(x, y, w, h, COL_WIN_BODY);
+    cv.frosted_glass_rect(x, y, w, 30, COL_GLASS_BAR, 220, 6);
     cv.stroke_window_border(x, y, w, h, if focused { COL_WIN_BORDER } else { COL_GLASS_BORDER });
     if focused {
         cv.fill_rect(x + 2, y + 1, w - 4, 1, COL_SPECULAR);
     }
 
-    cv.draw_ui(x + 14, y + 12, "Prism", COL_INK, Style::Bold);
-    let url_w = 220;
-    let url_x = x + (w - url_w) / 2 - 22;
-    cv.fill_round_rect_alpha(url_x, y + 7, url_w, 26, COL_GLASS_PILL, 225);
-    cv.stroke_window_border(url_x, y + 7, url_w, 26, COL_GLASS_BORDER);
-    cv.draw_ui(url_x + 12, y + 12, "lucid://start", COL_INK, Style::Regular);
-    cv.draw_win_controls(x + w, y + 5, focused);
+    // 1. Tab strip
+    cv.fill_round_rect(x + 8, y + 5, 138, 25, COL_WIN_TITLE);
+    cv.draw_ui(x + 18, y + 10, "Start Page", COL_INK, Style::Regular);
+    cv.draw_ui(x + 130, y + 10, "x", COL_META, Style::SmallBold);
+    cv.draw_ui(x + 156, y + 10, "+", COL_SECONDARY, Style::Bold);
+    cv.draw_win_controls(x + w, y + 1, focused);
 
-    // Dead-simple centered start page
-    let mid_x = x + w / 2;
-    let title = "Prism";
-    let tw = ui_font::measure(title, Style::LargeBold);
-    cv.draw_ui(mid_x - tw / 2, y + 112, title, COL_INK, Style::LargeBold);
+    // 2. Navigation + full-width address bar
+    let nav_y = y + 30;
+    cv.fill_rect(x + 1, nav_y, w - 2, 32, COL_WIN_TITLE);
+    for (i, sym) in ["<", ">", "R"].iter().enumerate() {
+        let bx = x + 10 + (i as i32) * 24;
+        cv.draw_ui(bx + 6, nav_y + 9, sym, if i < 2 { COL_META } else { COL_MENU_INK }, Style::Bold);
+    }
+    let ux = x + 88;
+    let uw = w - 102;
+    cv.fill_round_rect_alpha(ux, nav_y + 5, uw, 22, COL_GLASS_BAR, 245);
+    cv.stroke_window_border(ux, nav_y + 5, uw, 22, COL_GLASS_BORDER);
+    cv.draw_ui(ux + 10, nav_y + 9, "lucid://start", COL_INK, Style::Regular);
 
-    let box_w = 330;
-    let bx = mid_x - box_w / 2;
-    let by = y + 148;
-    cv.fill_round_rect_alpha(bx, by, box_w, 32, COL_GLASS_PILL, 235);
-    cv.stroke_window_border(bx, by, box_w, 32, COL_GLASS_BORDER);
-    cv.draw_ui(bx + 14, by + 8, "Enter local address or lucid:// path", COL_META, Style::Regular);
-
-    // Flat row of plain bookmark links (no cards, no top dashes)
-    let mut lx = bx + 16;
-    let ly = by + 54;
-    for link in ["Lucid Docs", "VFS Root", "Kernel Info"] {
-        cv.draw_ui(lx, ly, link, COL_ACCENT_SOFT, Style::Regular);
-        lx += ui_font::measure(link, Style::Regular) + 28;
+    // 3. Bookmark bar
+    let bm_y = nav_y + 32;
+    cv.fill_rect(x + 1, bm_y, w - 2, 24, COL_WIN_TITLE);
+    cv.fill_rect(x + 1, bm_y + 24, w - 2, 1, COL_GLASS_BORDER);
+    let mut bx = x + 14;
+    for bm in ["Lucid Docs", "VFS Root", "Kernel Status", "Localhost"] {
+        cv.draw_ui(bx, bm_y + 5, bm, COL_SECONDARY, Style::Regular);
+        bx += ui_font::measure(bm, Style::Regular) + 20;
     }
 
-    cv.draw_ui(bx + 44, y + h - 32, "Offline mode - network stack pending", COL_META, Style::SmallBold);
+    // 4. Clean browser content area (local pages list + honest offline status bar)
+    let cx = x + 28;
+    let mut cy = bm_y + 48;
+    cv.draw_ui(cx, cy, "Prism Local Pages", COL_INK, Style::LargeBold);
+    cy += 24;
+    cv.draw_ui(cx, cy, "Built-in kernel & VFS pages available offline.", COL_SECONDARY, Style::Regular);
+    cy += 28;
+    for (title, url) in [
+        ("System Overview", "lucid://system"),
+        ("Home Directory", "file:///home/lucid"),
+        ("OS Release Info", "file:///etc/os-release"),
+    ] {
+        cv.fill_round_rect_alpha(cx, cy, w - 56, 30, COL_ROW_ALT, 245);
+        cv.stroke_window_border(cx, cy, w - 56, 30, COL_GLASS_BORDER);
+        cv.draw_ui(cx + 12, cy + 8, title, COL_INK, Style::Bold);
+        let uw_txt = ui_font::measure(url, Style::Regular);
+        cv.draw_ui(cx + w - 68 - uw_txt, cy + 8, url, COL_ACCENT_SOFT, Style::Regular);
+        cy += 38;
+    }
+
+    // Compact bottom status bar
+    let sy = y + h - 22;
+    cv.fill_rect(x + 1, sy, w - 2, 1, COL_GLASS_BORDER);
+    cv.fill_rect(x + 1, sy + 1, w - 2, 20, COL_WIN_TITLE);
+    cv.draw_ui(x + 12, sy + 5, "Offline  |  VirtIO-Net not attached", COL_META, Style::SmallBold);
 }
 
-/// Real **Lucid Settings** window showing live **Window Corners (`Rounded` / `Sharp`)** switcher.
+/// Real **Lucid Settings** window with genuine right-aligned pill toggle switches,
+/// zero overlapping text, and zero dev CLI strings.
 fn draw_settings_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
     cv.draw_soft_shadow(x, y, w, h, focused);
     let side_w = 152;
-    cv.frosted_glass_rect(x, y, side_w, h, COL_GLASS_SIDEBAR, 196, 9);
+    let tb_h = 34;
+
+    cv.frosted_glass_rect(x, y, side_w, h, COL_GLASS_SIDEBAR, 198, 9);
     cv.fill_rect(x + side_w, y, w - side_w, h, COL_WIN_BODY);
-    cv.fill_rect_alpha(x + side_w, y, w - side_w, TITLEBAR_H + 6, COL_WIN_TITLE, 245);
+    cv.fill_rect_alpha(x + side_w, y, w - side_w, tb_h, COL_WIN_TITLE, 248);
     cv.fill_rect(x + side_w, y, 1, h, COL_GLASS_BORDER);
-    cv.fill_rect(x + side_w, y + TITLEBAR_H + 6, w - side_w, 1, COL_GLASS_BORDER);
+    cv.fill_rect(x + side_w, y + tb_h, w - side_w, 1, COL_GLASS_BORDER);
     cv.stroke_window_border(x, y, w, h, if focused { COL_WIN_BORDER } else { COL_GLASS_BORDER });
     if focused {
         cv.fill_rect(x + 2, y + 1, w - 4, 1, COL_SPECULAR);
     }
 
-    cv.draw_ui(x + 16, y + 11, "Settings", COL_INK, Style::Bold);
-    let mut sy = y + 52;
+    cv.draw_ui(x + 14, y + 10, "Settings", COL_INK, Style::Bold);
+    let mut sy = y + 48;
     for (i, cat) in ["Appearance", "Display", "Input", "System"].iter().enumerate() {
         if i == 0 {
-            cv.fill_round_rect_alpha(x + 10, sy - 4, side_w - 20, 24, COL_GLASS_PILL, 235);
-            cv.draw_ui(x + 18, sy, cat, COL_INK, Style::Bold);
+            cv.fill_round_rect_alpha(x + 8, sy - 3, side_w - 16, 22, COL_GLASS_PILL, 235);
+            cv.draw_ui(x + 16, sy, cat, COL_INK, Style::Bold);
         } else {
-            cv.draw_ui(x + 18, sy, cat, COL_MENU_INK, Style::Regular);
+            cv.draw_ui(x + 16, sy, cat, COL_MENU_INK, Style::Regular);
         }
-        sy += 28;
+        sy += 26;
     }
 
     cv.draw_ui(x + side_w + 18, y + 10, "Appearance", COL_INK, Style::Bold);
     cv.draw_win_controls(x + w, y + 3, focused);
 
     let cfg = config();
-    let cx = x + side_w + 22;
-    let mut cy = y + 58;
+    let cx = x + side_w + 20;
+    let cw = w - side_w - 40;
+    let mut cy = y + 52;
 
-    // 1. Window Corners toggle (`Rounded` vs `Sharp`)
+    // Group 1: Window Borders (Segmented selector)
     cv.draw_ui(cx, cy, "Window Borders", COL_INK, Style::Bold);
-    cv.draw_ui(cx, cy + 18, "Switch between rounded and sharp window corners", COL_SECONDARY, Style::Regular);
-    cy += 44;
+    cv.draw_ui(cx, cy + 16, "Choose rounded or sharp window corners", COL_SECONDARY, Style::Regular);
 
     let is_round = cfg.corners == CornerStyle::Rounded;
-    // Rounded button
-    cv.fill_round_rect_alpha(cx, cy, 112, 30, if is_round { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
-    cv.stroke_window_border(cx, cy, 112, 30, if is_round { COL_ACCENT } else { COL_GLASS_BORDER });
-    cv.draw_ui(cx + 26, cy + 8, "Rounded", if is_round { COL_INK } else { COL_SECONDARY }, Style::Bold);
+    let seg_x = cx + cw - 156;
+    cv.fill_round_rect_alpha(seg_x, cy + 2, 76, 26, if is_round { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
+    cv.stroke_window_border(seg_x, cy + 2, 76, 26, if is_round { COL_ACCENT } else { COL_GLASS_BORDER });
+    cv.draw_ui(seg_x + 14, cy + 8, "Rounded", if is_round { COL_INK } else { COL_SECONDARY }, Style::Bold);
 
-    // Sharp button
-    let sx = cx + 124;
-    cv.fill_rect(sx, cy, 112, 30, if !is_round { COL_ACCENT_PILL } else { COL_GLASS_PILL });
-    cv.stroke_rect(sx, cy, 112, 30, if !is_round { COL_ACCENT } else { COL_GLASS_BORDER });
-    cv.draw_ui(sx + 34, cy + 8, "Sharp", if !is_round { COL_INK } else { COL_SECONDARY }, Style::Bold);
+    let sx = seg_x + 80;
+    cv.fill_rect(sx, cy + 2, 76, 26, if !is_round { COL_ACCENT_PILL } else { COL_GLASS_PILL });
+    cv.stroke_rect(sx, cy + 2, 76, 26, if !is_round { COL_ACCENT } else { COL_GLASS_BORDER });
+    cv.draw_ui(sx + 21, cy + 8, "Sharp", if !is_round { COL_INK } else { COL_SECONDARY }, Style::Bold);
 
-    cy += 52;
-    cv.fill_rect(cx, cy, w - side_w - 44, 1, COL_GLASS_BORDER);
-    cy += 18;
+    cy += 48;
+    cv.fill_rect(cx, cy, cw, 1, COL_GLASS_BORDER);
+    cy += 16;
 
-    // 2. Frosted Blur & Animations status
-    cv.draw_ui(cx, cy, "Frosted Glass Blur", COL_INK, Style::Bold);
-    cv.draw_ui(cx + 210, cy, if cfg.blur_enabled { "Enabled" } else { "Off" }, COL_LIVE, Style::Bold);
-    cy += 28;
-    cv.draw_ui(cx, cy, "Window & Launchpad Animations", COL_INK, Style::Bold);
-    cv.draw_ui(cx + 210, cy, if cfg.animations { "Enabled" } else { "Off" }, COL_LIVE, Style::Bold);
-    cy += 34;
-    cv.draw_ui(cx, cy, "CLI: corners sharp | corners rounded", COL_META, Style::SmallBold);
+    // Group 2: Native pill toggle switch rows (cleanly right-aligned, zero overlap)
+    let rows: [(&str, &str, bool); 3] = [
+        ("Frosted Glass Blur", "Real-time translucent blur on bars and sidebars", cfg.blur_enabled),
+        ("Motion & Animations", "Smooth cubic ease-out window and Start transitions", cfg.animations),
+        ("Show Clock Seconds", "Display live seconds in the bottom-right tray", false),
+    ];
+
+    for (title, sub, val) in rows {
+        cv.draw_ui(cx, cy, title, COL_INK, Style::Bold);
+        cv.draw_ui(cx, cy + 16, sub, COL_SECONDARY, Style::Regular);
+        cv.draw_toggle_switch(cx + cw - 34, cy + 6, val);
+        cy += 48;
+        cv.fill_rect(cx, cy - 8, cw, 1, COL_ROW_ALT);
+    }
+
+    // Group 3: Wallpaper selector row
+    cv.draw_ui(cx, cy + 2, "Desktop Wallpaper", COL_INK, Style::Bold);
+    cv.draw_ui(cx, cy + 18, "Alpine Dusk (1280x720)", COL_SECONDARY, Style::Regular);
+    let btn_x = cx + cw - 86;
+    cv.fill_round_rect_alpha(btn_x, cy + 6, 86, 24, COL_GLASS_PILL, 235);
+    cv.stroke_window_border(btn_x, cy + 6, 86, 24, COL_GLASS_BORDER);
+    cv.draw_ui(btn_x + 17, cy + 11, "Change...", COL_MENU_INK, Style::Regular);
 }
 
 fn present_frame() {
@@ -1073,7 +1319,7 @@ fn present_frame() {
     }
 }
 
-/// 1. Clean Desktop Environment (`gui`) with smooth eased topbar/taskbar entrance animation.
+/// 1. Clean Desktop (`gui`) with Alpine Dusk wallpaper and eased bar entrance.
 pub fn launch_desktop() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 {
@@ -1090,9 +1336,8 @@ pub fn launch_desktop() {
             h: (fb.height as i32).min(MAX_H as i32),
             corners: cfg.corners,
         };
-        cv.draw_architectural_wallpaper();
-        draw_desktop_trash(&mut cv);
-        draw_topbar(&mut cv, "Lucid", true, top_off);
+        cv.draw_alpine_wallpaper();
+        draw_topbar(&mut cv, "Lucid", &["Desktop", "View", "Window", "Help"], top_off);
         draw_taskbar(&mut cv, None, false, bot_off);
         cv.draw_cursor(640, 360);
         present_frame();
@@ -1102,7 +1347,7 @@ pub fn launch_desktop() {
     }
 }
 
-/// 2. Full Frosted-Glass Launchpad (`launchpad`) with smooth cubic ease-out blur + slide animation.
+/// 2. Compact Windows 11-style frosted-glass **Start Menu Popover** (`start` / `launchpad`).
 pub fn launch_launchpad() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 {
@@ -1117,11 +1362,9 @@ pub fn launch_launchpad() {
             h: (fb.height as i32).min(MAX_H as i32),
             corners: cfg.corners,
         };
-        cv.draw_architectural_wallpaper();
-        draw_desktop_trash(&mut cv);
-        draw_launchpad_overlay(&mut cv, t);
-        // No dead desktop menus while Launchpad is open full-screen
-        draw_topbar(&mut cv, "Launchpad", false, 0);
+        cv.draw_alpine_wallpaper();
+        draw_topbar(&mut cv, "Lucid", &[], 0);
+        draw_start_popover(&mut cv, t);
         draw_taskbar(&mut cv, None, true, 0);
         cv.draw_cursor(640, 360);
         present_frame();
@@ -1131,7 +1374,7 @@ pub fn launch_launchpad() {
     }
 }
 
-/// 3. **Lucid Files** + **Lucid Prism** (`files`) with eased window slide-up animation.
+/// 3. **Lucid Files** + **Lucid Prism** (`files`).
 pub fn launch_files_and_prism() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 {
@@ -1141,19 +1384,18 @@ pub fn launch_files_and_prism() {
     let frames = if cfg.animations { 5u32 } else { 1u32 };
     for step in 1..=frames {
         let t = ease_out_cubic(step, frames);
-        let slide = ((36 * (256 - t)) >> 8) as i32;
+        let slide = ((32 * (256 - t)) >> 8) as i32;
         let mut cv = Canvas {
             w: (fb.width as i32).min(MAX_W as i32),
             h: (fb.height as i32).min(MAX_H as i32),
             corners: cfg.corners,
         };
-        cv.draw_architectural_wallpaper();
-        draw_desktop_trash(&mut cv);
-        draw_prism_window(&mut cv, 736, 78 + slide / 2, 502, 392, false);
-        draw_files_window(&mut cv, 88, 114 + slide, 650, 456, true);
-        draw_topbar(&mut cv, "Files", true, 0);
+        cv.draw_alpine_wallpaper();
+        draw_prism_window(&mut cv, 728, 70 + slide / 2, 514, 412, false);
+        draw_files_window(&mut cv, 72, 104 + slide, 682, 466, true);
+        draw_topbar(&mut cv, "Files", &["File", "Edit", "View", "Go", "Window"], 0);
         draw_taskbar(&mut cv, Some(AppIcon::Files), false, 0);
-        cv.draw_cursor(710, 336);
+        cv.draw_cursor(704, 336);
         present_frame();
         if step < frames {
             pace_frame(16);
@@ -1161,7 +1403,7 @@ pub fn launch_files_and_prism() {
     }
 }
 
-/// 4. **Lucid Settings** (`settings`) demonstrating live Rounded / Sharp window corner switching.
+/// 4. **Lucid Settings** (`settings`) with contextual menu bar & pill switches.
 pub fn launch_settings() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 {
@@ -1171,16 +1413,15 @@ pub fn launch_settings() {
     let frames = if cfg.animations { 4u32 } else { 1u32 };
     for step in 1..=frames {
         let t = ease_out_cubic(step, frames);
-        let slide = ((28 * (256 - t)) >> 8) as i32;
+        let slide = ((26 * (256 - t)) >> 8) as i32;
         let mut cv = Canvas {
             w: (fb.width as i32).min(MAX_W as i32),
             h: (fb.height as i32).min(MAX_H as i32),
             corners: cfg.corners,
         };
-        cv.draw_architectural_wallpaper();
-        draw_desktop_trash(&mut cv);
-        draw_settings_window(&mut cv, 310, 146 + slide, 660, 360, true);
-        draw_topbar(&mut cv, "Settings", true, 0);
+        cv.draw_alpine_wallpaper();
+        draw_settings_window(&mut cv, 286, 134 + slide, 708, 392, true);
+        draw_topbar(&mut cv, "Settings", &["View", "Window", "Help"], 0);
         draw_taskbar(&mut cv, Some(AppIcon::Settings), false, 0);
         cv.draw_cursor(640, 360);
         present_frame();

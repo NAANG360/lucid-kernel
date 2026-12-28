@@ -28,7 +28,7 @@ const SW_4: &str = "\x1b[48;2;240;244;248m   \x1b[0m";
 const SW_5: &str = "\x1b[48;2;92;184;120m   \x1b[0m";
 
 pub fn run() -> ! {
-    crate::kprintln!("\nGumball Shell (gsh) 0.9.1 - type 'help' for commands.");
+    crate::kprintln!("\nGumball Shell (gsh) 0.9.2 - type 'help' for commands.");
     let mut buf = [0u8; MAX_CMD_LEN];
 
     loop {
@@ -86,8 +86,8 @@ fn print_moon_fetch() {
     crate::kprintln!();
     crate::kprintln!("                     {}lucid{}@{}gumball{}", C_LABEL, C_VALUE, C_LABEL, C_RESET);
     crate::kprintln!(r#"  {}      _.._      {}   {}-------------{}"#, C_MOON_1, C_RESET, C_MOON_4, C_RESET);
-    crate::kprintln!(r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.9.1 {}"#, C_MOON_1, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME);
-    crate::kprintln!(r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.9.1"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE);
+    crate::kprintln!(r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.9.2 {}"#, C_MOON_1, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME);
+    crate::kprintln!(r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.9.2"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE);
     crate::kprintln!(r#"  {}   |  |         {}   {}Uptime:{} {}.{:03}s ({}.{} MHz)"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE, ms / 1000, ms % 1000, mhz_w, mhz_t);
     crate::kprintln!(r#"  {}   \  '.___.;   {}   {}Formats:{} .lkx / .llib / .lbin"#, C_MOON_3, C_RESET, C_LABEL, C_VALUE);
     crate::kprintln!(r#"  {}    '._  _.'    {}   {}Drivers:{} {} ({} live)"#, C_MOON_3, C_RESET, C_LABEL, C_VALUE, total_drv, live_drv);
@@ -125,18 +125,15 @@ fn exec_cmd(cmd: &str) -> bool {
         "help" => {
             crate::kprintln!("Gumball Shell (gsh) commands:");
             crate::kprintln!("  gui              - Launch clean Lucid Desktop Manager");
-            crate::kprintln!("  launchpad        - Open frosted-glass Launchpad (6 real apps)");
-            crate::kprintln!("  files            - Open Lucid Files (VFS explorer) & Prism");
+            crate::kprintln!("  start            - Open compact frosted-glass Start Menu popover (alias: launchpad)");
+            crate::kprintln!("  files            - Open Lucid Files (VFS explorer) & Prism browser");
             crate::kprintln!("  settings         - Open Lucid Settings (Appearance & Window Borders)");
             crate::kprintln!("  corners sharp    - Switch window & UI borders to sharp corners");
             crate::kprintln!("  corners rounded  - Switch window & UI borders to rounded corners");
             crate::kprintln!("  tty              - Return framebuffer to raw text console");
-            crate::kprintln!("  uname            - Show kernel version and architecture");
-            crate::kprintln!("  fetch            - Show system overview (alias: neofetch)");
-            crate::kprintln!("  drivers          - List registered hardware drivers (alias: lsdev)");
-            crate::kprintln!("  date / time      - Show RTC UTC wall clock / monotonic uptime");
-            crate::kprintln!("  ls / cat <path>  - Browse mounted VFS files and directories");
-            crate::kprintln!("  ps / kmod / mem  - Inspect tasks, kernel modules, and PMM");
+            crate::kprintln!("  uname / fetch    - Show kernel version and system overview");
+            crate::kprintln!("  drivers / ls     - List hardware drivers / VFS nodes");
+            crate::kprintln!("  ps / kmod / mem  - Inspect tasks, modules, and PMM");
             crate::kprintln!("  reboot / halt    - Power control");
         }
         "gui" | "desktop" | "compositor" => {
@@ -144,10 +141,10 @@ fn exec_cmd(cmd: &str) -> bool {
             gfx::compositor::launch_desktop();
             crate::kprintln!("[desktop] Lucid Desktop Manager active (corners={:?}).", gfx::compositor::corners());
         }
-        "launchpad" | "apps" => {
+        "start" | "launchpad" | "apps" => {
             gfx::set_compositor_active(true);
             gfx::compositor::launch_launchpad();
-            crate::kprintln!("[desktop] Lucid Launchpad active (6 real apps).");
+            crate::kprintln!("[desktop] Lucid Start popover active (6 real apps).");
         }
         "files" | "prism" | "finder" => {
             gfx::set_compositor_active(true);
@@ -172,7 +169,7 @@ fn exec_cmd(cmd: &str) -> bool {
             gfx::clear_console();
             crate::kprintln!("[tty0] Returned to raw framebuffer console.");
         }
-        "uname" => crate::kprintln!("Lucid 0.9.1 {} (Gumball PID 1)", arch::ARCH_NAME),
+        "uname" => crate::kprintln!("Lucid 0.9.2 {} (Gumball PID 1)", arch::ARCH_NAME),
         "fetch" | "neofetch" => print_moon_fetch(),
         "drivers" | "lsdev" | "lspci" => {
             let (live, total) = drivers::counts();

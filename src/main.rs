@@ -35,7 +35,7 @@ pub extern "C" fn _start() -> ! {
 pub extern "C" fn kmain(boot_arg: usize) -> ! {
     gfx::init();
 
-    kprintln!("Lucid Kernel 0.9.1 ({})", arch::ARCH_NAME);
+    kprintln!("Lucid Kernel 0.9.2 ({})", arch::ARCH_NAME);
 
     time::init();
     arch::report_boot_state(boot_arg);
