@@ -37,13 +37,13 @@ pub fn init() {
     register_node(
         "/etc/os-release",
         NodeKind::RegularFile,
-        b"NAME=\"Lucid\"\nINIT=\"Gumball\"\nVERSION=\"0.8.0\"\nID=lucid\nFORMATS=\"lkx,llib,lbin\"\n",
+        b"NAME=\"Lucid\"\nINIT=\"Gumball\"\nVERSION=\"0.8.1\"\nID=lucid\nFORMATS=\"lkx,llib,lbin\"\n",
     );
     register_node("/etc/hostname", NodeKind::RegularFile, b"lucid\n");
     register_node(
         "/proc/version",
         NodeKind::RegularFile,
-        b"Lucid Kernel 0.8.0 (Gumball PID 1)\n",
+        b"Lucid Kernel 0.8.1 (Gumball PID 1)\n",
     );
     register_node("/dev/console", NodeKind::CharDevice, b"");
     register_node("/dev/null", NodeKind::CharDevice, b"");
@@ -53,12 +53,7 @@ pub fn register_node(path: &'static str, kind: NodeKind, data: &'static [u8]) ->
     let mut table = VFS_TABLE.lock();
     for slot in table.iter_mut() {
         if !slot.active {
-            *slot = VfsNode {
-                active: true,
-                path,
-                kind,
-                data,
-            };
+            *slot = VfsNode { active: true, path, kind, data };
             return true;
         }
     }

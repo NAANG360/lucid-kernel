@@ -22,7 +22,6 @@ mod time;
 
 use core::panic::PanicInfo;
 
-/// ASCII-encoded creator signature (`"NAANG360"`) embedded in the kernel binary.
 pub const LUCID_CREATOR_MAGIC: u64 = 0x4E41_414E_4733_3630;
 
 #[cfg(target_arch = "aarch64")]
@@ -35,12 +34,11 @@ pub extern "C" fn _start() -> ! {
     kmain(0)
 }
 
-/// Architecture-independent kernel entry point.
 #[no_mangle]
 pub extern "C" fn kmain(boot_arg: usize) -> ! {
     gfx::init();
 
-    kprintln!("Lucid Kernel 0.8.0 ({})", arch::ARCH_NAME);
+    kprintln!("Lucid Kernel 0.8.1 ({})", arch::ARCH_NAME);
 
     time::init();
     arch::report_boot_state(boot_arg);

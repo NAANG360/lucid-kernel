@@ -14,29 +14,26 @@ use crate::mm;
 use crate::time;
 use crate::LUCID_CREATOR_MAGIC;
 
-/// Maximum input line length (bytes) accepted by the line editor.
 const MAX_CMD_LEN: usize = 128;
 
 // Colors sampled from the Lucid crescent-moon artwork
 const C_RESET: &str = "\x1b[0m";
-const C_MOON_HI: &str = "\x1b[38;2;242;220;250m";  // #F2DCFA
-const C_MOON_MID: &str = "\x1b[38;2;214;174;245m"; // #D6AEF5
-const C_PERWINKLE: &str = "\x1b[38;2;140;123;242m";// #8C7BF2
-const C_MAGENTA: &str = "\x1b[38;2;236;86;180m";   // #EC56B4
-const C_COBALT: &str = "\x1b[38;2;92;114;224m";    // #5C72E0
-const C_LABEL: &str = "\x1b[38;2;186;156;246m";    // #BA9CF6
-const C_VALUE: &str = "\x1b[38;2;230;230;226m";    // #E6E6E2
+const C_MOON_HI: &str = "\x1b[38;2;242;220;250m";
+const C_MOON_MID: &str = "\x1b[38;2;214;174;245m";
+const C_PERWINKLE: &str = "\x1b[38;2;140;123;242m";
+const C_MAGENTA: &str = "\x1b[38;2;236;86;180m";
+const C_COBALT: &str = "\x1b[38;2;92;114;224m";
+const C_LABEL: &str = "\x1b[38;2;186;156;246m";
+const C_VALUE: &str = "\x1b[38;2;230;230;226m";
 
-// Solid background-color swatch blocks for neofetch palette bar
 const SW_COBALT: &str = "\x1b[48;2;92;114;224m   \x1b[0m";
 const SW_PERWINKLE: &str = "\x1b[48;2;140;123;242m   \x1b[0m";
 const SW_MOON_MID: &str = "\x1b[48;2;214;174;245m   \x1b[0m";
 const SW_MOON_HI: &str = "\x1b[48;2;242;220;250m   \x1b[0m";
 const SW_MAGENTA: &str = "\x1b[48;2;236;86;180m   \x1b[0m";
 
-/// Enter the interactive `gsh` read-eval-print loop. Never returns.
 pub fn run() -> ! {
-    crate::kprintln!("\nGumball Shell (gsh) 0.8.0 — type 'help' for commands.");
+    crate::kprintln!("\nGumball Shell (gsh) 0.8.1 — type 'help' for commands.");
     let mut buf = [0u8; MAX_CMD_LEN];
 
     loop {
@@ -52,7 +49,6 @@ pub fn run() -> ! {
     }
 }
 
-/// Read a single line from the active serial console with echo and backspace support.
 fn read_line(buf: &mut [u8; MAX_CMD_LEN]) -> usize {
     let mut len = 0usize;
     let console = EarlyConsole;
@@ -82,8 +78,6 @@ fn read_line(buf: &mut [u8; MAX_CMD_LEN]) -> usize {
     }
 }
 
-/// Print `fetch` / `neofetch` with Joan G. Stark's (`jgs`) unmirrored crescent moon
-/// from `asciiart.eu/space/moons`.
 fn print_moon_fetch() {
     let (free, total) = mm::stats();
     let used_kib = (total - free) * 4;
@@ -102,11 +96,11 @@ fn print_moon_fetch() {
         C_MOON_HI, C_RESET, C_COBALT, C_RESET
     );
     crate::kprintln!(
-        r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.8.0 {}"#,
+        r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.8.1 {}"#,
         C_MOON_HI, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME
     );
     crate::kprintln!(
-        r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.8.0"#,
+        r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.8.1"#,
         C_MOON_MID, C_RESET, C_LABEL, C_VALUE
     );
     crate::kprintln!(
@@ -144,7 +138,6 @@ fn print_moon_fetch() {
     crate::kprintln!();
 }
 
-/// Dispatch a trimmed command string. Returns `false` when the user requests a halt.
 fn exec_cmd(cmd: &str) -> bool {
     if let Some(path) = cmd.strip_prefix("cat ") {
         let target = path.trim();
@@ -199,7 +192,7 @@ fn exec_cmd(cmd: &str) -> bool {
             crate::kprintln!("[tty0] Returned to raw framebuffer console.");
         }
         "uname" => {
-            crate::kprintln!("Lucid 0.8.0 {} (Gumball PID 1)", arch::ARCH_NAME);
+            crate::kprintln!("Lucid 0.8.1 {} (Gumball PID 1)", arch::ARCH_NAME);
         }
         "fetch" | "neofetch" => {
             print_moon_fetch();
@@ -236,10 +229,7 @@ fn exec_cmd(cmd: &str) -> bool {
             let rem_ms = ms % 1000;
             crate::kprintln!(
                 "Uptime: {}.{:03}s | ticks={} | freq={} Hz",
-                secs,
-                rem_ms,
-                time::elapsed_ticks(),
-                time::freq_hz()
+                secs, rem_ms, time::elapsed_ticks(), time::freq_hz()
             );
         }
         "ls" => {
@@ -255,22 +245,15 @@ fn exec_cmd(cmd: &str) -> bool {
                 }
             }
         }
-        "fb" => {
-            match gfx::info() {
-                Some(fb) => {
-                    crate::kprintln!(
-                        "Display: {}x{} @ {}bpp ({:?}) | driver={} | mmio={:#x}",
-                        fb.width,
-                        fb.height,
-                        fb.bpp,
-                        fb.format,
-                        fb.driver_name,
-                        fb.base_addr
-                    );
-                }
-                None => crate::kprintln!("Display: no framebuffer registered"),
+        "fb" => match gfx::info() {
+            Some(fb) => {
+                crate::kprintln!(
+                    "Display: {}x{} @ {}bpp ({:?}) | driver={} | mmio={:#x}",
+                    fb.width, fb.height, fb.bpp, fb.format, fb.driver_name, fb.base_addr
+                );
             }
-        }
+            None => crate::kprintln!("Display: no framebuffer registered"),
+        },
         "input" => {
             input::push(InputEventKind::KeyDown { keycode: 0x1c, ascii: b'\n' });
             let ev = input::pop();
@@ -311,12 +294,7 @@ fn exec_cmd(cmd: &str) -> bool {
             let used = total - free;
             crate::kprintln!(
                 "PMM 4KB frames: used={} ({} KiB) | free={} ({} KiB) | total={} ({} KiB)",
-                used,
-                used * 4,
-                free,
-                free * 4,
-                total,
-                total * 4
+                used, used * 4, free, free * 4, total, total * 4
             );
         }
         "ports" => {
@@ -327,12 +305,8 @@ fn exec_cmd(cmd: &str) -> bool {
                 task::bootstrap_port()
             );
         }
-        "abi" => {
-            arch::run_abi_selftest();
-        }
-        "el0" => {
-            arch::run_el0_selftest();
-        }
+        "abi" => arch::run_abi_selftest(),
+        "el0" => arch::run_el0_selftest(),
         "clear" => {
             crate::kprint!("\x1b[2J\x1b[H");
             gfx::clear_console();
@@ -346,18 +320,10 @@ fn exec_cmd(cmd: &str) -> bool {
             let decoded = core::str::from_utf8(&tag).unwrap_or("NAANG360");
             crate::kprintln!("Lucid Kernel & Gumball — creator: {}.", decoded);
         }
-        "sudo" => {
-            crate::kprintln!("gsh: already in supervisor mode. Try not to triple-fault.");
-        }
-        "rm -rf /" => {
-            crate::kprintln!("gsh: nice try. The kernel still needs that memory.");
-        }
-        "halt" | "exit" | "shutdown" => {
-            return false;
-        }
-        _ => {
-            crate::kprintln!("gsh: command not found: '{}'", cmd);
-        }
+        "sudo" => crate::kprintln!("gsh: already in supervisor mode. Try not to triple-fault."),
+        "rm -rf /" => crate::kprintln!("gsh: nice try. The kernel still needs that memory."),
+        "halt" | "exit" | "shutdown" => return false,
+        _ => crate::kprintln!("gsh: command not found: '{}'", cmd),
     }
     true
 }

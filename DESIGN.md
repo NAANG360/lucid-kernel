@@ -1,24 +1,24 @@
-# Lucid OS & Gumball Visual Design Contract (`DESIGN.md`)
+# Lucid OS & Gumball Design Contract (`DESIGN.md`)
 
-Design contract for Lucid Kernel, Gumball, and future Lucid-OS UI surfaces.
+Guided by `avoid-ai-design`: no first-order AI defaults (purple-blue gradients, glassy cards, bloated padding) and no second-order AI defaults (near-black + acid-green signals, tracked ALL-CAPS eyebrow labels, `A · B · C` meta strings).
 
 ## 1. Raw Console (`tty0` / `fbcon`)
-The kernel framebuffer console is a **real hardware console**, not a mock GUI:
-- Full-bleed pure black (`#000000`) background — no top header bar, no hairline chrome, no rounded borders, no decorative banner boxes.
-- Native `1:1` pixel-mapped `8x16` monospace grid (`8x16` px cells, `8 px` outer margins = `158x44` at `1280x720`).
-- Hardware-style `8x2` underline cursor at the active input cell.
-- Classic muted ANSI/tag ink: `#CCCCCC` primary text, `#E6E6E2` bright prompt/headers, `#68B97A` `[PASS]`, `#6AA1D6` `[boot]`/`[init]`/`[kmod]`, plus 24-bit ANSI SGR (`38;2;R;G;Bm` and `48;2;R;G;Bm`) for `neofetch` and userspace tools.
+- Full-bleed `#000000` background, native `1:1` `8x16` grid (`158x44` at `1280x720`), `8x2` underline cursor, 24-bit ANSI SGR foreground + background support.
 
-## 2. Future GUI / Compositor Layer
-When the window manager lands, keep neutral surfaces, 1 px structural dividers, semantic-only accents, and zero purple/indigo marketing gradients or pill badges.
+## 2. Lucid Display Compositor (macOS + Windows + GNOME Shell Hybrid)
+Compact, lightweight workstation shell built around real kernel data:
+- **Top Bar (`24 px`):** GNOME workspace pill + macOS global app menu (`Terminal  File  Edit  View  Shell  Window`) on the left, GNOME centered live UTC clock, compact Windows/macOS system tray on the right.
+- **Window Chrome (`24 px` titlebar, `3 px` chamfered corners):** macOS-style left window controls (muted color on focus, neutral gray unfocused), centered title, Windows-style snap layout badge on the right, tight `8 px` snapped tiling gutters.
+- **Floating Dock / Taskbar (`30 px`):** GNOME app launcher (`:::`), compact running-window tabs with Windows-style `2 px` active focus bar and macOS-style background dot, plus `Recovery` and `TTY0` quick switches.
 
 | Role | Hex | Usage |
 |---|---|---|
-| Ground | `#141517` | Compositor / desktop backdrop |
-| Surface | `#1B1D20` | Window chrome / dock surface |
-| Hairline | `#2B2E33` | 1 px structural dividers |
-| Primary Ink | `#E6E6E2` | Standard UI labels |
-| Muted Ink | `#8B9098` | Secondary metadata |
-| Semantic Pass | `#68B97A` | Healthy status |
-| Semantic Info | `#6AA1D6` | Subsystem tags |
-| Semantic Warn | `#D8A24A` | Warnings / recovery prompts |
+| Desktop Ground | `#1C1E21` | Neutral matte graphite backdrop |
+| Bar / Dock Chrome | `#151719` | Top menu bar and floating dock |
+| Window Surface | `#22252A` | Compact window body |
+| Focused Titlebar | `#292D34` | Active window header |
+| Hairline Border | `#333842` | 1 px structural borders |
+| Primary Ink | `#E8EAED` | Standard text and active labels |
+| Muted Ink | `#9AA0A8` | Secondary values and inactive chrome |
+| Active Indicator | `#5B9BF8` | Focused window / taskbar indicator |
+| Live / Healthy | `#63B375` | Active hardware status |
