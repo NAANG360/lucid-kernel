@@ -1083,7 +1083,7 @@ pub fn launch_desktop() {
     let frames = if cfg.animations { 5u32 } else { 1u32 };
     for step in 1..=frames {
         let t = ease_out_cubic(step, frames);
-        let top_off = -(((TOPBAR_H as u32) * (256 - t)) >> 8) as i32;
+        let top_off = -((((TOPBAR_H as u32) * (256 - t)) >> 8) as i32);
         let bot_off = (((TASKBAR_H as u32) * (256 - t)) >> 8) as i32;
         let mut cv = Canvas {
             w: (fb.width as i32).min(MAX_W as i32),
