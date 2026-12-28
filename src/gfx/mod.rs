@@ -1,25 +1,19 @@
 //! # Display, Linear Framebuffer HAL & Raw Hardware Console (`gfx`)
-//!
-//! Full-bleed `fbcon`-style framebuffer console mapped 1:1 to `8x16` bitmap
-//! glyphs (158x44 cells at 1280x720) with pure `#000000` background, underline
-//! cursor, 24-bit ANSI SGR support, proportional anti-aliased UI typography
-//! (`ui_font`), and the double-buffered [`compositor`].
 
 pub mod compositor;
 pub mod font;
+pub mod icons;
 pub mod ramfb;
 pub mod ui_font;
 
 use crate::kernel::sync::SpinLock;
 
-/// Supported 32-bit linear pixel formats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PixelFormat {
     Argb8888,
     Bgra8888,
 }
 
-/// Linear framebuffer geometry and memory backing descriptor.
 #[derive(Debug, Clone, Copy)]
 pub struct FramebufferInfo {
     pub base_addr: usize,
@@ -34,8 +28,8 @@ pub struct FramebufferInfo {
 const COLOR_BG: u32 = 0x0000_0000;
 const COLOR_INK: u32 = 0x00CC_CCCC;
 const COLOR_BRIGHT: u32 = 0x00E6_E6E2;
-const COLOR_PASS: u32 = 0x0052_B768;
-const COLOR_INFO: u32 = 0x003B_82F6;
+const COLOR_PASS: u32 = 0x006A_B882;
+const COLOR_INFO: u32 = 0x008B_5CF6;
 
 const MARGIN_X: u32 = 8;
 const MARGIN_Y: u32 = 8;
@@ -139,9 +133,7 @@ impl FbConsoleState {
                     self.ansi_bg = Some((r << 16) | (g << 8) | b);
                     i += 5;
                 }
-                _ => {
-                    i += 1;
-                }
+                _ => i += 1,
             }
         }
     }

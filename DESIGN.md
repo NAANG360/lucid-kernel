@@ -1,15 +1,13 @@
 # Lucid OS & Gumball Design Contract (`DESIGN.md`)
 
-Windows-first desktop ergonomics enhanced with macOS's global menu bar and GNOME's clean neutral minimalism, audited against `avoid-ai-design`.
+A true desktop operating system environment combining Windows-first taskbar ergonomics, macOS's global menu bar and Launchpad, and GNOME's clean minimalism — built with **Lucid's translucent frosted-glass material system** and intentional **Lucid Violet (`#8B5CF6`)** accents.
 
-## 1. Unified Shell Layout
-- **Top Bar (`24 px`):** Clean macOS global app menu (`Terminal  File  Edit  View  Window  Help`) only. No split clock or top-right tray.
-- **Anchored Bottom Taskbar (`42 px`):**
-  - **Left:** Contained GNOME workspace pill (`— •`) matching taskbar control height (`28 px`).
-  - **Center:** Original **Lucid Crescent Launcher** + crisp `1 px` vertical divider + 1:1 icon-and-label app buttons (`Terminal`, `System Resources`, `Hardware Drivers`, `Kernel Modules`).
-  - **Right:** Unified Windows-style **System Tray + Live Clock** (Network, Volume, Power/Session + `Dec 28  HH:MM`).
+## 1. Desktop-First Philosophy
+- Booting `gui` opens a **clean, calm desktop** (serene twilight atmospheric wallpaper, tidy desktop shortcuts, frosted-glass top menu bar, frosted-glass bottom taskbar) with **zero auto-opened dashboard clutter**.
+- **Lucid Launchpad (`launchpad`):** Full-screen macOS-style frosted-glass app launcher over the blurred desktop with a centered search pill and 12 supersampled 48x48 squircle OS app icons (`Files`, `Prism`, `Terminal`, `Settings`, `Monitor`, `Notes`, `Modules`, `Store`, `Media`, `Calculator`, `Clock`, `Recovery`).
+- **Native Lucid Apps:** `Lucid Files` (live VFS-backed file manager with frosted sidebar & breadcrumbs) and `Lucid Prism` (Safari-inspired minimal Lucid browser).
 
-## 2. Materials, Depth & Contrast (WCAG AA+)
-- **Desktop Ground:** Studio-matte neutral charcoal (`#1A1A1E`..`#26262C`) so ambient window shadows read with genuine Z-axis depth.
-- **Active vs. Inactive Elevation:** Active window uses a multi-pass soft drop shadow, brighter `#34343C` titlebar, `#6A6A76` crisp outer rim, and `#848492` top specular edge. Close (`×`) stays neutral light-grey at rest (red reserved strictly for hover).
-- **Typography:** 4-scale anti-aliased proportional DejaVu Sans (`ui_font`) with Sentence-case table headers over subtle `#26262C` header bands; monospace (`font`) strictly scoped to Terminal (`gsh`) and hex/numeric columns.
+## 2. Frosted Glass, Blur & Intentional Violet Palette
+- **Real Two-Pass Box Blur (`blur_region`):** Applied directly to the 1280x720 backbuffer beneath the top bar, bottom taskbar, Launchpad overlay, and app sidebars, finished with a translucent dark tint and `1 px` top specular rim highlight.
+- **Lucid Violet Accent (`#8B5CF6` / `#A78BFA`):** Reserved intentionally for focus indicators, active taskbar pills, sidebar selections, and brand identity.
+- **Typography:** 4-scale anti-aliased proportional DejaVu Sans (`ui_font.rs`) for all OS chrome; monospace (`font.rs`) strictly scoped to Terminal (`gsh`) and hex/numeric readouts.

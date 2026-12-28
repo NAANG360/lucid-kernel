@@ -2,10 +2,11 @@
 
 use crate::kernel::sync::SpinLock;
 
-pub const MAX_NODES: usize = 24;
+pub const MAX_NODES: usize = 32;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NodeKind {
+    Directory,
     RegularFile,
     CharDevice,
 }
@@ -27,16 +28,35 @@ impl VfsNode {
 static VFS_TABLE: SpinLock<[VfsNode; MAX_NODES]> = SpinLock::new([VfsNode::empty(); MAX_NODES]);
 
 pub fn init() {
+    register_node("/home/lucid/Desktop", NodeKind::Directory, b"");
+    register_node("/home/lucid/Documents", NodeKind::Directory, b"");
+    register_node("/home/lucid/Downloads", NodeKind::Directory, b"");
+    register_node("/home/lucid/Pictures", NodeKind::Directory, b"");
+    register_node(
+        "/home/lucid/README.txt",
+        NodeKind::RegularFile,
+        b"Welcome to Lucid OS 0.9.0.\nDesktop Manager with frosted glass, Launchpad, Files, and Prism.\n",
+    );
+    register_node(
+        "/home/lucid/notes.md",
+        NodeKind::RegularFile,
+        b"# Lucid OS Notes\n- Native formats: .lbin, .llib, .lkx\n- Shell: gsh\n",
+    );
+    register_node("/Applications/Files.lbin", NodeKind::RegularFile, b"LBIN:lucid-files");
+    register_node("/Applications/Prism.lbin", NodeKind::RegularFile, b"LBIN:lucid-prism");
+    register_node("/Applications/Terminal.lbin", NodeKind::RegularFile, b"LBIN:gsh-term");
+    register_node("/Applications/Settings.lbin", NodeKind::RegularFile, b"LBIN:lucid-settings");
+
     register_node(
         "/etc/os-release",
         NodeKind::RegularFile,
-        b"NAME=\"Lucid\"\nINIT=\"Gumball\"\nVERSION=\"0.8.4\"\nID=lucid\nFORMATS=\"lkx,llib,lbin\"\n",
+        b"NAME=\"Lucid\"\nINIT=\"Gumball\"\nVERSION=\"0.9.0\"\nID=lucid\nFORMATS=\"lkx,llib,lbin\"\n",
     );
     register_node("/etc/hostname", NodeKind::RegularFile, b"lucid\n");
     register_node(
         "/proc/version",
         NodeKind::RegularFile,
-        b"Lucid Kernel 0.8.4 (Gumball PID 1)\n",
+        b"Lucid Kernel 0.9.0 (Gumball PID 1)\n",
     );
     register_node("/dev/console", NodeKind::CharDevice, b"");
     register_node("/dev/null", NodeKind::CharDevice, b"");

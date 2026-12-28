@@ -14,21 +14,21 @@ use crate::LUCID_CREATOR_MAGIC;
 const MAX_CMD_LEN: usize = 128;
 
 const C_RESET: &str = "\x1b[0m";
-const C_MOON_1: &str = "\x1b[38;2;240;244;248m";
-const C_MOON_2: &str = "\x1b[38;2;200;220;244m";
-const C_MOON_3: &str = "\x1b[38;2;138;184;248m";
-const C_MOON_4: &str = "\x1b[38;2;59;130;246m";
-const C_LABEL: &str = "\x1b[38;2;59;130;246m";
-const C_VALUE: &str = "\x1b[38;2;244;244;247m";
+const C_MOON_1: &str = "\x1b[38;2;242;236;255m";
+const C_MOON_2: &str = "\x1b[38;2;204;186;252m";
+const C_MOON_3: &str = "\x1b[38;2;167;139;250m";
+const C_MOON_4: &str = "\x1b[38;2;139;92;246m";
+const C_LABEL: &str = "\x1b[38;2;167;139;250m";
+const C_VALUE: &str = "\x1b[38;2;244;244;250m";
 
-const SW_1: &str = "\x1b[48;2;59;130;246m   \x1b[0m";
-const SW_2: &str = "\x1b[48;2;138;184;248m   \x1b[0m";
-const SW_3: &str = "\x1b[48;2;200;220;244m   \x1b[0m";
-const SW_4: &str = "\x1b[48;2;240;244;248m   \x1b[0m";
-const SW_5: &str = "\x1b[48;2;106;184;130m   \x1b[0m";
+const SW_1: &str = "\x1b[48;2;139;92;246m   \x1b[0m";
+const SW_2: &str = "\x1b[48;2;167;139;250m   \x1b[0m";
+const SW_3: &str = "\x1b[48;2;204;186;252m   \x1b[0m";
+const SW_4: &str = "\x1b[48;2;242;236;255m   \x1b[0m";
+const SW_5: &str = "\x1b[48;2;106;196;138m   \x1b[0m";
 
 pub fn run() -> ! {
-    crate::kprintln!("\nGumball Shell (gsh) 0.8.4 - type 'help' for commands.");
+    crate::kprintln!("\nGumball Shell (gsh) 0.9.0 - type 'help' for commands.");
     let mut buf = [0u8; MAX_CMD_LEN];
 
     loop {
@@ -86,8 +86,8 @@ fn print_moon_fetch() {
     crate::kprintln!();
     crate::kprintln!("                     {}lucid{}@{}gumball{}", C_LABEL, C_VALUE, C_LABEL, C_RESET);
     crate::kprintln!(r#"  {}      _.._      {}   {}-------------{}"#, C_MOON_1, C_RESET, C_MOON_4, C_RESET);
-    crate::kprintln!(r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.8.4 {}"#, C_MOON_1, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME);
-    crate::kprintln!(r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.8.4"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE);
+    crate::kprintln!(r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.9.0 {}"#, C_MOON_1, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME);
+    crate::kprintln!(r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.9.0"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE);
     crate::kprintln!(r#"  {}   |  |         {}   {}Uptime:{} {}.{:03}s ({}.{} MHz)"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE, ms / 1000, ms % 1000, mhz_w, mhz_t);
     crate::kprintln!(r#"  {}   \  '.___.;   {}   {}Formats:{} .lkx / .llib / .lbin"#, C_MOON_3, C_RESET, C_LABEL, C_VALUE);
     crate::kprintln!(r#"  {}    '._  _.'    {}   {}Drivers:{} {} ({} live)"#, C_MOON_3, C_RESET, C_LABEL, C_VALUE, total_drv, live_drv);
@@ -124,14 +124,16 @@ fn exec_cmd(cmd: &str) -> bool {
     match cmd {
         "help" => {
             crate::kprintln!("Gumball Shell (gsh) commands:");
-            crate::kprintln!("  gui        - Launch the 1280x720 Lucid Display Compositor (alias: desktop)");
+            crate::kprintln!("  gui        - Launch clean Lucid Desktop Manager (alias: desktop)");
+            crate::kprintln!("  launchpad  - Open macOS-style frosted-glass Lucid Launchpad");
+            crate::kprintln!("  files      - Open Lucid Files (VFS file manager) & Prism browser");
             crate::kprintln!("  tty        - Return framebuffer to raw text console");
             crate::kprintln!("  uname      - Show kernel version and architecture");
             crate::kprintln!("  fetch      - Show system overview (alias: neofetch)");
             crate::kprintln!("  drivers    - List registered hardware drivers (alias: lsdev)");
             crate::kprintln!("  date       - Show hardware RTC wall-clock UTC time");
             crate::kprintln!("  time       - Show hardware monotonic clock and uptime");
-            crate::kprintln!("  ls         - List mounted VFS files and device nodes");
+            crate::kprintln!("  ls         - List mounted VFS files and directories");
             crate::kprintln!("  cat <path> - Print contents of a VFS file");
             crate::kprintln!("  fb         - Show display / framebuffer status");
             crate::kprintln!("  input      - Show unified input queue stats");
@@ -148,14 +150,24 @@ fn exec_cmd(cmd: &str) -> bool {
         "gui" | "desktop" | "compositor" => {
             gfx::set_compositor_active(true);
             gfx::compositor::launch_desktop();
-            crate::kprintln!("[compositor] Lucid Display Compositor active (1280x720 double-buffered). Type 'tty' to return.");
+            crate::kprintln!("[desktop] Lucid Desktop Manager active (clean desktop). Type 'launchpad', 'files', or 'tty'.");
+        }
+        "launchpad" | "apps" => {
+            gfx::set_compositor_active(true);
+            gfx::compositor::launch_launchpad();
+            crate::kprintln!("[desktop] Lucid Launchpad active (12 apps, frosted glass).");
+        }
+        "files" | "prism" | "finder" => {
+            gfx::set_compositor_active(true);
+            gfx::compositor::launch_files_and_prism();
+            crate::kprintln!("[desktop] Lucid Files & Prism active.");
         }
         "tty" | "console" => {
             gfx::set_compositor_active(false);
             gfx::clear_console();
             crate::kprintln!("[tty0] Returned to raw framebuffer console.");
         }
-        "uname" => crate::kprintln!("Lucid 0.8.4 {} (Gumball PID 1)", arch::ARCH_NAME),
+        "uname" => crate::kprintln!("Lucid 0.9.0 {} (Gumball PID 1)", arch::ARCH_NAME),
         "fetch" | "neofetch" => print_moon_fetch(),
         "drivers" | "lsdev" | "lspci" => {
             let (live, total) = drivers::counts();
@@ -185,6 +197,7 @@ fn exec_cmd(cmd: &str) -> bool {
             for n in fs::snapshot_nodes().iter() {
                 if n.active {
                     let kind = match n.kind {
+                        NodeKind::Directory => "dir ",
                         NodeKind::RegularFile => "file",
                         NodeKind::CharDevice => "cdev",
                     };

@@ -33,7 +33,7 @@ jobs:
       - name: Build AArch64 raw Image
         run: cargo objcopy --release --target aarch64-unknown-none-softfloat -- -O binary target/lucid-aarch64-Image
 
-      - name: Boot Lucid Kernel v0.8.4 in QEMU (1280x720 fbcon + Lucid Compositor) & capture screenshots
+      - name: Boot Lucid Kernel v0.9.0 in QEMU & capture Desktop, Launchpad, and Files+Prism screenshots
         run: |
           mkfifo /tmp/qemu-in
           qemu-system-aarch64 \
@@ -52,42 +52,48 @@ jobs:
           exec 3>/tmp/qemu-in
 
           sleep 1.5
-          printf "neofetch\ndate\n" >&3
+          printf "neofetch\n" >&3
           sleep 0.7
           printf "screendump qemu-boot-fetch.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
           sleep 0.5
 
           printf "gui\n" >&3
-          sleep 0.9
-          printf "screendump qemu-compositor.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
+          sleep 1.4
+          printf "screendump qemu-desktop.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
           sleep 0.5
 
-          printf "tty\ndrivers\n" >&3
-          sleep 0.9
-          printf "screendump qemu-gsh-session.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
+          printf "launchpad\n" >&3
+          sleep 1.8
+          printf "screendump qemu-launchpad.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
           sleep 0.5
 
-          printf "halt\n" >&3
+          printf "files\n" >&3
+          sleep 1.4
+          printf "screendump qemu-files.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
           sleep 0.5
+
+          printf "tty\nhalt\n" >&3
+          sleep 0.6
           exec 3>&-
           kill $QEMU_PID 2>/dev/null || true
           wait $QEMU_PID 2>/dev/null || true
 
           cat qemu.log
-          grep -q "Lucid Kernel 0.8.4 (AArch64)" qemu.log
+          grep -q "Lucid Kernel 0.9.0 (AArch64)" qemu.log
           grep -q "\[PASS\] Driver Stack" qemu.log
-          grep -q "OS:.*Lucid 0.8.4" qemu.log
-          grep -q "\[compositor\] Lucid Display Compositor active" qemu.log
-          grep -q "\[tty0\] Returned to raw framebuffer console." qemu.log
+          grep -q "\[desktop\] Lucid Desktop Manager active" qemu.log
+          grep -q "\[desktop\] Lucid Launchpad active" qemu.log
+          grep -q "\[desktop\] Lucid Files & Prism active." qemu.log
           grep -q "\[gsh\] Halting Lucid Kernel cleanly." qemu.log
 
           python3 -c "
           from PIL import Image
-          for name in ('qemu-boot-fetch', 'qemu-compositor', 'qemu-gsh-session'):
+          for name in ('qemu-boot-fetch', 'qemu-desktop', 'qemu-launchpad', 'qemu-files'):
               im = Image.open(f'{name}.ppm')
               im.save(f'{name}.png')
               print(f'Saved {name}.png ({im.size})')
           "
+          cp qemu-desktop.png qemu-compositor.png
 
       - name: Upload QEMU screenshots artifact
         uses: actions/upload-artifact@v4
@@ -95,20 +101,22 @@ jobs:
           name: qemu-screenshots
           path: |
             qemu-boot-fetch.png
+            qemu-desktop.png
+            qemu-launchpad.png
+            qemu-files.png
             qemu-compositor.png
-            qemu-gsh-session.png
             qemu.log
 
       - name: Publish screenshots to screenshots branch
         if: github.ref == 'refs/heads/main'
         run: |
           mkdir -p /tmp/shots
-          cp qemu-boot-fetch.png qemu-compositor.png qemu-gsh-session.png qemu.log /tmp/shots/
+          cp qemu-boot-fetch.png qemu-desktop.png qemu-launchpad.png qemu-files.png qemu-compositor.png qemu.log /tmp/shots/
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git checkout --orphan screenshots
           git rm -rf . >/dev/null 2>&1 || true
           cp /tmp/shots/* .
-          git add qemu-boot-fetch.png qemu-compositor.png qemu-gsh-session.png qemu.log
-          git commit -m "ci: update 1280x720 fbcon + Lucid v0.8.4 compositor screenshots for ${GITHUB_SHA::7}"
+          git add qemu-boot-fetch.png qemu-desktop.png qemu-launchpad.png qemu-files.png qemu-compositor.png qemu.log
+          git commit -m "ci: update 1280x720 Lucid v0.9.0 Desktop, Launchpad & Files screenshots for ${GITHUB_SHA::7}"
           git push --force origin screenshots
