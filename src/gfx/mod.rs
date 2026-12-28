@@ -2,11 +2,13 @@
 //!
 //! Full-bleed `fbcon`-style framebuffer console mapped 1:1 to `8x16` bitmap
 //! glyphs (158x44 cells at 1280x720) with pure `#000000` background, underline
-//! cursor, 24-bit ANSI SGR support, and the double-buffered [`compositor`].
+//! cursor, 24-bit ANSI SGR support, proportional anti-aliased UI typography
+//! (`ui_font`), and the double-buffered [`compositor`].
 
 pub mod compositor;
 pub mod font;
 pub mod ramfb;
+pub mod ui_font;
 
 use crate::kernel::sync::SpinLock;
 
@@ -20,23 +22,20 @@ pub enum PixelFormat {
 /// Linear framebuffer geometry and memory backing descriptor.
 #[derive(Debug, Clone, Copy)]
 pub struct FramebufferInfo {
-    /// Physical/virtual base address of pixel memory (`0` if headless/virtual).
     pub base_addr: usize,
     pub width: u32,
     pub height: u32,
-    /// Bytes per scanline (stride).
     pub pitch: u32,
     pub bpp: u8,
     pub format: PixelFormat,
     pub driver_name: &'static str,
 }
 
-// Pure hardware console colors (0x00RRGGBB)
 const COLOR_BG: u32 = 0x0000_0000;
 const COLOR_INK: u32 = 0x00CC_CCCC;
 const COLOR_BRIGHT: u32 = 0x00E6_E6E2;
-const COLOR_PASS: u32 = 0x0068_B97A;
-const COLOR_INFO: u32 = 0x006A_A1D6;
+const COLOR_PASS: u32 = 0x0052_B768;
+const COLOR_INFO: u32 = 0x003B_82F6;
 
 const MARGIN_X: u32 = 8;
 const MARGIN_Y: u32 = 8;
@@ -151,8 +150,6 @@ impl FbConsoleState {
 static ACTIVE_FB: SpinLock<Option<FramebufferInfo>> = SpinLock::new(None);
 static FB_CON: SpinLock<FbConsoleState> = SpinLock::new(FbConsoleState::new());
 
-/// Probe live display hardware (`qemu-ramfb`) and fall back to a headless virtual
-/// descriptor if no display device is attached.
 pub fn init() {
     if let Some(fb) = ramfb::try_init() {
         register(fb);
@@ -178,12 +175,10 @@ pub fn info() -> Option<FramebufferInfo> {
     *ACTIVE_FB.lock()
 }
 
-/// Toggle whether raw `fbcon` mirroring is paused while the display compositor owns the screen.
 pub fn set_compositor_active(active: bool) {
     FB_CON.lock().compositor_active = active;
 }
 
-/// Blit an offscreen 32-bit pixel buffer onto the live framebuffer scanline-by-scanline.
 pub fn blit_buffer(src: &[u32], src_stride_px: u32) {
     let Some(fb) = info() else { return };
     if fb.base_addr == 0 {

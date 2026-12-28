@@ -1,6 +1,4 @@
 //! # Virtual Filesystem & Early RamFS (`fs`)
-//!
-//! Lightweight `no_std` in-memory filesystem mounted at `/etc`, `/proc`, `/dev`.
 
 use crate::kernel::sync::SpinLock;
 
@@ -22,12 +20,7 @@ pub struct VfsNode {
 
 impl VfsNode {
     const fn empty() -> Self {
-        Self {
-            active: false,
-            path: "",
-            kind: NodeKind::RegularFile,
-            data: &[],
-        }
+        Self { active: false, path: "", kind: NodeKind::RegularFile, data: &[] }
     }
 }
 
@@ -37,13 +30,13 @@ pub fn init() {
     register_node(
         "/etc/os-release",
         NodeKind::RegularFile,
-        b"NAME=\"Lucid\"\nINIT=\"Gumball\"\nVERSION=\"0.8.1\"\nID=lucid\nFORMATS=\"lkx,llib,lbin\"\n",
+        b"NAME=\"Lucid\"\nINIT=\"Gumball\"\nVERSION=\"0.8.2\"\nID=lucid\nFORMATS=\"lkx,llib,lbin\"\n",
     );
     register_node("/etc/hostname", NodeKind::RegularFile, b"lucid\n");
     register_node(
         "/proc/version",
         NodeKind::RegularFile,
-        b"Lucid Kernel 0.8.1 (Gumball PID 1)\n",
+        b"Lucid Kernel 0.8.2 (Gumball PID 1)\n",
     );
     register_node("/dev/console", NodeKind::CharDevice, b"");
     register_node("/dev/null", NodeKind::CharDevice, b"");

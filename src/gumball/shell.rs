@@ -16,15 +16,14 @@ use crate::LUCID_CREATOR_MAGIC;
 
 const MAX_CMD_LEN: usize = 128;
 
-// Colors sampled from the Lucid crescent-moon artwork
 const C_RESET: &str = "\x1b[0m";
 const C_MOON_HI: &str = "\x1b[38;2;242;220;250m";
 const C_MOON_MID: &str = "\x1b[38;2;214;174;245m";
 const C_PERWINKLE: &str = "\x1b[38;2;140;123;242m";
 const C_MAGENTA: &str = "\x1b[38;2;236;86;180m";
 const C_COBALT: &str = "\x1b[38;2;92;114;224m";
-const C_LABEL: &str = "\x1b[38;2;186;156;246m";
-const C_VALUE: &str = "\x1b[38;2;230;230;226m";
+const C_LABEL: &str = "\x1b[38;2;59;130;246m";
+const C_VALUE: &str = "\x1b[38;2;235;237;240m";
 
 const SW_COBALT: &str = "\x1b[48;2;92;114;224m   \x1b[0m";
 const SW_PERWINKLE: &str = "\x1b[48;2;140;123;242m   \x1b[0m";
@@ -33,7 +32,7 @@ const SW_MOON_HI: &str = "\x1b[48;2;242;220;250m   \x1b[0m";
 const SW_MAGENTA: &str = "\x1b[48;2;236;86;180m   \x1b[0m";
 
 pub fn run() -> ! {
-    crate::kprintln!("\nGumball Shell (gsh) 0.8.1 — type 'help' for commands.");
+    crate::kprintln!("\nGumball Shell (gsh) 0.8.2 - type 'help' for commands.");
     let mut buf = [0u8; MAX_CMD_LEN];
 
     loop {
@@ -83,29 +82,31 @@ fn print_moon_fetch() {
     let used_kib = (total - free) * 4;
     let total_kib = total * 4;
     let ms = time::uptime_ms();
+    let mhz_w = time::freq_hz() / 1_000_000;
+    let mhz_t = (time::freq_hz() % 1_000_000) / 100_000;
     let (live_drv, total_drv) = drivers::counts();
     let fb_desc = gfx::info();
 
     crate::kprintln!();
     crate::kprintln!(
         "                     {}lucid{}@{}gumball{}",
-        C_MAGENTA, C_VALUE, C_PERWINKLE, C_RESET
+        C_LABEL, C_VALUE, C_LABEL, C_RESET
     );
     crate::kprintln!(
         r#"  {}      _.._      {}   {}-------------{}"#,
         C_MOON_HI, C_RESET, C_COBALT, C_RESET
     );
     crate::kprintln!(
-        r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.8.1 {}"#,
+        r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.8.2 {}"#,
         C_MOON_HI, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME
     );
     crate::kprintln!(
-        r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.8.1"#,
+        r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.8.2"#,
         C_MOON_MID, C_RESET, C_LABEL, C_VALUE
     );
     crate::kprintln!(
-        r#"  {}   |  |         {}   {}Uptime:{} {}.{:03}s ({} Hz)"#,
-        C_MOON_MID, C_RESET, C_LABEL, C_VALUE, ms / 1000, ms % 1000, time::freq_hz()
+        r#"  {}   |  |         {}   {}Uptime:{} {}.{:03}s ({}.{} MHz)"#,
+        C_MOON_MID, C_RESET, C_LABEL, C_VALUE, ms / 1000, ms % 1000, mhz_w, mhz_t
     );
     crate::kprintln!(
         r#"  {}   \  '.___.;   {}   {}Formats:{} .lkx / .llib / .lbin"#,
@@ -192,7 +193,7 @@ fn exec_cmd(cmd: &str) -> bool {
             crate::kprintln!("[tty0] Returned to raw framebuffer console.");
         }
         "uname" => {
-            crate::kprintln!("Lucid 0.8.1 {} (Gumball PID 1)", arch::ARCH_NAME);
+            crate::kprintln!("Lucid 0.8.2 {} (Gumball PID 1)", arch::ARCH_NAME);
         }
         "fetch" | "neofetch" => {
             print_moon_fetch();
@@ -318,7 +319,7 @@ fn exec_cmd(cmd: &str) -> bool {
         "naang360" | "credits" | "author" => {
             let tag = LUCID_CREATOR_MAGIC.to_be_bytes();
             let decoded = core::str::from_utf8(&tag).unwrap_or("NAANG360");
-            crate::kprintln!("Lucid Kernel & Gumball — creator: {}.", decoded);
+            crate::kprintln!("Lucid Kernel & Gumball - creator: {}.", decoded);
         }
         "sudo" => crate::kprintln!("gsh: already in supervisor mode. Try not to triple-fault."),
         "rm -rf /" => crate::kprintln!("gsh: nice try. The kernel still needs that memory."),
