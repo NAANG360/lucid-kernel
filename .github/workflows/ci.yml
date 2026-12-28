@@ -1,0 +1,43 @@
+name: Lucid Kernel CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-dual-arch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain & bare-metal targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-none-softfloat,x86_64-unknown-none
+          components: llvm-tools-preview
+
+      - name: Install cargo-binutils and QEMU
+        run: |
+          cargo install cargo-binutils
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-arm
+
+      - name: Build x86_64 kernel
+        run: cargo build --release --target x86_64-unknown-none
+
+      - name: Build AArch64 raw Image
+        run: cargo objcopy --release --target aarch64-unknown-none-softfloat -- -O binary target/lucid-aarch64-Image
+
+      - name: Smoke-test AArch64 boot in QEMU
+        run: |
+          timeout 5s qemu-system-aarch64 \
+            -M virt \
+            -cpu cortex-a53 \
+            -m 512M \
+            -nographic \
+            -kernel target/lucid-aarch64-Image > qemu.log 2>&1 || true
+          cat qemu.log
+          grep -q "Lucid Kernel v0.1.0 (AArch64)" qemu.log
+          grep -q "Milestone 1 complete" qemu.log
