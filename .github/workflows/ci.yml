@@ -33,7 +33,7 @@ jobs:
       - name: Build AArch64 raw Image
         run: cargo objcopy --release --target aarch64-unknown-none-softfloat -- -O binary target/lucid-aarch64-Image
 
-      - name: Boot Lucid Kernel v0.8.3 in QEMU (1280x720 fbcon + Lucid Compositor) & capture screenshots
+      - name: Boot Lucid Kernel v0.8.4 in QEMU (1280x720 fbcon + Lucid Compositor) & capture screenshots
         run: |
           mkfifo /tmp/qemu-in
           qemu-system-aarch64 \
@@ -74,9 +74,9 @@ jobs:
           wait $QEMU_PID 2>/dev/null || true
 
           cat qemu.log
-          grep -q "Lucid Kernel 0.8.3 (AArch64)" qemu.log
+          grep -q "Lucid Kernel 0.8.4 (AArch64)" qemu.log
           grep -q "\[PASS\] Driver Stack" qemu.log
-          grep -q "OS:.*Lucid 0.8.3" qemu.log
+          grep -q "OS:.*Lucid 0.8.4" qemu.log
           grep -q "\[compositor\] Lucid Display Compositor active" qemu.log
           grep -q "\[tty0\] Returned to raw framebuffer console." qemu.log
           grep -q "\[gsh\] Halting Lucid Kernel cleanly." qemu.log
@@ -110,5 +110,5 @@ jobs:
           git rm -rf . >/dev/null 2>&1 || true
           cp /tmp/shots/* .
           git add qemu-boot-fetch.png qemu-compositor.png qemu-gsh-session.png qemu.log
-          git commit -m "ci: update 1280x720 fbcon + Lucid v0.8.3 compositor screenshots for ${GITHUB_SHA::7}"
+          git commit -m "ci: update 1280x720 fbcon + Lucid v0.8.4 compositor screenshots for ${GITHUB_SHA::7}"
           git push --force origin screenshots

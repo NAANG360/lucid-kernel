@@ -1,16 +1,14 @@
 //! # Lucid Display Compositor (`gfx::compositor`)
 //!
-//! Windows-first 1280x720 double-buffered software compositor combining:
-//! - **Windows-first desktop:** anchored 42 px bottom taskbar with 1:1 app
-//!   buttons + unified right System Tray, generous 36x28 px right-aligned
-//!   window controls (`—`, `□`, `×`), clear Z-axis window elevation.
-//! - **macOS touches:** razor-thin 24 px global app menu bar, 1 px top
-//!   specular rim highlight, soft alpha-blended drop shadows.
-//! - **GNOME touches:** centered live UTC clock, subtle workspace indicator,
-//!   pure neutral charcoal palette (zero slate-blue tint).
-//! - **Original Lucid identity:** custom Lucid crescent launcher icon (zero
-//!   third-party OS logos), multi-scale proportional DejaVu Sans (`ui_font`),
-//!   and monospace strictly scoped to Terminal + hex/tabular numeric columns.
+//! Windows-first 1280x720 double-buffered software compositor incorporating:
+//! - **Windows-first shell:** unified bottom-right System Tray + Clock,
+//!   centered Lucid Crescent Launcher with divider + 1:1 app buttons, generous
+//!   `36x26 px` neutral window controls (red close reserved for hover),
+//!   native scrollbars, and crisp 6 px progress bars.
+//! - **macOS touches:** razor-thin 24 px global app menu bar, multi-pass
+//!   ambient drop shadows, and top specular rim lighting.
+//! - **GNOME touches:** contained bottom-left workspace switcher and pure
+//!   neutral charcoal surfaces with WCAG AA+ contrast.
 
 use core::fmt::{self, Write};
 
@@ -30,34 +28,36 @@ const MAX_WINDOWS: usize = 8;
 
 // Pure neutral charcoal palette — zero blue-slate hue bias (0x00RRGGBB)
 const COL_BAR: u32 = 0x0018_181B;
-const COL_BAR_BORDER: u32 = 0x002E_2E34;
+const COL_BAR_BORDER: u32 = 0x0030_3037;
+const COL_PILL_BG: u32 = 0x0022_2227;
 
-const COL_WIN_BG_ACTIVE: u32 = 0x0024_2428;
-const COL_WIN_BG_INACTIVE: u32 = 0x001D_1D20;
-const COL_TERM_BG: u32 = 0x0014_1416;
+const COL_WIN_BG_ACTIVE: u32 = 0x0025_252A;
+const COL_WIN_BG_INACTIVE: u32 = 0x001E_1E22;
+const COL_TERM_BG: u32 = 0x0015_1518;
+const COL_TABLE_HDR_BG: u32 = 0x0025_252B;
 
-const COL_TITLE_ACTIVE: u32 = 0x0031_3137;
-const COL_TITLE_INACTIVE: u32 = 0x0024_2428;
-const COL_SPECULAR_TOP: u32 = 0x0052_525C;
+const COL_TITLE_ACTIVE: u32 = 0x0034_343C;
+const COL_TITLE_INACTIVE: u32 = 0x0025_252A;
+const COL_SPECULAR_TOP: u32 = 0x0082_8290;
 
-const COL_BORDER_ACTIVE: u32 = 0x0048_4852;
-const COL_BORDER_INACTIVE: u32 = 0x0032_3238;
-const COL_TRACK: u32 = 0x002F_2F36;
-const COL_BTN_SURFACE: u32 = 0x003B_3B43;
-const COL_CLOSE_BG: u32 = 0x00B8_322C;
+const COL_BORDER_ACTIVE: u32 = 0x0064_6470;
+const COL_BORDER_INACTIVE: u32 = 0x0035_353D;
+const COL_TRACK: u32 = 0x0032_323A;
+const COL_SCROLL_TRACK: u32 = 0x0026_262C;
+const COL_SCROLL_THUMB: u32 = 0x0052_525C;
 
-// Single intentional accent color reserved strictly for focus & primary data
+// Single intentional system accent reserved for focus & primary data
 const COL_ACCENT: u32 = 0x003B_82F6;
-const COL_ACCENT_PILL: u32 = 0x0028_2C34;
+const COL_ACCENT_PILL: u32 = 0x002A_2E37;
 
-// WCAG AA+ neutral ink scale (>= 6.5:1 on all dark surfaces)
-const COL_INK: u32 = 0x00F2_F2F5;
-const COL_MENU_INK: u32 = 0x00D4_D4D8;
-const COL_SECONDARY: u32 = 0x00B8_B8C0;
-const COL_META: u32 = 0x00A4_A4AE;
-const COL_LIVE: u32 = 0x005C_D17A;
+// WCAG AA+ neutral ink scale (>= 7:1 on dark charcoal surfaces)
+const COL_INK: u32 = 0x00F4_F4F7;
+const COL_MENU_INK: u32 = 0x00E0_E0E6;
+const COL_SECONDARY: u32 = 0x00C4_C4CC;
+const COL_META: u32 = 0x00B4_B4BE;
+const COL_LIVE_SOFT: u32 = 0x006A_B882; // Restrained sage green so device names stay primary
 
-// Harmonized cool-silver / ice-blue crescent moon palette inside Terminal
+// Harmonized cool-silver / system-blue crescent moon inside Terminal
 const COL_MOON_1: u32 = 0x00F0_F4F8;
 const COL_MOON_2: u32 = 0x00C8_DCF4;
 const COL_MOON_3: u32 = 0x008A_B8F8;
@@ -193,7 +193,6 @@ impl Canvas {
         }
     }
 
-    /// Darken a rectangle by alpha (`0..=255`) for soft, realistic elevation shadows.
     fn darken_rect(&mut self, x: i32, y: i32, w: i32, h: i32, alpha: u32) {
         let x0 = x.max(0);
         let y0 = y.max(0);
@@ -217,7 +216,8 @@ impl Canvas {
         }
     }
 
-    /// Draw a subtle studio-matte neutral charcoal wallpaper (luminance only, zero hue bias).
+    /// Subtle studio-matte neutral charcoal wallpaper (#28282E center -> #19191D corners)
+    /// so window elevation shadows read with clear macOS/Windows Z-axis depth.
     fn draw_matte_wallpaper(&mut self) {
         let cx = self.w / 2;
         let cy = self.h / 3;
@@ -230,9 +230,8 @@ impl Canvas {
                 for x in 0..self.w {
                     let dx = (x - cx) as i64;
                     let d2 = (dx * dx) as u64 + dy2;
-                    // Smooth falloff from #1F1F23 (31) at top-center to #111113 (17) at corners
-                    let t = ((d2 * 14) / max_d2).min(14) as u32;
-                    let v = 31 - t;
+                    let t = ((d2 * 16) / max_d2).min(16) as u32;
+                    let v = 41 - t; // #29292B -> #19191B
                     let col = (v << 16) | (v << 8) | (v + 2).min(255);
                     COMPOSITOR_FB.pixels[off + x as usize] = col;
                 }
@@ -291,19 +290,19 @@ impl Canvas {
         self.put_px(x + w - 2, y + h - 2, col);
     }
 
-    /// Multi-pass alpha-blended drop shadow for real macOS/Windows Z-axis depth.
+    /// Multi-pass soft ambient drop shadow for unmistakable Z-axis elevation.
     fn draw_soft_shadow(&mut self, x: i32, y: i32, w: i32, h: i32, focused: bool) {
         if focused {
-            self.darken_rect(x - 4, y + 4, w + 8, h + 10, 40);
-            self.darken_rect(x - 2, y + 3, w + 4, h + 6, 60);
-            self.darken_rect(x, y + 2, w, h + 3, 85);
+            self.darken_rect(x - 10, y + 6, w + 20, h + 18, 28);
+            self.darken_rect(x - 6, y + 5, w + 12, h + 13, 45);
+            self.darken_rect(x - 3, y + 4, w + 6, h + 8, 70);
+            self.darken_rect(x - 1, y + 2, w + 2, h + 4, 96);
         } else {
-            self.darken_rect(x - 1, y + 2, w + 2, h + 4, 42);
-            self.darken_rect(x, y + 1, w, h + 2, 55);
+            self.darken_rect(x - 3, y + 3, w + 6, h + 6, 36);
+            self.darken_rect(x - 1, y + 2, w + 2, h + 3, 56);
         }
     }
 
-    /// Render anti-aliased proportional sans-serif UI text (`ui_font`).
     fn draw_ui(&mut self, mut x: i32, y: i32, s: &str, fg: u32, style: Style) {
         for ch in s.chars() {
             let (g, data) = ui_font::glyph(ch, style);
@@ -351,7 +350,6 @@ impl Canvas {
         }
     }
 
-    /// 8x16 monospace text strictly for Terminal output and hex/tabular numeric values.
     fn draw_mono_char(&mut self, x: i32, y: i32, ch: u8, fg: u32) {
         let glyph = font::glyph(ch);
         for (dy, bits) in glyph.iter().enumerate() {
@@ -386,7 +384,7 @@ impl Canvas {
         }
     }
 
-    /// Original 14x14 Lucid Crescent Moon launcher icon (replaces any third-party OS logo).
+    /// Original 14x14 Lucid Crescent Moon launcher icon.
     fn draw_lucid_crescent_icon(&mut self, x: i32, y: i32, col: u32) {
         const ICON: [&[u8; 14]; 14] = [
             b".....1111.....",
@@ -413,7 +411,6 @@ impl Canvas {
         }
     }
 
-    /// Crisp 14x14 vector icons for open applications.
     fn draw_app_icon(&mut self, x: i32, y: i32, kind: WindowKind, col: u32) {
         match kind {
             WindowKind::Terminal => {
@@ -451,7 +448,6 @@ impl Canvas {
         }
     }
 
-    /// Unified System Tray icons (Network, Volume, Power/Session) placed in the bottom-right taskbar.
     fn draw_tray_icons(&mut self, x: i32, y: i32, col: u32) {
         // Network bars
         self.fill_rect(x, y + 8, 2, 4, col);
@@ -460,7 +456,7 @@ impl Canvas {
         self.fill_rect(x + 9, y + 2, 2, 10, col);
 
         // Volume speaker
-        let vx = x + 24;
+        let vx = x + 22;
         self.fill_rect(vx, y + 4, 3, 4, col);
         self.fill_rect(vx + 3, y + 3, 1, 6, col);
         self.fill_rect(vx + 4, y + 2, 1, 8, col);
@@ -469,7 +465,7 @@ impl Canvas {
         self.fill_rect(vx + 10, y + 3, 1, 6, col);
 
         // Power / Session menu (Recovery & TTY0 live here)
-        let px = x + 48;
+        let px = x + 44;
         self.fill_rect(px + 4, y + 1, 2, 5, col);
         self.fill_rect(px + 1, y + 3, 1, 6, col);
         self.fill_rect(px + 8, y + 3, 1, 6, col);
@@ -478,39 +474,28 @@ impl Canvas {
         self.put_px(px + 7, y + 2, col);
     }
 
-    /// Generous Windows 11-style window control buttons (36 x 26 px hit-target containers).
+    /// Windows 11-style 36x26 px right-aligned window controls.
+    /// Neutral at rest (red close fill is strictly reserved for pointer hover).
     fn draw_win_controls(&mut self, right_x: i32, top_y: i32, focused: bool) {
         let btn_w = 36;
-        let btn_h = TITLEBAR_H - 2;
-        let by = top_y + 1;
         let cy = top_y + TITLEBAR_H / 2;
+        let fg = if focused { COL_MENU_INK } else { COL_SECONDARY };
 
-        // 1. Close button (red affordance on active window, subtle container on inactive)
+        // Close (×) — neutral at rest, no loud red box when unfocused/unhovered
         let close_x = right_x - btn_w - 1;
-        if focused {
-            self.fill_rect(close_x, by, btn_w, btn_h, COL_CLOSE_BG);
-        }
-        let close_fg = if focused { COL_INK } else { COL_SECONDARY };
         let cx = close_x + (btn_w - 8) / 2;
         for i in 0..8i32 {
-            self.put_px(cx + i, cy - 4 + i, close_fg);
-            self.put_px(cx + 7 - i, cy - 4 + i, close_fg);
+            self.put_px(cx + i, cy - 4 + i, fg);
+            self.put_px(cx + 7 - i, cy - 4 + i, fg);
         }
 
-        // 2. Maximize button
+        // Maximize (□)
         let max_x = close_x - btn_w;
-        if focused {
-            self.fill_rect(max_x, by, btn_w - 1, btn_h, COL_BTN_SURFACE);
-        }
-        let glyph_fg = if focused { COL_INK } else { COL_SECONDARY };
-        self.stroke_rect(max_x + (btn_w - 9) / 2, cy - 4, 9, 9, glyph_fg);
+        self.stroke_rect(max_x + (btn_w - 9) / 2, cy - 4, 9, 9, fg);
 
-        // 3. Minimize button
+        // Minimize (—)
         let min_x = max_x - btn_w;
-        if focused {
-            self.fill_rect(min_x, by, btn_w - 1, btn_h, COL_BTN_SURFACE);
-        }
-        self.fill_rect(min_x + (btn_w - 9) / 2, cy, 9, 1, glyph_fg);
+        self.fill_rect(min_x + (btn_w - 9) / 2, cy, 9, 1, fg);
     }
 
     fn draw_cursor(&mut self, cx: i32, cy: i32) {
@@ -601,43 +586,34 @@ impl Compositor {
         "Lucid"
     }
 
-    /// Razor-thin 24 px macOS/GNOME top bar: ONLY Global App Menu (left) + Centered Clock (center).
+    /// Razor-thin 24 px macOS Global App Menu bar (clock unified into bottom-right System Tray).
     fn draw_topbar(&self, cv: &mut Canvas) {
         cv.fill_rect(0, 0, cv.w, TOPBAR_H - 1, COL_BAR);
         cv.fill_rect(0, TOPBAR_H - 1, cv.w, 1, COL_BAR_BORDER);
 
-        // macOS global app menu — WCAG AA readable contrast (no disabled-looking dim text)
         let app = self.focused_app_name();
         cv.draw_ui(14, 4, app, COL_INK, Style::Bold);
-        let mut mx = 14 + ui_font::measure(app, Style::Bold) + 20;
+        let mut mx = 14 + ui_font::measure(app, Style::Bold) + 22;
         for item in ["File", "Edit", "View", "Window", "Help"] {
             cv.draw_ui(mx, 4, item, COL_MENU_INK, Style::Regular);
             mx += ui_font::measure(item, Style::Regular) + 18;
         }
-
-        // GNOME centered live UTC clock
-        let unix = drivers::irq::rtc_unix_secs();
-        let (_y, m, d, hh, mm, _ss) = drivers::irq::unix_to_utc(unix);
-        let mon = MONTHS.get((m.saturating_sub(1)) as usize).copied().unwrap_or("Dec");
-        let mut clk = StackBuf::<24>::new();
-        let _ = write!(clk, "{} {:02}  {:02}:{:02} UTC", mon, d, hh, mm);
-        let cs = clk.as_str();
-        let cw = ui_font::measure(cs, Style::Bold);
-        cv.draw_ui((cv.w - cw) / 2, 4, cs, COL_INK, Style::Bold);
     }
 
     /// Anchored Windows-first 42 px bottom taskbar:
-    /// Left: subtle GNOME workspace pill | Center: Lucid Crescent Launcher + 1:1 app buttons | Right: Unified System Tray.
+    /// Left: contained GNOME workspace pill | Center: Lucid Launcher + divider + 1:1 app buttons | Right: Unified System Tray + Clock.
     fn draw_taskbar(&self, cv: &mut Canvas) {
         cv.fill_rect(0, TASKBAR_Y, cv.w, 1, COL_BAR_BORDER);
         cv.fill_rect(0, TASKBAR_Y + 1, cv.w, TASKBAR_H - 1, COL_BAR);
 
-        // Subtle GNOME workspace indicator on far left
-        cv.fill_round_rect(14, TASKBAR_Y + 18, 18, 6, COL_SECONDARY);
-        cv.fill_rect(37, TASKBAR_Y + 19, 4, 4, COL_META);
+        // Contained GNOME workspace switcher pill on far left (matches 28 px tray pill height)
+        cv.fill_round_rect(12, TASKBAR_Y + 7, 42, 28, COL_PILL_BG);
+        cv.stroke_round_rect(12, TASKBAR_Y + 7, 42, 28, COL_BAR_BORDER);
+        cv.fill_round_rect(20, TASKBAR_Y + 18, 16, 6, COL_MENU_INK);
+        cv.fill_rect(41, TASKBAR_Y + 19, 4, 4, COL_META);
 
-        // Measure centered launcher + 1:1 app buttons
-        let mut group_w = 38; // Lucid crescent launcher + gap
+        // Measure centered launcher + divider + 1:1 app buttons
+        let mut group_w = 30 + 17; // Lucid launcher (30) + gap (8) + divider (1) + gap (8)
         for w in self.windows.iter() {
             if w.active {
                 let st = if w.focused { Style::Bold } else { Style::Regular };
@@ -648,13 +624,17 @@ impl Compositor {
 
         let mut x = (cv.w - group_w) / 2;
 
-        // Lucid Crescent Launcher button (original Lucid identity, zero Windows logo)
-        cv.fill_round_rect(x, TASKBAR_Y + 6, 30, 30, COL_TITLE_INACTIVE);
+        // Lucid Crescent Launcher button
+        cv.fill_round_rect(x, TASKBAR_Y + 6, 30, 30, COL_PILL_BG);
         cv.stroke_round_rect(x, TASKBAR_Y + 6, 30, 30, COL_BAR_BORDER);
         cv.draw_lucid_crescent_icon(x + 8, TASKBAR_Y + 14, COL_INK);
         x += 38;
 
-        // 1:1 app buttons matching window names exactly
+        // Subtle 1 px vertical divider separating launcher from running windows
+        cv.fill_rect(x, TASKBAR_Y + 11, 1, 20, COL_BAR_BORDER);
+        x += 9;
+
+        // 1:1 app buttons
         for w in self.windows.iter() {
             if !w.active {
                 continue;
@@ -681,14 +661,26 @@ impl Compositor {
             x += btn_w + 6;
         }
 
-        // Unified System Tray on the bottom-right (Network, Volume, Power/Session — no green-dot System pill)
-        cv.fill_round_rect(cv.w - 86, TASKBAR_Y + 7, 74, 28, COL_TITLE_INACTIVE);
-        cv.stroke_round_rect(cv.w - 86, TASKBAR_Y + 7, 74, 28, COL_BAR_BORDER);
-        cv.draw_tray_icons(cv.w - 76, TASKBAR_Y + 15, COL_MENU_INK);
+        // Unified Windows-first bottom-right System Tray + Live Clock
+        let unix = drivers::irq::rtc_unix_secs();
+        let (_y, m, d, hh, mm, _ss) = drivers::irq::unix_to_utc(unix);
+        let mon = MONTHS.get((m.saturating_sub(1)) as usize).copied().unwrap_or("Dec");
+        let mut clk = StackBuf::<20>::new();
+        let _ = write!(clk, "{} {:02}  {:02}:{:02}", mon, d, hh, mm);
+        let cs = clk.as_str();
+        let cw = ui_font::measure(cs, Style::Regular);
+
+        let tray_w = 64 + 12 + cw + 14;
+        let tray_x = cv.w - tray_w - 12;
+        cv.fill_round_rect(tray_x, TASKBAR_Y + 7, tray_w, 28, COL_PILL_BG);
+        cv.stroke_round_rect(tray_x, TASKBAR_Y + 7, tray_w, 28, COL_BAR_BORDER);
+        cv.draw_tray_icons(tray_x + 10, TASKBAR_Y + 15, COL_MENU_INK);
+        cv.fill_rect(tray_x + 70, TASKBAR_Y + 13, 1, 16, COL_BAR_BORDER);
+        cv.draw_ui(tray_x + 79, TASKBAR_Y + 13, cs, COL_INK, Style::Regular);
     }
 
     fn draw_window(&self, cv: &mut Canvas, win: &Window) {
-        // 1. Soft alpha-blended drop shadow
+        // 1. Multi-pass soft ambient drop shadow
         cv.draw_soft_shadow(win.x, win.y, win.w, win.h, win.focused);
 
         // 2. Window body surface
@@ -707,21 +699,21 @@ impl Compositor {
         cv.fill_rect(win.x + 1, win.y + 2, win.w - 2, TITLEBAR_H - 2, tb_bg);
         cv.fill_rect(win.x + 1, win.y + TITLEBAR_H, win.w - 2, 1, COL_BORDER_INACTIVE);
 
-        // 4. Outer border + macOS/Mica 1 px top specular rim highlight on active window
+        // 4. Outer rim + top specular highlight on active window
         let border = if win.focused { COL_BORDER_ACTIVE } else { COL_BORDER_INACTIVE };
         cv.stroke_round_rect(win.x, win.y, win.w, win.h, border);
         if win.focused {
             cv.fill_rect(win.x + 2, win.y + 1, win.w - 4, 1, COL_SPECULAR_TOP);
         }
 
-        // 5. Left app icon + proportional title (clear active/inactive contrast, both WCAG AA)
+        // 5. Left app icon + proportional title
         let icon_col = if win.focused { COL_ACCENT } else { COL_SECONDARY };
         let title_col = if win.focused { COL_INK } else { COL_SECONDARY };
         let title_style = if win.focused { Style::Bold } else { Style::Regular };
         cv.draw_app_icon(win.x + 10, win.y + 7, win.kind, icon_col);
         cv.draw_ui(win.x + 30, win.y + 6, win.title, title_col, title_style);
 
-        // 6. Generous Windows-style 36x26 px hit-target window controls
+        // 6. Neutral Windows-style controls (red close reserved for hover)
         cv.draw_win_controls(win.x + win.w, win.y, win.focused);
 
         let bx = win.x + 14;
@@ -742,7 +734,6 @@ impl Compositor {
         cv.draw_mono_clipped(x + 72, y, max_x, "neofetch", COL_INK);
         y += 22;
 
-        // Unmirrored jgs crescent moon in harmonized cool-silver / system-blue tones
         let moon: [(&str, u32); 7] = [
             ("      _.._      ", COL_MOON_1),
             ("    .' .-'`     ", COL_MOON_1),
@@ -767,7 +758,7 @@ impl Compositor {
         cv.draw_mono_clipped(ix, y + 17, max_x, "-------------", COL_META);
 
         let mut b = StackBuf::<48>::new();
-        let _ = write!(b, "OS: Lucid 0.8.3 {}", arch::ARCH_NAME);
+        let _ = write!(b, "OS: Lucid 0.8.4 {}", arch::ARCH_NAME);
         cv.draw_mono_clipped(ix, y + 34, max_x, b.as_str(), COL_INK);
         cv.draw_mono_clipped(ix, y + 51, max_x, "Shell: gsh + Lucid Compositor", COL_INK);
         cv.draw_mono_clipped(ix, y + 68, max_x, "Formats: .lkx / .llib / .lbin", COL_INK);
@@ -784,7 +775,7 @@ impl Compositor {
         let _ = write!(m, "Memory: {} / {} KiB", (total - free) * 4, total * 4);
         cv.draw_mono_clipped(ix, y + 119, max_x, m.as_str(), COL_INK);
 
-        let swatches = [COL_MOON_4, COL_MOON_3, COL_MOON_2, COL_MOON_1, COL_LIVE];
+        let swatches = [COL_MOON_4, COL_MOON_3, COL_MOON_2, COL_MOON_1, COL_LIVE_SOFT];
         for (i, &c) in swatches.iter().enumerate() {
             cv.fill_rect(ix + (i as i32) * 22, y + 142, 18, 10, c);
         }
@@ -809,30 +800,37 @@ impl Compositor {
         cv.fill_rect(x + 72, y + 13, 8, 2, COL_INK);
     }
 
+    /// Crisp 6 px rectangular bar (tight 1 px corners) so low percentages (~2%) read cleanly as a bar, never a dot.
     fn draw_meter(&self, cv: &mut Canvas, x: i32, y: i32, w: i32, used: usize, total: usize, col: u32) {
-        cv.fill_round_rect(x, y, w, 10, COL_TRACK);
+        cv.fill_rect(x + 1, y, w - 2, 1, COL_TRACK);
+        cv.fill_rect(x, y + 1, w, 4, COL_TRACK);
+        cv.fill_rect(x + 1, y + 5, w - 2, 1, COL_TRACK);
+
         let fill = if total > 0 {
-            ((used as i32) * (w - 2) / (total as i32)).clamp(10, w - 2)
+            ((used as i32) * w / (total as i32)).clamp(14, w)
         } else {
             0
         };
-        cv.fill_round_rect(x + 1, y + 1, fill, 8, col);
+        if fill > 2 {
+            cv.fill_rect(x + 1, y, fill - 2, 1, col);
+            cv.fill_rect(x, y + 1, fill, 4, col);
+            cv.fill_rect(x + 1, y + 5, fill - 2, 1, col);
+        }
     }
 
     fn render_resources(&self, cv: &mut Canvas, x: i32, mut y: i32, max_x: i32, bar_w: i32) {
         let (free, total) = mm::stats();
         let used = total.saturating_sub(free);
 
-        // Bold 15 px primary readout + visible 10 px track
         cv.draw_ui(x, y + 2, "Memory (4 KB frames)", COL_MENU_INK, Style::Regular);
         let mut v1 = StackBuf::<28>::new();
         let _ = write!(v1, "{} / {} KiB", used * 4, total * 4);
         let v1s = v1.as_str();
         let v1w = ui_font::measure(v1s, Style::LargeBold);
         cv.draw_ui(max_x - v1w, y, v1s, COL_INK, Style::LargeBold);
-        y += 22;
+        y += 23;
         self.draw_meter(cv, x, y, bar_w, used, total, COL_ACCENT);
-        y += 20;
+        y += 18;
 
         let ports = ipc::active_port_count();
         cv.draw_ui(x, y + 2, "IPC Ports", COL_MENU_INK, Style::Regular);
@@ -843,7 +841,7 @@ impl Compositor {
         cv.draw_ui(max_x - v2w, y + 2, v2s, COL_INK, Style::Bold);
         y += 22;
         self.draw_meter(cv, x, y, bar_w, ports, ipc::MAX_PORTS, COL_ACCENT);
-        y += 20;
+        y += 18;
 
         let nodes = fs::node_count();
         cv.draw_ui(x, y + 2, "VFS Mounts", COL_MENU_INK, Style::Regular);
@@ -854,7 +852,7 @@ impl Compositor {
         cv.draw_ui(max_x - v3w, y + 2, v3s, COL_INK, Style::Bold);
         y += 22;
         self.draw_meter(cv, x, y, bar_w, nodes, fs::MAX_NODES, COL_SECONDARY);
-        y += 20;
+        y += 18;
 
         let mhz_w = time::freq_hz() / 1_000_000;
         let mhz_t = (time::freq_hz() % 1_000_000) / 100_000;
@@ -870,22 +868,25 @@ impl Compositor {
         cv.draw_ui_clipped(x, y, max_x, hdr.as_str(), COL_SECONDARY, Style::Regular);
         y += 22;
 
-        // Pixel-locked columns: proportional UI for names/classes/state, monospace strictly for hex Base
-        let col_dev = x;
+        // Reserve 12 px on the right for a native scrollbar
+        let table_right = max_x - 12;
+        let col_dev = x + 6;
         let col_cls = x + 162;
-        let col_state = x + 258;
-        let col_base = x + 340;
+        let col_state = x + 254;
+        let col_base = x + 332;
 
-        cv.draw_ui(col_dev, y, "DEVICE", COL_META, Style::SmallBold);
-        cv.draw_ui(col_cls, y, "CLASS", COL_META, Style::SmallBold);
-        cv.draw_ui(col_state, y, "STATE", COL_META, Style::SmallBold);
-        cv.draw_ui(col_base, y, "BASE", COL_META, Style::SmallBold);
-        y += 17;
-        cv.fill_rect(x, y, max_x - x, 1, COL_BORDER_INACTIVE);
-        y += 8;
+        // Sentence-case native table header bar (no ALL-CAPS dashboard tell)
+        cv.fill_rect(x, y, table_right - x, 22, COL_TABLE_HDR_BG);
+        cv.fill_rect(x, y + 22, table_right - x, 1, COL_BORDER_INACTIVE);
+        cv.draw_ui(col_dev, y + 4, "Device", COL_MENU_INK, Style::Bold);
+        cv.draw_ui(col_cls, y + 4, "Class", COL_MENU_INK, Style::Bold);
+        cv.draw_ui(col_state, y + 4, "State", COL_MENU_INK, Style::Bold);
+        cv.draw_ui(col_base, y + 4, "Base", COL_MENU_INK, Style::Bold);
+        y += 28;
 
-        // Show live drivers first, then contrast with standby drivers so State carries real meaning
+        let list_top = y;
         let snap = drivers::snapshot();
+        let mut shown = 0usize;
         let mut shown_standby = 0usize;
         for pass in 0..2 {
             for d in snap.iter() {
@@ -910,33 +911,47 @@ impl Compositor {
                 let mut base_s = StackBuf::<16>::new();
                 let _ = write!(base_s, "{:#x}", d.base_addr);
 
+                // Soft sage-green for Active, WCAG AA neutral for Standby
                 let (st_lbl, st_col) = match d.state {
-                    DriverState::Live => ("Active", COL_LIVE),
+                    DriverState::Live => ("Active", COL_LIVE_SOFT),
                     DriverState::Standby => ("Standby", COL_META),
                 };
 
                 cv.draw_ui_clipped(col_dev, y, col_cls - 8, d.name, COL_INK, Style::Regular);
                 cv.draw_ui_clipped(col_cls, y, col_state - 8, cls_s.as_str(), COL_SECONDARY, Style::Regular);
-                cv.draw_ui_clipped(col_state, y, col_base - 8, st_lbl, st_col, Style::Bold);
-                cv.draw_mono_clipped(col_base, y, max_x, base_s.as_str(), COL_META);
+                cv.draw_ui_clipped(col_state, y, col_base - 8, st_lbl, st_col, Style::Regular);
+                cv.draw_mono_clipped(col_base, y, table_right - 4, base_s.as_str(), COL_META);
                 y += 21;
+                shown += 1;
             }
         }
+
+        // Native vertical scrollbar signaling scrollable live driver list (shown / total)
+        let sb_x = table_right + 4;
+        let sb_h = (max_y - list_top).max(24);
+        cv.fill_round_rect(sb_x, list_top, 6, sb_h, COL_SCROLL_TRACK);
+        let thumb_h = if total > 0 {
+            ((shown as i32) * sb_h / (total as i32)).clamp(28, sb_h)
+        } else {
+            sb_h
+        };
+        cv.fill_round_rect(sb_x, list_top, 6, thumb_h, COL_SCROLL_THUMB);
     }
 
     fn render_modules(&self, cv: &mut Canvas, x: i32, mut y: i32, max_x: i32) {
-        let col_fmt = x;
-        let col_sym = x + 68;
-        let col_mod = x + 144;
-        let col_lay = x + 324;
+        let col_fmt = x + 6;
+        let col_sym = x + 76;
+        let col_mod = x + 154;
+        let col_lay = x + 334;
 
-        cv.draw_ui(col_fmt, y, "FORMAT", COL_META, Style::SmallBold);
-        cv.draw_ui(col_sym, y, "SYMS", COL_META, Style::SmallBold);
-        cv.draw_ui(col_mod, y, "MODULE", COL_META, Style::SmallBold);
-        cv.draw_ui(col_lay, y, "LAYER", COL_META, Style::SmallBold);
-        y += 17;
-        cv.fill_rect(x, y, max_x - x, 1, COL_BORDER_INACTIVE);
-        y += 8;
+        // Sentence-case native table header bar
+        cv.fill_rect(x, y, max_x - x, 22, COL_TABLE_HDR_BG);
+        cv.fill_rect(x, y + 22, max_x - x, 1, COL_BORDER_INACTIVE);
+        cv.draw_ui(col_fmt, y + 4, "Format", COL_MENU_INK, Style::Bold);
+        cv.draw_ui(col_sym, y + 4, "Symbols", COL_MENU_INK, Style::Bold);
+        cv.draw_ui(col_mod, y + 4, "Module", COL_MENU_INK, Style::Bold);
+        cv.draw_ui(col_lay, y + 4, "Layer", COL_MENU_INK, Style::Bold);
+        y += 28;
 
         for m in kmod::snapshot_modules().iter() {
             if !m.active {
@@ -956,9 +971,9 @@ impl Compositor {
             cv.draw_ui_clipped(col_lay, y, max_x, layer, col, Style::Regular);
             y += 22;
         }
-        y += 10;
+        y += 8;
         cv.draw_ui_clipped(
-            x,
+            x + 6,
             y,
             max_x,
             "Native formats: .lbin (exec), .llib (shared), .lkx (kernel)",
@@ -976,10 +991,10 @@ impl Compositor {
         let h = (fb.height as i32).min(MAX_H as i32);
         let mut cv = Canvas { w, h };
 
-        // 1. Subtle studio-matte neutral charcoal desktop wallpaper
+        // 1. Studio-matte neutral charcoal wallpaper
         cv.draw_matte_wallpaper();
 
-        // 2. Render windows in ascending Z-order (foreground window casts shadow over desktop/siblings)
+        // 2. Render windows in ascending Z-order (foreground window casts soft shadow)
         for z_pass in 0..=8u8 {
             for win in self.windows.iter() {
                 if win.active && win.z == z_pass {
@@ -988,7 +1003,7 @@ impl Compositor {
             }
         }
 
-        // 3. Slim global top bar & unified Windows-first bottom taskbar
+        // 3. Slim global menu bar & unified Windows-first bottom taskbar
         self.draw_topbar(&mut cv);
         self.draw_taskbar(&mut cv);
 
@@ -1002,28 +1017,28 @@ impl Compositor {
     }
 }
 
-/// Launch the Windows-first hybrid desktop with genuine Z-axis depth and breathing room.
+/// Launch the Windows-first hybrid desktop with genuine Z-axis depth & asymmetric desktop composition.
 pub fn launch_desktop() {
     let mut comp = Compositor::new();
-    // Background utility windows with visible desktop margins (passes L9 silhouette test)
+    // Background utility windows with generous desktop margins
     comp.add_window(
         2, "System Resources", "System Resources",
-        742, 42, 514, 210, 1, false, WindowKind::Resources,
+        748, 44, 504, 204, 1, false, WindowKind::Resources,
     );
     comp.add_window(
         3, "Hardware Drivers", "Hardware Drivers",
-        742, 266, 514, 386, 2, false, WindowKind::Devices,
+        748, 266, 504, 384, 2, false, WindowKind::Devices,
     );
     comp.add_window(
         4, "Kernel Modules", "Kernel Modules (.lkx)",
-        24, 480, 690, 174, 1, false, WindowKind::Modules,
+        34, 476, 686, 174, 1, false, WindowKind::Modules,
     );
-    // Primary active Terminal window elevated in foreground (Z=4) with soft drop shadow
+    // Primary foreground Terminal window (Z=4) casting soft ambient drop shadow across desktop
     comp.add_window(
         1, "Terminal", "Terminal - gsh (lucid@gumball)",
-        24, 42, 706, 426, 4, true, WindowKind::Terminal,
+        26, 40, 704, 424, 4, true, WindowKind::Terminal,
     );
-    comp.cursor_x = 732;
-    comp.cursor_y = 258;
+    comp.cursor_x = 736;
+    comp.cursor_y = 252;
     comp.compose_and_present();
 }

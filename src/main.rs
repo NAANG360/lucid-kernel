@@ -1,7 +1,4 @@
 //! # Lucid Kernel Entry Point
-//!
-//! Dual-architecture (`AArch64` + `x86_64`) `no_std` hybrid kernel powering
-//! Lucid OS, Gumball PID 1, and the double-buffered Lucid Display Compositor.
 
 #![no_std]
 #![no_main]
@@ -38,7 +35,7 @@ pub extern "C" fn _start() -> ! {
 pub extern "C" fn kmain(boot_arg: usize) -> ! {
     gfx::init();
 
-    kprintln!("Lucid Kernel 0.8.3 ({})", arch::ARCH_NAME);
+    kprintln!("Lucid Kernel 0.8.4 ({})", arch::ARCH_NAME);
 
     time::init();
     arch::report_boot_state(boot_arg);
