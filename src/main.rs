@@ -1,8 +1,7 @@
 //! # Lucid Kernel Entry Point
 //!
 //! Dual-architecture (`AArch64` + `x86_64`) `no_std` hybrid kernel powering
-//! Lucid OS and Gumball PID 1. Native kernel extensions use `.lkx`, shared
-//! libraries use `.llib`, and executables use `.lbin`.
+//! Lucid OS, Gumball PID 1, and the double-buffered Lucid Display Compositor.
 
 #![no_std]
 #![no_main]
@@ -39,18 +38,15 @@ pub extern "C" fn _start() -> ! {
 /// Architecture-independent kernel entry point.
 #[no_mangle]
 pub extern "C" fn kmain(boot_arg: usize) -> ! {
-    // Attach graphical framebuffer first so the boot log renders straight on tty0.
     gfx::init();
 
-    kprintln!("Lucid Kernel 0.7.1 ({})", arch::ARCH_NAME);
+    kprintln!("Lucid Kernel 0.8.0 ({})", arch::ARCH_NAME);
 
-    // Bring up monotonic hardware clock, trap vectors, and PID 0 (`kernel_task`).
     time::init();
     arch::report_boot_state(boot_arg);
     arch::init_arch();
     kernel::task::init();
 
-    // Bring up VFS, Input Queue, and hardware driver stack.
     fs::init();
     input::push(input::InputEventKind::PointerMove { x: 0, y: 0 });
     let _ = input::pop();
@@ -64,7 +60,6 @@ pub extern "C" fn kmain(boot_arg: usize) -> ! {
         fb_drv
     );
 
-    // 1. Verify PMM frame allocation + 4-level 4 KB VMM page-table walk.
     let user_frame = mm::alloc_page().expect("PMM alloc_page failed");
     let mut aspace = mm::vmm::AddressSpace::new().expect("VMM AddressSpace::new failed");
     let test_va = 0x0000_0001_0000_0000usize;
@@ -80,18 +75,13 @@ pub extern "C" fn kmain(boot_arg: usize) -> ! {
         test_va + 0x42, translated, free_pages, total_pages
     );
 
-    // 2. Initialize & verify compatibility syscall layers + EL0 transition.
     arch::run_abi_selftest();
     arch::run_el0_selftest();
 
-    // 3. Bring up Gumball PID 1 (`gumballd`), native `.lkx` drivers, and compat layers.
     gumball::bootstrap_pid1();
-
-    // 4. Hand control to the interactive Gumball Shell (`gsh`).
     gumball::shell::run();
 }
 
-/// Global `no_std` panic handler. Prints the panic location/message and halts CPU0.
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
     kprintln!("\n[KERNEL PANIC] {}", info);

@@ -2,8 +2,9 @@
 //!
 //! Full-bleed `fbcon`-style framebuffer console mapped 1:1 to `8x16` bitmap
 //! glyphs (158x44 cells at 1280x720) with pure `#000000` background, underline
-//! cursor, and 24-bit ANSI foreground + background SGR support.
+//! cursor, 24-bit ANSI SGR support, and the double-buffered [`compositor`].
 
+pub mod compositor;
 pub mod font;
 pub mod ramfb;
 
@@ -61,6 +62,7 @@ struct FbConsoleState {
     line_prefix: [u8; 8],
     prefix_len: usize,
     cursor_drawn: bool,
+    compositor_active: bool,
 }
 
 impl FbConsoleState {
@@ -77,11 +79,10 @@ impl FbConsoleState {
             line_prefix: [0; 8],
             prefix_len: 0,
             cursor_drawn: false,
+            compositor_active: false,
         }
     }
 
-    /// Apply a completed CSI SGR sequence (`params` ending in `'m'`).
-    /// Supports `0` (reset), `1` (bright fg), `38;2;R;G;B` (fg), and `48;2;R;G;B` (bg).
     fn apply_sgr(&mut self) {
         let mut nums = [0u32; 12];
         let mut count = 0usize;
@@ -169,17 +170,44 @@ pub fn init() {
     }
 }
 
-/// Register or replace the active system framebuffer.
 pub fn register(info: FramebufferInfo) {
     *ACTIVE_FB.lock() = Some(info);
 }
 
-/// Query the active framebuffer descriptor.
 pub fn info() -> Option<FramebufferInfo> {
     *ACTIVE_FB.lock()
 }
 
-/// Write a single 32-bit XRGB/ARGB pixel at `(x, y)` if a live framebuffer is mapped.
+/// Toggle whether raw `fbcon` mirroring is paused while the display compositor owns the screen.
+pub fn set_compositor_active(active: bool) {
+    FB_CON.lock().compositor_active = active;
+}
+
+/// Blit an offscreen 32-bit pixel buffer onto the live framebuffer scanline-by-scanline.
+pub fn blit_buffer(src: &[u32], src_stride_px: u32) {
+    let Some(fb) = info() else { return };
+    if fb.base_addr == 0 {
+        return;
+    }
+    let copy_w = fb.width.min(src_stride_px) as usize;
+    let dst_stride_u32 = (fb.pitch as usize) / 4;
+    let dst_base = fb.base_addr as *mut u32;
+
+    for row in 0..(fb.height as usize) {
+        let src_off = row * (src_stride_px as usize);
+        if src_off + copy_w > src.len() {
+            break;
+        }
+        unsafe {
+            core::ptr::copy_nonoverlapping(
+                src.as_ptr().add(src_off),
+                dst_base.add(row * dst_stride_u32),
+                copy_w,
+            );
+        }
+    }
+}
+
 #[inline]
 pub fn put_pixel(x: u32, y: u32, argb: u32) {
     let Some(fb) = info() else { return };
@@ -187,13 +215,11 @@ pub fn put_pixel(x: u32, y: u32, argb: u32) {
         return;
     }
     let offset = (y as usize) * (fb.pitch as usize) + (x as usize) * 4;
-    // SAFETY: Caller registered a valid framebuffer of at least `height * pitch` bytes.
     unsafe {
         core::ptr::write_volatile((fb.base_addr + offset) as *mut u32, argb);
     }
 }
 
-/// Fill an axis-aligned rectangle with a solid 32-bit color.
 pub fn fill_rect(x: u32, y: u32, w: u32, h: u32, argb: u32) {
     let Some(fb) = info() else { return };
     if fb.base_addr == 0 {
@@ -211,7 +237,6 @@ pub fn fill_rect(x: u32, y: u32, w: u32, h: u32, argb: u32) {
     }
 }
 
-/// Draw a single 8x16 ASCII glyph at pixel coordinates `(px, py)`.
 pub fn draw_char(px: u32, py: u32, ch: u8, fg: u32, bg: u32) {
     let Some(fb) = info() else { return };
     if fb.base_addr == 0 || px + CELL_W > fb.width || py + CELL_H > fb.height {
@@ -230,7 +255,6 @@ pub fn draw_char(px: u32, py: u32, ch: u8, fg: u32, bg: u32) {
     }
 }
 
-/// Draw a string directly at pixel coordinates `(px, py)`.
 pub fn draw_str(mut px: u32, py: u32, s: &str, fg: u32, bg: u32) {
     for b in s.bytes() {
         draw_char(px, py, b, fg, bg);
@@ -257,9 +281,9 @@ fn clear_locked(fb: &FramebufferInfo, con: &mut FbConsoleState) {
     con.ansi_bg = None;
     con.prefix_len = 0;
     con.cursor_drawn = false;
+    con.compositor_active = false;
 }
 
-/// Clear the entire framebuffer console to pure black and reset cursor to `(0, 0)`.
 pub fn clear_console() {
     let Some(fb) = info() else { return };
     if fb.base_addr == 0 {
@@ -271,7 +295,6 @@ pub fn clear_console() {
     con.cursor_drawn = true;
 }
 
-/// Scroll the framebuffer console region up by one text row (in-place blit).
 fn scroll_up_one_row(fb: &FramebufferInfo) {
     let top_y = MARGIN_Y as usize;
     let bot_y = (fb.height.saturating_sub(MARGIN_Y)) as usize;
@@ -292,7 +315,6 @@ fn scroll_up_one_row(fb: &FramebufferInfo) {
     fill_rect(0, (bot_y - shift) as u32, fb.width, shift as u32, COLOR_BG);
 }
 
-/// Mirror a character from the serial console onto the raw `fbcon` framebuffer.
 pub fn console_putc(ch: u8) {
     let Some(fb) = info() else { return };
     if fb.base_addr == 0 {
@@ -305,8 +327,10 @@ pub fn console_putc(ch: u8) {
     }
 
     let mut con = FB_CON.lock();
+    if con.compositor_active {
+        return;
+    }
 
-    // Handle VT100 / ANSI CSI escape sequences cleanly
     match con.ansi_state {
         AnsiState::Esc => {
             if ch == b'[' {
@@ -352,7 +376,6 @@ pub fn console_putc(ch: u8) {
         }
     }
 
-    // Erase previous underline cursor before mutating the cell
     if con.cursor_drawn {
         draw_cursor(&fb, con.col, con.row, COLOR_BG);
         con.cursor_drawn = false;

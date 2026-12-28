@@ -1,6 +1,7 @@
 //! # Gumball Shell (`gsh`)
 //!
-//! Minimal console shell over PL011 (AArch64) / COM1 (x86_64) and raw `fbcon`.
+//! Minimal console shell over PL011 (AArch64) / COM1 (x86_64) and raw `fbcon`,
+//! with commands to launch the Lucid Display Compositor (`gui`) or return to `tty`.
 
 use crate::arch::{self, EarlyConsole};
 use crate::drivers::{self, DriverState};
@@ -35,7 +36,7 @@ const SW_MAGENTA: &str = "\x1b[48;2;236;86;180m   \x1b[0m";
 
 /// Enter the interactive `gsh` read-eval-print loop. Never returns.
 pub fn run() -> ! {
-    crate::kprintln!("\nGumball Shell (gsh) 0.7.1 — type 'help' for commands.");
+    crate::kprintln!("\nGumball Shell (gsh) 0.8.0 — type 'help' for commands.");
     let mut buf = [0u8; MAX_CMD_LEN];
 
     loop {
@@ -81,8 +82,8 @@ fn read_line(buf: &mut [u8; MAX_CMD_LEN]) -> usize {
     }
 }
 
-/// Print `fetch` / `neofetch` with Joan G. Stark's (`jgs`) crescent moon from
-/// `asciiart.eu/space/moons` (mirrored horizontally to match the Lucid moon curve).
+/// Print `fetch` / `neofetch` with Joan G. Stark's (`jgs`) unmirrored crescent moon
+/// from `asciiart.eu/space/moons`.
 fn print_moon_fetch() {
     let (free, total) = mm::stats();
     let used_kib = (total - free) * 4;
@@ -101,19 +102,19 @@ fn print_moon_fetch() {
         C_MOON_HI, C_RESET, C_COBALT, C_RESET
     );
     crate::kprintln!(
-        r#"  {}     `'-. '.    {}   {}OS:{} Lucid 0.7.1 {}"#,
+        r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.8.0 {}"#,
         C_MOON_HI, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME
     );
     crate::kprintln!(
-        r#"  {}         \  \   {}   {}Kernel:{} Lucid 0.7.1"#,
+        r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.8.0"#,
         C_MOON_MID, C_RESET, C_LABEL, C_VALUE
     );
     crate::kprintln!(
-        r#"  {}         |  |   {}   {}Uptime:{} {}.{:03}s ({} Hz)"#,
+        r#"  {}   |  |         {}   {}Uptime:{} {}.{:03}s ({} Hz)"#,
         C_MOON_MID, C_RESET, C_LABEL, C_VALUE, ms / 1000, ms % 1000, time::freq_hz()
     );
     crate::kprintln!(
-        r#"  {}   ;.___.'  /   {}   {}Formats:{} .lkx / .llib / .lbin"#,
+        r#"  {}   \  '.___.;   {}   {}Formats:{} .lkx / .llib / .lbin"#,
         C_PERWINKLE, C_RESET, C_LABEL, C_VALUE
     );
     crate::kprintln!(
@@ -166,6 +167,8 @@ fn exec_cmd(cmd: &str) -> bool {
     match cmd {
         "help" => {
             crate::kprintln!("Gumball Shell (gsh) commands:");
+            crate::kprintln!("  gui        - Launch the 1280x720 Lucid Display Compositor (alias: desktop)");
+            crate::kprintln!("  tty        - Return framebuffer to raw text console");
             crate::kprintln!("  uname      - Show kernel version and architecture");
             crate::kprintln!("  fetch      - Show system overview (alias: neofetch)");
             crate::kprintln!("  drivers    - List registered hardware drivers (alias: lsdev)");
@@ -185,8 +188,18 @@ fn exec_cmd(cmd: &str) -> bool {
             crate::kprintln!("  reboot     - Reboot via platform power controller");
             crate::kprintln!("  halt       - Halt CPU0");
         }
+        "gui" | "desktop" | "compositor" => {
+            gfx::set_compositor_active(true);
+            gfx::compositor::launch_desktop();
+            crate::kprintln!("[compositor] Lucid Display Compositor active (1280x720 double-buffered). Type 'tty' to return.");
+        }
+        "tty" | "console" => {
+            gfx::set_compositor_active(false);
+            gfx::clear_console();
+            crate::kprintln!("[tty0] Returned to raw framebuffer console.");
+        }
         "uname" => {
-            crate::kprintln!("Lucid 0.7.1 {} (Gumball PID 1)", arch::ARCH_NAME);
+            crate::kprintln!("Lucid 0.8.0 {} (Gumball PID 1)", arch::ARCH_NAME);
         }
         "fetch" | "neofetch" => {
             print_moon_fetch();
