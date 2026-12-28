@@ -1082,8 +1082,7 @@ fn draw_media_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     for i in 0..48i32 {
         let bx = x + 20 + i * 9;
         let bh = 8 + ((i * 19 + 7) % 34);
-        let col = if i < 20 { COL_ACCENT_SOFT } else { COL_GLASS_PILL };
-        cv.fill_rect(bx, wy + (44 - bh), 5, bh, col);
+        cv.fill_rect(bx, wy + (44 - bh), 5, bh, if i < 20 { COL_ACCENT_SOFT } else { COL_GLASS_PILL });
     }
 
     // Transport buttons
