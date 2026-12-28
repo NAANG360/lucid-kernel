@@ -108,6 +108,28 @@ static mut COMPOSITOR_FB: Backbuffer = Backbuffer {
 static mut BLUR_TMP: [u32; BACKBUF_PIXELS] = [0; BACKBUF_PIXELS];
 static mut WALLPAPER_CACHE: [u32; BACKBUF_PIXELS] = [0; BACKBUF_PIXELS];
 static mut WALLPAPER_READY: bool = false;
+static mut PTR_X: i32 = 640;
+static mut PTR_Y: i32 = 360;
+static mut PTR_PRESSED: bool = false;
+
+#[inline]
+fn set_pointer(x: i32, y: i32, pressed: bool) {
+    unsafe {
+        PTR_X = x;
+        PTR_Y = y;
+        PTR_PRESSED = pressed;
+    }
+}
+
+#[inline]
+fn pointer_state() -> (i32, i32, bool) {
+    unsafe { (PTR_X, PTR_Y, PTR_PRESSED) }
+}
+
+#[inline]
+fn pt_in(px: i32, py: i32, x: i32, y: i32, w: i32, h: i32) -> bool {
+    px >= x && px < x + w && py >= y && py < y + h
+}
 
 struct StackBuf<const N: usize> {
     buf: [u8; N],
@@ -699,18 +721,36 @@ impl Canvas {
         let cy = top_y + TITLEBAR_H / 2;
         let fg = if focused { COL_MENU_INK } else { COL_SECONDARY };
         let close_x = right_x - btn_w - 1;
+        let (px, py, pressed) = pointer_state();
+        let close_hot = focused && pt_in(px, py, close_x, top_y, btn_w, TITLEBAR_H);
+        if close_hot {
+            let bg = if pressed { 0x00B8_283B } else { 0x00E0_3E52 };
+            self.fill_rect(close_x, top_y, btn_w, TITLEBAR_H, bg);
+        }
+        let close_fg = if close_hot { COL_INK } else { fg };
         let cx = close_x + (btn_w - 8) / 2;
         for i in 0..8i32 {
-            self.put_px(cx + i, cy - 4 + i, fg);
-            self.put_px(cx + 7 - i, cy - 4 + i, fg);
+            self.put_px(cx + i, cy - 4 + i, close_fg);
+            self.put_px(cx + 7 - i, cy - 4 + i, close_fg);
         }
         let max_x = close_x - btn_w;
+        if focused && pt_in(px, py, max_x, top_y, btn_w, TITLEBAR_H) {
+            self.fill_rect_alpha(max_x, top_y, btn_w, TITLEBAR_H, COL_GLASS_PILL, 180);
+        }
         self.stroke_rect(max_x + (btn_w - 8) / 2, cy - 4, 8, 8, fg);
         let min_x = max_x - btn_w;
+        if focused && pt_in(px, py, min_x, top_y, btn_w, TITLEBAR_H) {
+            self.fill_rect_alpha(min_x, top_y, btn_w, TITLEBAR_H, COL_GLASS_PILL, 180);
+        }
         self.fill_rect(min_x + (btn_w - 8) / 2, cy, 8, 1, fg);
     }
 
     fn draw_cursor(&mut self, cx: i32, cy: i32) {
+        let (_, _, pressed) = pointer_state();
+        if pressed {
+            draw_ring_px(self, cx + 2, cy + 2, 10, 2, COL_ACCENT_SOFT, 210);
+            draw_filled_disc(self, cx + 2, cy + 2, 6, COL_ACCENT, 85);
+        }
         const CURSOR: [&[u8; 10]; 15] = [
             b"2.........", b"22........", b"212.......", b"2112......", b"21112.....",
             b"211112....", b"2111112...", b"21111112..", b"211111112.", b"2111122222",
@@ -775,9 +815,11 @@ fn draw_taskbar(cv: &mut Canvas, active_icon: Option<AppIcon>, launchpad_open: b
     let group_w = 34 + 10 + (PINNED.len() as i32) * slot_w;
     let mut x = (cv.w - group_w) / 2;
 
-    let lbg = if launchpad_open { COL_ACCENT_PILL } else { COL_GLASS_PILL };
-    cv.fill_round_rect_alpha(x, ty + 6, 32, 32, lbg, 220);
-    cv.stroke_window_border(x, ty + 6, 32, 32, if launchpad_open { COL_ACCENT_SOFT } else { COL_GLASS_BORDER });
+    let (px, py, _) = pointer_state();
+    let moon_hot = pt_in(px, py, x, ty + 4, 34, 36);
+    let lbg = if launchpad_open { COL_ACCENT_PILL } else if moon_hot { 0x0033_3046 } else { COL_GLASS_PILL };
+    cv.fill_round_rect_alpha(x, ty + 6, 32, 32, lbg, 230);
+    cv.stroke_window_border(x, ty + 6, 32, 32, if launchpad_open || moon_hot { COL_ACCENT_SOFT } else { COL_GLASS_BORDER });
     cv.draw_moon_dock(x + 6, ty + 12, COL_INK);
     if launchpad_open {
         cv.fill_rect(x + 9, ty + TASKBAR_H - 3, 14, 2, COL_ACCENT_SOFT);
@@ -788,11 +830,16 @@ fn draw_taskbar(cv: &mut Canvas, active_icon: Option<AppIcon>, launchpad_open: b
 
     for &ic in PINNED.iter() {
         let is_active = active_icon == Some(ic);
+        let is_hot = pt_in(px, py, x, ty + 2, 34, 38);
         if is_active {
-            cv.fill_round_rect_alpha(x, ty + 4, 34, 34, COL_ACCENT_PILL, 210);
+            cv.fill_round_rect_alpha(x, ty + 4, 34, 34, COL_ACCENT_PILL, 215);
             cv.stroke_window_border(x, ty + 4, 34, 34, COL_ACCENT);
+        } else if is_hot {
+            cv.fill_round_rect_alpha(x, ty + 4, 34, 34, COL_GLASS_PILL, 200);
+            cv.stroke_window_border(x, ty + 4, 34, 34, COL_ACCENT_SOFT);
         }
-        cv.draw_icon_scaled(x + 3, ty + 7, 28, ic);
+        let lift = if is_hot && !is_active { -2 } else { 0 };
+        cv.draw_icon_scaled(x + 3, ty + 7 + lift, 28, ic);
         if is_active {
             cv.fill_rect(x + 10, ty + TASKBAR_H - 3, 14, 2, COL_ACCENT_SOFT);
         }
@@ -831,14 +878,22 @@ fn draw_launchpad_overlay(cv: &mut Canvas, t: u32) {
     let gx0 = (cv.w - grid_w) / 2;
     let gy0 = sy + 64;
 
+    let (px, py, _) = pointer_state();
     for (i, (ic, name)) in APPS.iter().enumerate() {
         let r = (i as i32) / cols;
         let c = (i as i32) % cols;
+        let cell_x = gx0 + c * cell_w + 14;
+        let cell_y = gy0 + r * cell_h - 10;
+        let hot = pt_in(px, py, cell_x, cell_y, cell_w - 28, cell_h - 10);
+        if hot {
+            cv.fill_round_rect_alpha(cell_x, cell_y, cell_w - 28, cell_h - 12, COL_ACCENT_PILL, 170);
+            cv.stroke_window_border(cell_x, cell_y, cell_w - 28, cell_h - 12, COL_ACCENT_SOFT);
+        }
         let cx = gx0 + c * cell_w + (cell_w - 56) / 2;
-        let cy = gy0 + r * cell_h;
+        let cy = gy0 + r * cell_h + if hot { -2 } else { 0 };
         cv.draw_icon_scaled(cx, cy, 56, *ic);
         let lw = ui_font::measure(name, Style::Regular);
-        cv.draw_ui(cx + (56 - lw) / 2, cy + 64, name, COL_INK, Style::Regular);
+        cv.draw_ui(cx + (56 - lw) / 2, cy + 64, name, COL_INK, if hot { Style::Bold } else { Style::Regular });
     }
 }
 
@@ -988,19 +1043,58 @@ fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: b
 fn draw_prism_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
     cv.draw_soft_shadow(x, y, w, h, focused);
     cv.fill_rect(x, y, w, h, COL_WIN_BODY);
-    cv.frosted_glass_rect(x, y, w, 30, COL_GLASS_BAR, 220, 6);
+    cv.frosted_glass_rect(x, y, w, 32, COL_GLASS_BAR, 225, 6);
     cv.stroke_window_border(x, y, w, h, if focused { COL_WIN_BORDER } else { COL_GLASS_BORDER });
-    cv.fill_round_rect(x + 8, y + 5, 138, 25, COL_WIN_TITLE);
-    cv.draw_ui(x + 18, y + 10, "Start Page", COL_INK, Style::Regular);
-    cv.draw_win_controls(x + w, y + 1, focused);
-    let nav_y = y + 30;
-    cv.fill_rect(x + 1, nav_y, w - 2, 32, COL_WIN_TITLE);
-    cv.fill_round_rect_alpha(x + 88, nav_y + 5, w - 102, 22, COL_GLASS_BAR, 245);
-    cv.stroke_window_border(x + 88, nav_y + 5, w - 102, 22, COL_GLASS_BORDER);
-    cv.draw_ui(x + 98, nav_y + 9, "lucid://start", COL_INK, Style::Regular);
-    let sy = y + h - 22;
+    // Tab bar
+    cv.fill_round_rect(x + 8, y + 5, 152, 27, COL_WIN_TITLE);
+    cv.draw_ui(x + 20, y + 11, "Start Page", COL_INK, Style::Bold);
+    cv.draw_ui(x + 170, y + 11, "+", COL_SECONDARY, Style::Bold);
+    cv.draw_win_controls(x + w, y + 2, focused);
+
+    // Navigation bar (Back / Forward / Reload + URL bar)
+    let nav_y = y + 32;
+    cv.fill_rect(x + 1, nav_y, w - 2, 34, COL_WIN_TITLE);
+    cv.fill_rect(x + 1, nav_y + 34, w - 2, 1, COL_GLASS_BORDER);
+    for (i, sym) in ["<", ">", "R"].iter().enumerate() {
+        let bx = x + 10 + (i as i32) * 26;
+        cv.fill_round_rect_alpha(bx, nav_y + 6, 22, 22, COL_GLASS_PILL, 225);
+        cv.stroke_window_border(bx, nav_y + 6, 22, 22, COL_GLASS_BORDER);
+        cv.draw_ui(bx + 7, nav_y + 10, sym, if i == 1 { COL_META } else { COL_INK }, Style::Bold);
+    }
+    let url_x = x + 94;
+    let url_w = w - 108;
+    cv.fill_round_rect_alpha(url_x, nav_y + 5, url_w, 24, COL_GLASS_BAR, 245);
+    cv.stroke_window_border(url_x, nav_y + 5, url_w, 24, COL_GLASS_BORDER);
+    cv.draw_ui(url_x + 12, nav_y + 10, "lucid://start", COL_INK, Style::Regular);
+
+    // Clean, minimal Start Page content (no AI card grid)
+    let cx = x + w / 2;
+    let mid_y = y + 150;
+    let brand = "Prism";
+    let bw = ui_font::measure(brand, Style::LargeBold);
+    cv.draw_ui(cx - bw / 2, mid_y, brand, COL_INK, Style::LargeBold);
+
+    let sb_w = 420.min(w - 80);
+    let sb_x = cx - sb_w / 2;
+    let sb_y = mid_y + 38;
+    cv.fill_round_rect_alpha(sb_x, sb_y, sb_w, 34, COL_ROW_ALT, 245);
+    cv.stroke_window_border(sb_x, sb_y, sb_w, 34, COL_WIN_BORDER);
+    cv.draw_ui(sb_x + 14, sb_y + 10, "Search or enter lucid:// address", COL_META, Style::Regular);
+
+    // Simple text bookmark row
+    let links = ["Lucid Docs", "VFS Root", "Kernel Info", "Local Library"];
+    let mut lx = cx - 176;
+    for (i, lk) in links.iter().enumerate() {
+        cv.draw_ui(lx, sb_y + 54, lk, COL_ACCENT_SOFT, Style::Regular);
+        lx += ui_font::measure(lk, Style::Regular) + 22;
+        if i + 1 < links.len() {
+            cv.draw_ui(lx - 13, sb_y + 54, "|", COL_GLASS_BORDER, Style::Regular);
+        }
+    }
+
+    let sy = y + h - 24;
     cv.fill_rect(x + 1, sy, w - 2, 1, COL_GLASS_BORDER);
-    cv.draw_ui(x + 12, sy + 5, "Offline  |  VirtIO-Net not attached", COL_META, Style::SmallBold);
+    cv.draw_ui(x + 12, sy + 6, "Offline  |  VirtIO-Net standby (local lucid:// protocol ready)", COL_META, Style::SmallBold);
 }
 
 /// 1:1 Figma-grounded **Settings** window (`iPhone 14 - Settings` 152:2 + `Control center` 476:154).
@@ -1396,7 +1490,7 @@ pub fn launch_launchpad() {
     }
 }
 
-pub fn launch_files_and_prism() {
+pub fn launch_files() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 { return; }
     let cfg = config();
@@ -1406,11 +1500,31 @@ pub fn launch_files_and_prism() {
         let dy = (((28 * (256 - t)) >> 8) as i32);
         let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
         cv.draw_alpine_wallpaper();
-        draw_prism_window(&mut cv, 728, 70 + dy, 514, 412, false);
-        draw_files_window(&mut cv, 72, 96 + dy, 682, 488, true);
+        draw_files_window(&mut cv, 260, 84 + dy, 760, 504, true);
         draw_topbar(&mut cv, "Files", &["File", "Edit", "View", "Go", "Window"], 0);
         draw_taskbar(&mut cv, Some(AppIcon::Files), false, 0);
-        cv.draw_cursor(704, 336);
+        let (px, py, _) = pointer_state();
+        cv.draw_cursor(px, py);
+        present_frame();
+        if step < frames { pace_frame(14); }
+    }
+}
+
+pub fn launch_prism() {
+    let Some(fb) = gfx::info() else { return };
+    if fb.base_addr == 0 { return; }
+    let cfg = config();
+    let frames = if cfg.animations { 5u32 } else { 1u32 };
+    for step in 1..=frames {
+        let t = ease_figma(step, frames);
+        let dy = (((28 * (256 - t)) >> 8) as i32);
+        let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
+        cv.draw_alpine_wallpaper();
+        draw_prism_window(&mut cv, 230, 88 + dy, 820, 488, true);
+        draw_topbar(&mut cv, "Prism", &["File", "Edit", "View", "History", "Window"], 0);
+        draw_taskbar(&mut cv, Some(AppIcon::Prism), false, 0);
+        let (px, py, _) = pointer_state();
+        cv.draw_cursor(px, py);
         present_frame();
         if step < frames { pace_frame(14); }
     }
@@ -1575,78 +1689,94 @@ fn draw_filled_disc(cv: &mut Canvas, cx: i32, cy: i32, r: i32, col: u32, alpha: 
     }
 }
 
-/// Native Lucid OS boot animation modeled on `Lucid-OS/tools/generate_bootanimation.py`
-/// and the `cosmosOS` Figma Boot Animation frames (dusk wallpaper + orbital crescent + wordmark).
+/// Boot Animation 1 — 1:1 Figma `iPhone 14 - Boot Animation` (`125:395` / `125:760`):
+/// Pure `#000000` ground, centered `MOON_HERO`, and the exact `308x57` (`r=25`) pill track
+/// with the `#D9D9D9` (`82x39`) capsule gliding smoothly via `ease_figma`.
+fn draw_pill_capsule(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, col: u32, alpha: u32) {
+    let rad = h / 2;
+    let cx_l = x + rad;
+    let cx_r = x + w - rad;
+    let cy = y + rad;
+    let r16 = rad * 16 - 4;
+    for py in y..(y + h) {
+        for px in x..(x + w) {
+            let cx_c = px.clamp(cx_l, cx_r);
+            let dx = (px - cx_c) * 16;
+            let dy = (py - cy) * 16;
+            let dist = isqrt_u32((dx * dx + dy * dy) as u32) as i32;
+            let cov = (r16 + 8 - dist).clamp(0, 16) as u32;
+            if cov > 0 {
+                cv.blend_px(px, py, col, (alpha * cov) >> 4);
+            }
+        }
+    }
+}
+
+fn draw_pill_outline(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, col: u32, alpha: u32) {
+    let rad = h / 2;
+    let cx_l = x + rad;
+    let cx_r = x + w - rad;
+    let cy = y + rad;
+    let r16 = rad * 16 - 8;
+    for py in y..(y + h) {
+        for px in x..(x + w) {
+            let cx_c = px.clamp(cx_l, cx_r);
+            let dx = (px - cx_c) * 16;
+            let dy = (py - cy) * 16;
+            let dist = isqrt_u32((dx * dx + dy * dy) as u32) as i32;
+            let delta = (dist - r16).abs();
+            if delta < 16 {
+                let a = (alpha * ((16 - delta) as u32)) >> 4;
+                cv.blend_px(px, py, col, a);
+            }
+        }
+    }
+}
+
 pub fn launch_boot_animation() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 { return; }
     let cfg = config();
-    let frames = if cfg.animations { 12u32 } else { 1u32 };
+    let frames = if cfg.animations { 18u32 } else { 1u32 };
 
     for step in 1..=frames {
-        let t = ease_out_cubic(step, frames);
+        let t = ease_figma(step, frames);
         let mut cv = Canvas {
             w: (fb.width as i32).min(MAX_W as i32),
             h: (fb.height as i32).min(MAX_H as i32),
             corners: cfg.corners,
         };
-        cv.draw_alpine_wallpaper();
-        // Twilight scrim matching generate_bootanimation.py (INK #0D0C1F)
-        cv.darken_rect(0, 0, cv.w, cv.h, 138);
+        // Exact Figma 125:395 pure black ground
+        cv.fill_rect(0, 0, cv.w, cv.h, 0x0000_0000);
 
         let cx = cv.w / 2;
-        let cy = cv.h / 2 - 34;
+        let cy = cv.h / 2;
 
-        // Quiet lavender orbital ring (#8F84E8)
-        draw_ring_px(&mut cv, cx, cy, 46, 2, COL_ACCENT_SOFT, (220 * t) >> 8);
+        // Centered Figma Moonwhite 1 mark above the pill bar
+        draw_moon_hero(&mut cv, cx - (MOON_HERO_W as i32) / 2, cy - 86, COL_INK);
 
-        // Sweeping cyan orbital arc (#76D9EB)
-        let start_idx = ((step * 3) as usize) & 63;
-        for k in 0..18usize {
-            let idx = (start_idx + k) & 63;
-            let cos_v = COS64[idx];
-            let sin_v = COS64[(idx + 48) & 63];
-            let px = cx + (56 * cos_v) / 256;
-            let py = cy + (56 * sin_v) / 256;
-            draw_filled_disc(&mut cv, px, py, 2, COL_ACCENT_CYAN, (240 * t) >> 8);
-        }
+        // Exact Figma 125:395 pill track (308x57) + sliding #D9D9D9 capsule (82x39)
+        let track_w = 308;
+        let track_h = 56;
+        let tx = cx - track_w / 2;
+        let ty = cy - 10;
+        draw_pill_capsule(&mut cv, tx, ty, track_w, track_h, 0x0012_1216, 255);
+        draw_pill_outline(&mut cv, tx, ty, track_w, track_h, 0x0034_343E, 255);
 
-        // Orbiting Lucid Violet dot (#7657FF)
-        let dot_idx = (start_idx + 18) & 63;
-        let dot_x = cx + (56 * COS64[dot_idx]) / 256;
-        let dot_y = cy + (56 * COS64[(dot_idx + 48) & 63]) / 256;
-        draw_filled_disc(&mut cv, dot_x, dot_y, 5, COL_ACCENT, (255 * t) >> 8);
-
-        // Centered Figma Moonwhite 1 crescent mark (2x)
-        let mw = MOON_HERO_W as i32;
-        let mh = MOON_HERO_H as i32;
-        draw_moon_hero(&mut cv, cx - mw / 2, cy - mh / 2, COL_INK);
-
-        // Wordmark & calm subtitle
-        let title = "LUCID OS";
-        let tw = ui_font::measure(title, Style::LargeBold);
-        cv.draw_ui(cx - tw / 2, cy + 74, title, COL_INK, Style::LargeBold);
-
-        let sub = "Lucid Kernel 0.9.7  |  Gumball Compositor";
-        let sw = ui_font::measure(sub, Style::Regular);
-        cv.draw_ui(cx - sw / 2, cy + 102, sub, COL_SECONDARY, Style::Regular);
-
-        // Clean boot progress bar
-        let bar_w = 220;
-        let bx = cx - bar_w / 2;
-        let by = cy + 134;
-        cv.fill_round_rect_alpha(bx, by, bar_w, 5, COL_GLASS_PILL, 210);
-        let fill_w = (((bar_w as u32) * t) >> 8).max(16) as i32;
-        cv.fill_round_rect_alpha(bx, by, fill_w, 5, COL_ACCENT, 255);
+        let cap_w = 82;
+        let cap_h = 38;
+        let travel = track_w - cap_w - 18;
+        let cap_x = tx + 9 + (((travel as u32) * t) >> 8) as i32;
+        let cap_y = ty + (track_h - cap_h) / 2;
+        draw_pill_capsule(&mut cv, cap_x, cap_y, cap_w, cap_h, 0x00D9_D9D9, 255);
 
         present_frame();
         if step < frames { pace_frame(28); }
     }
 }
 
-/// Boot Animation 2 — Figma `iPhone 14 - Textstart` (`125:514` -> `125:395`):
-/// Pure obsidian canvas, kinetic `MOON_HERO` glide + `LucidOS` wordmark reveal
-/// driven by Figma's `cubic-bezier(0.75, 0.01, 0.25, 0.99)` curve.
+/// Boot Animation 2 — 1:1 Figma `iPhone 14 - Textstart` (`125:514` -> `125:395`):
+/// Pure `#000000` ground with kinetic `MOON_HERO` + `LucidOS` wordmark glide.
 pub fn launch_boot_animation_textstart() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 { return; }
@@ -1660,159 +1790,392 @@ pub fn launch_boot_animation_textstart() {
             h: (fb.height as i32).min(MAX_H as i32),
             corners: cfg.corners,
         };
-        cv.fill_rect(0, 0, cv.w, cv.h, 0x0007_070B);
+        cv.fill_rect(0, 0, cv.w, cv.h, 0x0000_0000);
 
         let cx = cv.w / 2;
         let cy = cv.h / 2;
-
-        // Subtle violet horizon glow line expanding from center
-        let line_w = (((320 * t) >> 8) as i32).max(12);
-        cv.fill_rect_alpha(cx - line_w / 2, cy + 44, line_w, 2, COL_ACCENT, (220 * t) >> 8);
-        cv.fill_rect_alpha(cx - line_w / 3, cy + 44, (line_w * 2) / 3, 2, COL_ACCENT_SOFT, (255 * t) >> 8);
-
-        // Kinetic Moon + "LucidOS" lockup sliding smoothly into center
-        let slide = (((48 * (256 - t)) >> 8) as i32);
+        let slide = (((42 * (256 - t)) >> 8) as i32);
         let title = "LucidOS";
         let tw = ui_font::measure(title, Style::LargeBold);
         let mw = MOON_HERO_W as i32;
         let total_w = mw + 16 + tw;
         let x0 = cx - total_w / 2;
-        draw_moon_hero(&mut cv, x0 - slide / 2, cy - (MOON_HERO_H as i32) / 2 - 4, COL_INK);
-        cv.draw_ui(x0 + mw + 16 + slide / 2, cy - 11, title, COL_INK, Style::LargeBold);
-
-        let sub = "Starting Gumball Compositor...";
-        let sw = ui_font::measure(sub, Style::Regular);
-        cv.draw_ui(cx - sw / 2, cy + 62 + slide / 3, sub, COL_META, Style::Regular);
+        draw_moon_hero(&mut cv, x0 - slide / 2, cy - (MOON_HERO_H as i32) / 2 - 2, COL_INK);
+        cv.draw_ui(x0 + mw + 16 + slide / 2, cy - 10, title, COL_INK, Style::LargeBold);
 
         present_frame();
         if step < frames { pace_frame(24); }
     }
 }
 
-/// 1:1 Figma-grounded **OOBE** (`iPhone 14 - Setupstart` 125:1252 + `Kiwi - Setup 2` 322:10
-/// + `Welcome!` 61:306): centered `MOON_HERO` lockup, `"Let's setup your Lucid Device"` /
-/// `"Running LucidOS"`, translucent obsidian rounded-20 card over cosmosOS Violet, Figma's
-/// Wi-Fi pill list (`LucidAP.NET`, `LucidWi-Fi`, `Set up offline`), live Violet/Obsidian
-/// wallpaper cards, and Figma's signature `#D376CF` -> `#7657FF` pill `"Let's start!"` CTA.
+/// 1:1 Figma OOBE Renderer (`125:1252` Setupstart -> `125:1422` Setupwifi -> `125:1555` Activation):
+/// Exact `#C7B9FF` soft periwinkle canvas, `#000000` black headings, `#D275CE` orchid pills,
+/// and live hover/press states.
+fn draw_oobe_stage(cv: &mut Canvas, stage: u32, spin_step: u32) {
+    // Exact Figma OOBE periwinkle canvas #C7B9FF
+    cv.fill_rect(0, 0, cv.w, cv.h, 0x00C7_B9FF);
+
+    // Subtle soft ambient lavender-pink radial clouds matching Figma Star 15 / Star 16
+    draw_filled_disc(cv, 140, 120, 210, 0x00D8_C2FF, 70);
+    draw_filled_disc(cv, cv.w - 150, cv.h - 110, 230, 0x00DE_AEFF, 75);
+
+    let cx = cv.w / 2;
+    let cy = cv.h / 2;
+    let (px, py, pressed) = pointer_state();
+
+    // Subtle top progress indicator (3 stages: Welcome -> Wi-Fi -> Activation)
+    for i in 0..3i32 {
+        let dot_x = cx - 28 + i * 28;
+        let col = if i as u32 == stage { 0x0016_1224 } else { 0x009B_8AD6 };
+        draw_filled_disc(cv, dot_x, 42, if i as u32 == stage { 5 } else { 4 }, col, 255);
+    }
+
+    match stage {
+        0 => {
+            // Stage 0: Figma 125:1252 (Setupstart) + com.cosmos.setup Welcome
+            draw_moon_hero(cv, cx - (MOON_HERO_W as i32) / 2, cy - 150, 0x0016_1224);
+
+            let h1 = "Let's set up your device";
+            let h1w = ui_font::measure(h1, Style::LargeBold);
+            cv.draw_ui(cx - h1w / 2, cy - 84, h1, 0x0000_0000, Style::LargeBold);
+
+            let sub = "Running LucidOS 0.9.7  -  Your desktop. Your pace.";
+            let sw = ui_font::measure(sub, Style::Regular);
+            cv.draw_ui(cx - sw / 2, cy - 52, sub, 0x002E_2647, Style::Regular);
+
+            // Exact Figma #D275CE pill button (288x52)
+            let bx = cx - 144;
+            let by = cy + 20;
+            let hot = pt_in(px, py, bx, by, 288, 52);
+            let pill_col = if hot && pressed { 0x00B8_5CB4 } else if hot { 0x00DF_84DB } else { 0x00D2_75CE };
+            draw_pill_capsule(cv, bx, by, 288, 52, pill_col, 255);
+            if hot {
+                draw_pill_outline(cv, bx, by, 288, 52, 0x00FF_FFFF, 180);
+            }
+            let cta = "Let's start!";
+            let cw = ui_font::measure(cta, Style::Bold);
+            cv.draw_ui(cx - cw / 2, by + 18, cta, COL_INK, Style::Bold);
+        }
+        1 => {
+            // Stage 1: Figma 125:1422 (Setupwifi)
+            let h1 = "Connect to Wi-Fi";
+            let h1w = ui_font::measure(h1, Style::LargeBold);
+            cv.draw_ui(cx - h1w / 2, cy - 134, h1, 0x0000_0000, Style::LargeBold);
+
+            let sub = "Choose a network to get your device online.";
+            let sw = ui_font::measure(sub, Style::Regular);
+            cv.draw_ui(cx - sw / 2, cy - 102, sub, 0x002E_2647, Style::Regular);
+
+            // Primary #D275CE LucidWi-Fi pill (288x52)
+            let bx = cx - 144;
+            let by = cy - 42;
+            let hot = pt_in(px, py, bx, by, 288, 52);
+            let pill_col = if hot && pressed { 0x00B8_5CB4 } else if hot { 0x00DF_84DB } else { 0x00D2_75CE };
+            draw_pill_capsule(cv, bx, by, 288, 52, pill_col, 255);
+            if hot {
+                draw_pill_outline(cv, bx, by, 288, 52, 0x00FF_FFFF, 180);
+            }
+            // Crisp Wi-Fi bars inside pill
+            cv.fill_rect(bx + 28, by + 29, 3, 5, COL_INK);
+            cv.fill_rect(bx + 33, by + 25, 3, 9, COL_INK);
+            cv.fill_rect(bx + 38, by + 21, 3, 13, COL_INK);
+            let net1 = "LucidWi-Fi";
+            let n1w = ui_font::measure(net1, Style::Bold);
+            cv.draw_ui(cx - n1w / 2, by + 18, net1, COL_INK, Style::Bold);
+
+            // Secondary network pill (LucidAP.NET from Kiwi Setup 2)
+            let by2 = by + 66;
+            draw_pill_capsule(cv, bx, by2, 288, 46, 0x00B6_A5F5, 255);
+            draw_pill_outline(cv, bx, by2, 288, 46, 0x0091_7DD9, 255);
+            let net2 = "LucidAP.NET";
+            let n2w = ui_font::measure(net2, Style::Regular);
+            cv.draw_ui(cx - n2w / 2, by2 + 15, net2, 0x0016_1224, Style::Regular);
+
+            // Offline option
+            let off = "Set up offline";
+            let ow = ui_font::measure(off, Style::Bold);
+            cv.draw_ui(cx - ow / 2, by2 + 68, off, 0x002E_2647, Style::Bold);
+        }
+        _ => {
+            // Stage 2: Figma 125:1555 (Activation)
+            let h1 = "Verifying and activating device...";
+            let h1w = ui_font::measure(h1, Style::LargeBold);
+            cv.draw_ui(cx - h1w / 2, cy - 110, h1, 0x0000_0000, Style::LargeBold);
+
+            let sub = "Configuring lucid@gumball and cosmosOS Violet desktop";
+            let sw = ui_font::measure(sub, Style::Regular);
+            cv.draw_ui(cx - sw / 2, cy - 78, sub, 0x002E_2647, Style::Regular);
+
+            // Smooth orbital activation spinner
+            draw_ring_px(cv, cx, cy + 28, 34, 3, 0x00A8_96EB, 255);
+            let start_idx = ((spin_step * 5) as usize) & 63;
+            for k in 0..18usize {
+                let idx = (start_idx + k) & 63;
+                let px_s = cx + (35 * COS64[idx]) / 256;
+                let py_s = cy + 28 + (35 * COS64[(idx + 48) & 63]) / 256;
+                draw_filled_disc(cv, px_s, py_s, 3, 0x00D2_75CE, 255);
+            }
+        }
+    }
+
+    cv.draw_cursor(px, py);
+}
+
 pub fn launch_oobe() {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 { return; }
     let cfg = config();
-    let frames = if cfg.animations { 6u32 } else { 1u32 };
+    set_pointer(640, 406, false);
+    let mut cv = Canvas {
+        w: (fb.width as i32).min(MAX_W as i32),
+        h: (fb.height as i32).min(MAX_H as i32),
+        corners: cfg.corners,
+    };
+    draw_oobe_stage(&mut cv, 0, 0);
+    present_frame();
+}
 
-    for step in 1..=frames {
-        let t = ease_figma(step, frames);
-        let dy = (((34 * (256 - t)) >> 8) as i32);
-        let mut cv = Canvas {
-            w: (fb.width as i32).min(MAX_W as i32),
-            h: (fb.height as i32).min(MAX_H as i32),
-            corners: cfg.corners,
-        };
-        cv.draw_alpine_wallpaper();
-        cv.frosted_glass_rect(0, 0, cv.w, cv.h, 0x000D_0918, (132 * t) >> 8, 12);
+/// Interactive Desktop Session State for real cursor-moving, hovering, and clicking demo.
+#[derive(Clone, Copy)]
+struct DemoState {
+    active_app: Option<AppIcon>,
+    launchpad_open: bool,
+    oobe_stage: Option<u32>,
+    oobe_spin: u32,
+}
 
-        // Two-column desktop OOBE card matching Figma Kiwi-Setup translucent black glass
-        let cw = 780;
-        let ch = 486;
-        let cx = (cv.w - cw) / 2;
-        let cy = (cv.h - ch) / 2 + dy;
+fn render_demo_frame(st: &DemoState, open_t: u32) {
+    let Some(fb) = gfx::info() else { return };
+    if fb.base_addr == 0 { return; }
+    let cfg = config();
+    let mut cv = Canvas {
+        w: (fb.width as i32).min(MAX_W as i32),
+        h: (fb.height as i32).min(MAX_H as i32),
+        corners: cfg.corners,
+    };
 
-        cv.draw_soft_shadow(cx, cy, cw, ch, true);
-        cv.fill_round_rect_alpha(cx, cy, cw, ch, 0x0011_0E19, 242);
-        cv.stroke_window_border(cx, cy, cw, ch, COL_WIN_BORDER);
-
-        // Left Hero Column (Figma 125:1252 Setupstart identity)
-        let lx = cx + 34;
-        let lw = 286;
-        cv.fill_round_rect_alpha(cx + 10, cy + 10, lw + 26, ch - 20, 0x001A_1528, 225);
-        cv.stroke_window_border(cx + 10, cy + 10, lw + 26, ch - 20, COL_GLASS_BORDER);
-
-        draw_moon_hero(&mut cv, lx + lw / 2 - (MOON_HERO_W as i32) / 2 - 12, cy + 54, COL_INK);
-
-        let h1 = "Let's setup your";
-        let h2 = "Lucid Device";
-        let h1w = ui_font::measure(h1, Style::LargeBold);
-        let h2w = ui_font::measure(h2, Style::LargeBold);
-        cv.draw_ui(lx + (lw - 24 - h1w) / 2, cy + 118, h1, COL_INK, Style::LargeBold);
-        cv.draw_ui(lx + (lw - 24 - h2w) / 2, cy + 142, h2, COL_ACCENT_SOFT, Style::LargeBold);
-
-        let sub = "Running LucidOS 0.9.7";
-        let sw = ui_font::measure(sub, Style::Bold);
-        cv.draw_ui(lx + (lw - 24 - sw) / 2, cy + 174, sub, COL_SECONDARY, Style::Bold);
-
-        // Step progress pills (Welcome -> Wi-Fi -> Appearance -> Ready)
-        let steps = [
-            ("1. Welcome", true),
-            ("2. Connect to Wi-Fi", false),
-            ("3. Appearance", false),
-            ("4. Account & Ready", false),
-        ];
-        let mut sy = cy + 224;
-        for (lbl, active) in steps {
-            cv.fill_round_rect_alpha(lx, sy, lw - 24, 34, if active { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 225);
-            cv.stroke_window_border(lx, sy, lw - 24, 34, if active { COL_ACCENT } else { COL_GLASS_BORDER });
-            cv.draw_ui(lx + 14, sy + 10, lbl, if active { COL_INK } else { COL_SECONDARY }, Style::Bold);
-            sy += 42;
-        }
-
-        // Right Interactive Panel (Figma Kiwi Setup 2 Wi-Fi + Appearance cards)
-        let rx = cx + lw + 54;
-        let rw = cw - lw - 78;
-
-        cv.draw_ui(rx, cy + 28, "Connect to the internet", COL_INK, Style::LargeBold);
-        cv.draw_ui(rx, cy + 54, "Choose a network or continue offline on lucid@gumball.", COL_SECONDARY, Style::Regular);
-
-        // Figma 322:10 Wi-Fi network pills (LucidAP.NET, LucidWi-Fi, Set up offline)
-        let nets = [
-            ("LucidAP.NET", "Recommended  -  WPA3", true),
-            ("LucidWi-Fi", "5 GHz  -  Standby", false),
-            ("Set up offline", "Local device only (VirtIO-Net standby)", false),
-        ];
-        let mut ny = cy + 84;
-        for (ssid, desc, sel) in nets {
-            cv.fill_round_rect_alpha(rx, ny, rw, 44, if sel { COL_ACCENT_PILL } else { COL_ROW_ALT }, 238);
-            cv.stroke_window_border(rx, ny, rw, 44, if sel { COL_ACCENT } else { COL_GLASS_BORDER });
-            cv.draw_ui(rx + 14, ny + 8, ssid, COL_INK, Style::Bold);
-            cv.draw_ui(rx + 14, ny + 25, desc, COL_META, Style::SmallBold);
-            if sel {
-                cv.draw_ui(rx + rw - 68, ny + 15, "Selected", COL_ACCENT_SOFT, Style::SmallBold);
-            }
-            ny += 52;
-        }
-
-        // Appearance quick-pick card (live Violet & Obsidian thumbnails)
-        let ay = ny + 8;
-        cv.fill_round_rect_alpha(rx, ay, rw, 102, COL_ROW_ALT, 238);
-        cv.stroke_window_border(rx, ay, rw, 102, COL_GLASS_BORDER);
-        cv.draw_ui(rx + 14, ay + 12, "Desktop Wallpaper", COL_INK, Style::Bold);
-        cv.draw_ui(rx + 14, ay + 30, "cosmosOS Violet or Obsidian", COL_SECONDARY, Style::SmallBold);
-
-        let is_violet = cfg.wallpaper == WallpaperKind::Violet;
-        cv.draw_thumb(rx + 14, ay + 48, 108, 44, WallpaperKind::Violet, if is_violet { COL_ACCENT } else { COL_GLASS_BORDER });
-        cv.fill_rect_alpha(rx + 15, ay + 75, 106, 16, COL_GLASS_BAR, 195);
-        cv.draw_ui(rx + 46, ay + 77, "Violet", COL_INK, Style::SmallBold);
-
-        cv.draw_thumb(rx + 134, ay + 48, 108, 44, WallpaperKind::Obsidian, if !is_violet { COL_ACCENT } else { COL_GLASS_BORDER });
-        cv.fill_rect_alpha(rx + 135, ay + 75, 106, 16, COL_GLASS_BAR, 195);
-        cv.draw_ui(rx + 160, ay + 77, "Obsidian", COL_INK, Style::SmallBold);
-
-        // Figma 125:1252 "Let's start!" magenta-violet pill CTA (#D376CF accent border)
-        let fy = cy + ch - 60;
-        cv.fill_rect(rx, fy - 12, rw, 1, COL_GLASS_BORDER);
-        cv.draw_ui(rx, fy + 10, "Your preferences stay on this device.", COL_META, Style::SmallBold);
-
-        let btn_w = 148;
-        let btn_x = rx + rw - btn_w;
-        cv.fill_round_rect_alpha(btn_x, fy, btn_w, 36, 0x009B_5CF6, 255);
-        cv.stroke_window_border(btn_x, fy, btn_w, 36, 0x00D3_76CF);
-        let cta = "Let's start!";
-        let cta_w = ui_font::measure(cta, Style::Bold);
-        cv.draw_ui(btn_x + (btn_w - cta_w) / 2, fy + 11, cta, COL_INK, Style::Bold);
-
-        cv.draw_cursor(btn_x + btn_w / 2, fy + 18);
+    if let Some(stage) = st.oobe_stage {
+        draw_oobe_stage(&mut cv, stage, st.oobe_spin);
         present_frame();
-        if step < frames { pace_frame(16); }
+        return;
     }
+
+    cv.draw_alpine_wallpaper();
+    let dy = (((26 * (256 - open_t)) >> 8) as i32);
+
+    if st.launchpad_open {
+        draw_launchpad_overlay(&mut cv, open_t);
+        draw_topbar(&mut cv, "Launchpad", &[], 0);
+        draw_taskbar(&mut cv, None, true, 0);
+    } else {
+        match st.active_app {
+            None => {
+                draw_topbar(&mut cv, "Lucid", &[], 0);
+                draw_taskbar(&mut cv, None, false, 0);
+            }
+            Some(AppIcon::Files) => {
+                draw_files_window(&mut cv, 260, 84 + dy, 760, 504, true);
+                draw_topbar(&mut cv, "Files", &["File", "Edit", "View", "Go", "Window"], 0);
+                draw_taskbar(&mut cv, Some(AppIcon::Files), false, 0);
+            }
+            Some(AppIcon::Prism) => {
+                draw_prism_window(&mut cv, 230, 88 + dy, 820, 488, true);
+                draw_topbar(&mut cv, "Prism", &["File", "Edit", "View", "History", "Window"], 0);
+                draw_taskbar(&mut cv, Some(AppIcon::Prism), false, 0);
+            }
+            Some(AppIcon::Calculator) => {
+                draw_calculator_window(&mut cv, 460, 108 + dy, 360, 344 + 88);
+                draw_topbar(&mut cv, "Calculator", &["Mode", "Edit", "View"], 0);
+                draw_taskbar(&mut cv, Some(AppIcon::Calculator), false, 0);
+            }
+            Some(AppIcon::Media) => {
+                draw_media_window(&mut cv, 340, 150 + dy, 600, 276);
+                draw_topbar(&mut cv, "Media", &["Playback", "Library", "Window"], 0);
+                draw_taskbar(&mut cv, Some(AppIcon::Media), false, 0);
+            }
+            Some(AppIcon::Clock) => {
+                draw_clock_window(&mut cv, 360, 154 + dy, 560, 286);
+                draw_topbar(&mut cv, "Clock", &["Timer", "Stopwatch", "Alarms"], 0);
+                draw_taskbar(&mut cv, Some(AppIcon::Clock), false, 0);
+            }
+            Some(AppIcon::Notes) => {
+                draw_notes_window(&mut cv, 260, 128 + dy, 760, 412);
+                draw_topbar(&mut cv, "Notes", &["File", "Edit", "Format", "View"], 0);
+                draw_taskbar(&mut cv, Some(AppIcon::Notes), false, 0);
+            }
+            Some(AppIcon::Settings) => {
+                draw_settings_window(&mut cv, 286, 114 + dy, 708, 434, true);
+                draw_topbar(&mut cv, "Settings", &["View", "Window", "Help"], 0);
+                draw_taskbar(&mut cv, Some(AppIcon::Settings), false, 0);
+            }
+            _ => {
+                draw_topbar(&mut cv, "Lucid", &[], 0);
+                draw_taskbar(&mut cv, st.active_app, false, 0);
+            }
+        }
+    }
+
+    let (px, py, _) = pointer_state();
+    cv.draw_cursor(px, py);
+    present_frame();
+}
+
+fn demo_glide(st: &DemoState, tx: i32, ty: i32, steps: u32) {
+    let (sx, sy, _) = pointer_state();
+    for step in 1..=steps {
+        let t = ease_figma(step, steps);
+        let nx = sx + (((tx - sx) * (t as i32)) >> 8);
+        let ny = sy + (((ty - sy) * (t as i32)) >> 8);
+        set_pointer(nx, ny, false);
+        render_demo_frame(st, 256);
+        pace_frame(24);
+    }
+}
+
+fn demo_click(st: &DemoState, tx: i32, ty: i32) {
+    demo_glide(st, tx, ty, 10);
+    set_pointer(tx, ty, true);
+    render_demo_frame(st, 256);
+    pace_frame(95);
+    set_pointer(tx, ty, false);
+    render_demo_frame(st, 256);
+    pace_frame(55);
+}
+
+fn demo_animate_open(st: &DemoState) {
+    for step in 1..=5u32 {
+        render_demo_frame(st, ease_figma(step, 5));
+        pace_frame(20);
+    }
+}
+
+fn demo_shot(name: &str) {
+    crate::kprintln!("[walkthrough:shot] {}", name);
+    pace_frame(420);
+}
+
+/// Continuous interactive cursor-driven walkthrough of the entire Lucid OS desktop.
+/// Glides the real cursor, triggers hover/press states, clicks OOBE pills, taskbar icons,
+/// Launchpad apps, window close buttons, and Settings wallpaper/corner toggles.
+pub fn run_interactive_walkthrough() {
+    // 1. Figma Boot Animation 1 (125:395 sliding capsule) & 2 (125:514 Textstart)
+    launch_boot_animation();
+    demo_shot("02-bootanim-figma-pill");
+    launch_boot_animation_textstart();
+    demo_shot("03-bootanim-textstart");
+
+    // 2. Interactive 1:1 Figma OOBE (#C7B9FF + #D275CE pills)
+    set_pointer(420, 260, false);
+    let mut st = DemoState { active_app: None, launchpad_open: false, oobe_stage: Some(0), oobe_spin: 0 };
+    render_demo_frame(&st, 256);
+    pace_frame(240);
+    demo_glide(&st, 640, 406, 12); // Hover "Let's start!"
+    demo_shot("04-oobe-welcome");
+    demo_click(&st, 640, 406);     // Click "Let's start!"
+
+    // Stage 1: Connect to Wi-Fi
+    st.oobe_stage = Some(1);
+    render_demo_frame(&st, 256);
+    pace_frame(160);
+    demo_glide(&st, 640, 344, 10); // Hover "LucidWi-Fi"
+    demo_shot("05-oobe-wifi");
+    demo_click(&st, 640, 344);     // Click "LucidWi-Fi"
+
+    // Stage 2: Activation spinner
+    st.oobe_stage = Some(2);
+    for sp in 0..10u32 {
+        st.oobe_spin = sp;
+        render_demo_frame(&st, 256);
+        if sp == 5 { demo_shot("06-oobe-activating"); }
+        pace_frame(45);
+    }
+
+    // 3. Enter Desktop (cosmosOS Violet)
+    st.oobe_stage = None;
+    set_pointer(640, 360, false);
+    launch_desktop();
+    demo_shot("07-desktop-violet");
+
+    // Taskbar slot centers (group_w = 272 -> x0 = 504):
+    // Moon = 520, Files = 567, Prism = 605, Terminal = 643, Monitor = 681, Modules = 719, Settings = 757
+    let tb_y = TASKBAR_Y + 22;
+
+    // 4. Click Files icon on taskbar -> opens Files ALONE -> hover/click red X to close
+    demo_click(&st, 567, tb_y);
+    st.active_app = Some(AppIcon::Files);
+    demo_animate_open(&st);
+    demo_glide(&st, 560, 440, 8); // Glide over image/video previews
+    demo_shot("08-files-standalone");
+    demo_click(&st, 1002, 98);    // Hover & click Files close 'X' (turns red!)
+    st.active_app = None;
+    render_demo_frame(&st, 256);
+    pace_frame(160);
+
+    // 5. Click Prism icon on taskbar -> opens Prism ALONE -> hover/click red X to close
+    demo_click(&st, 605, tb_y);
+    st.active_app = Some(AppIcon::Prism);
+    demo_animate_open(&st);
+    demo_glide(&st, 640, 290, 8);
+    demo_shot("09-prism-standalone");
+    demo_click(&st, 1032, 102);   // Close Prism
+    st.active_app = None;
+    render_demo_frame(&st, 256);
+    pace_frame(160);
+
+    // 6. Click Moon Launchpad button -> hover & click Calculator
+    demo_click(&st, 520, tb_y);
+    st.launchpad_open = true;
+    demo_animate_open(&st);
+    // Calculator is row 1, col 2 -> x = 310 + 2*132 + 66 = 640, y = 122 + 112 + 28 = 262
+    demo_glide(&st, 640, 262, 10);
+    demo_shot("10-launchpad-hover");
+    demo_click(&st, 640, 262);
+    st.launchpad_open = false;
+    st.active_app = Some(AppIcon::Calculator);
+    demo_animate_open(&st);
+    demo_shot("11-calculator");
+    demo_click(&st, 802, 122);    // Close Calculator
+    st.active_app = None;
+    render_demo_frame(&st, 256);
+    pace_frame(120);
+
+    // 7. Click Settings on taskbar -> click Obsidian wallpaper card -> click Sharp corners -> back to Violet/Rounded
+    demo_click(&st, 757, tb_y);
+    st.active_app = Some(AppIcon::Settings);
+    demo_animate_open(&st);
+    demo_shot("12-settings-violet");
+
+    // Settings Wallpaper Obsidian card center: seg_x = 286 + 152 + 20 + (708-152-40) - 156 = 818, sx = 898 -> center (936, 226)
+    demo_click(&st, 936, 226);
+    set_wallpaper(WallpaperKind::Obsidian);
+    render_demo_frame(&st, 256);
+    demo_shot("13-settings-obsidian");
+
+    // Settings Sharp corners button center: (936, 179)
+    demo_click(&st, 936, 179);
+    set_corners(CornerStyle::Sharp);
+    render_demo_frame(&st, 256);
+    demo_shot("14-settings-sharp");
+
+    // Restore Violet & Rounded, then close Settings
+    demo_click(&st, 856, 226);
+    set_wallpaper(WallpaperKind::Violet);
+    set_corners(CornerStyle::Rounded);
+    render_demo_frame(&st, 256);
+    pace_frame(140);
+    demo_click(&st, 976, 128);    // Close Settings
+    st.active_app = None;
+    render_demo_frame(&st, 256);
+    pace_frame(200);
+
+    // 8. Graphical Kernel Panic Handler preview
+    render_panic_screen(
+        "Simulated fatal page fault (EL1 Data Abort)",
+        "src/mm/vmm.rs:142:9",
+        crate::arch::ARCH_NAME,
+        crate::LUCID_CREATOR_MAGIC,
+    );
+    demo_shot("15-panic-screen");
 }
 
 /// Graphical Kernel Panic Screen (rendered directly onto the linear framebuffer

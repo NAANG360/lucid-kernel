@@ -85,8 +85,13 @@ jobs:
           sleep 0.4
 
           printf "files\n" >&3
-          sleep 1.8
+          sleep 1.6
           printf "screendump qemu-files.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
+          sleep 0.4
+
+          printf "prism\n" >&3
+          sleep 1.6
+          printf "screendump qemu-prism.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
           sleep 0.4
 
           printf "calc\n" >&3
@@ -131,7 +136,7 @@ jobs:
 
           python3 -c "
           from PIL import Image
-          for name in ('qemu-boot-fetch', 'qemu-bootanim', 'qemu-bootanim2', 'qemu-oobe', 'qemu-desktop', 'qemu-launchpad', 'qemu-files', 'qemu-calc', 'qemu-clock', 'qemu-notes', 'qemu-media', 'qemu-settings', 'qemu-panic'):
+          for name in ('qemu-boot-fetch', 'qemu-bootanim', 'qemu-bootanim2', 'qemu-oobe', 'qemu-desktop', 'qemu-launchpad', 'qemu-files', 'qemu-prism', 'qemu-calc', 'qemu-clock', 'qemu-notes', 'qemu-media', 'qemu-settings', 'qemu-panic'):
               im = Image.open(f'{name}.ppm')
               im.save(f'{name}.png')
           "

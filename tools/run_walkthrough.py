@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Full-system Lucid OS QEMU walkthrough recorder.
+"""Continuous interactive Lucid OS QEMU walkthrough recorder.
 
-Drives Gumball Shell (gsh) through every boot animation, OOBE, desktop state,
-application, theme/corner toggle, graphical kernel panic screen, and TTY
-console while continuously capturing QEMU `ramfb` frames for MP4 video and
-saving high-res milestone PNG screenshots along the way.
+Runs the kernel's real cursor-driven `demo` choreography (smooth cursor glides,
+hover highlights, button clicks, 1:1 Figma Boot Animations & 3-stage OOBE,
+separate Files and Prism windows, Launchpad, Calculator, live Settings theme
+switching, and graphical Kernel Panic) while continuously capturing 16 FPS
+frames into a fluid 1280x720 MP4 video and saving milestone PNGs whenever
+`gsh` emits `[walkthrough:shot] <name>` on serial.
 """
 
 import os
+import queue
+import re
 import shutil
 import socket
 import subprocess
@@ -20,7 +24,7 @@ KERNEL = sys.argv[1] if len(sys.argv) > 1 else "target/lucid-aarch64-Image"
 OUT_DIR = sys.argv[2] if len(sys.argv) > 2 else "walkthrough_out"
 FRAMES_DIR = "/tmp/lucid_frames"
 MON_SOCK = "/tmp/qemu-walkthrough-mon"
-FPS = 12
+FPS = 16
 FRAME_INTERVAL = 1.0 / FPS
 
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -28,26 +32,6 @@ shutil.rmtree(FRAMES_DIR, ignore_errors=True)
 os.makedirs(FRAMES_DIR, exist_ok=True)
 if os.path.exists(MON_SOCK):
     os.unlink(MON_SOCK)
-
-# (filename_stem, title, list_of_gsh_commands, record_seconds_during_anim, hold_seconds_at_end)
-SCENES = [
-    ("01-boot-console",       "Boot & Neofetch",             ["neofetch"],                     1.4, 0.8),
-    ("02-bootanim-orbital",   "Boot Animation 1 (Orbital)",  ["bootanim 1"],                   2.4, 0.8),
-    ("03-bootanim-textstart", "Boot Animation 2 (Textstart)",["bootanim 2"],                   2.2, 0.8),
-    ("04-oobe",               "Native OOBE (Lucid Setup)",   ["oobe"],                         1.6, 1.0),
-    ("05-desktop-violet",     "Desktop (cosmosOS Violet)",   ["gui"],                          1.6, 1.0),
-    ("06-launchpad",          "Launchpad (10 Apps)",         ["launchpad"],                    1.6, 1.0),
-    ("07-files-prism",        "Files (Media Previews) & Prism", ["files"],                     1.6, 1.0),
-    ("08-media",              "Media Player",                ["media"],                        1.4, 0.8),
-    ("09-calculator",         "Calculator",                  ["calc"],                         1.4, 0.8),
-    ("10-clock",              "Clock (Live RTC UTC)",        ["clock"],                        1.4, 0.8),
-    ("11-notes",              "Notes (VFS-backed)",          ["notes"],                        1.4, 0.8),
-    ("12-settings-violet",    "Settings (Violet / Rounded)", ["settings"],                     1.4, 0.8),
-    ("13-desktop-obsidian",   "Desktop (cosmosOS Obsidian)", ["wallpaper obsidian", "gui"],    1.6, 0.9),
-    ("14-settings-sharp",     "Settings (Obsidian / Sharp)", ["corners sharp", "settings"],    1.4, 0.9),
-    ("15-panic-screen",       "Kernel Panic Handler",        ["panicscreen"],                  1.0, 1.0),
-    ("16-tty-shell",          "TTY Console & Clean Halt",    ["tty", "kmod", "ps"],            1.2, 0.6),
-]
 
 qemu_cmd = [
     "qemu-system-aarch64",
@@ -70,11 +54,30 @@ log_file = open(log_path, "wb")
 proc = subprocess.Popen(
     qemu_cmd,
     stdin=subprocess.PIPE,
-    stdout=log_file,
+    stdout=subprocess.PIPE,
     stderr=subprocess.STDOUT,
 )
 
-# Wait for QEMU monitor socket
+shot_queue = queue.Queue()
+demo_done = threading.Event()
+boot_ready = threading.Event()
+
+def serial_reader():
+    for raw_line in proc.stdout:
+        log_file.write(raw_line)
+        log_file.flush()
+        text = raw_line.decode("utf-8", errors="ignore").strip()
+        if "Gumball Shell (gsh)" in text:
+            boot_ready.set()
+        m = re.search(r"\[walkthrough:shot\]\s+([A-Za-z0-9._-]+)", text)
+        if m:
+            shot_queue.put(m.group(1))
+        if "[desktop] Interactive walkthrough complete." in text:
+            demo_done.set()
+
+reader_t = threading.Thread(target=serial_reader, daemon=True)
+reader_t.start()
+
 for _ in range(100):
     if os.path.exists(MON_SOCK):
         break
@@ -96,54 +99,65 @@ def drain_prompt():
 drain_prompt()
 
 frame_idx = 0
-last_ppm = None
+captured_shots = []
 
 def snap_frame():
-    global frame_idx, last_ppm
+    global frame_idx
     frame_idx += 1
     ppm = os.path.join(FRAMES_DIR, f"f_{frame_idx:05d}.ppm")
     mon.sendall(f"screendump {ppm}\n".encode("ascii"))
     drain_prompt()
-    if os.path.exists(ppm) and os.path.getsize(ppm) > 0:
-        last_ppm = ppm
     return ppm
 
-def record_for(seconds):
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        t0 = time.monotonic()
-        snap_frame()
-        dt = time.monotonic() - t0
-        if dt < FRAME_INTERVAL:
-            time.sleep(FRAME_INTERVAL - dt)
+def save_shot(stem, ppm):
+    if ppm and os.path.exists(ppm) and os.path.getsize(ppm) > 0:
+        png_path = os.path.join(OUT_DIR, f"{stem}.png")
+        Image.open(ppm).save(png_path, optimize=True)
+        captured_shots.append((stem, f"{stem}.png"))
+        print(f"  [shot] {stem}.png ({os.path.getsize(png_path)} B)")
 
 def send_cmd(cmd):
     proc.stdin.write((cmd + "\n").encode("ascii"))
     proc.stdin.flush()
 
-# Record initial kernel boot sequence
-print("[walkthrough] Recording initial boot...")
-record_for(1.6)
+# 1. Wait for boot + neofetch while recording continuously
+boot_ready.wait(timeout=8.0)
+send_cmd("neofetch")
+t_end = time.monotonic() + 1.2
+last_ppm = None
+while time.monotonic() < t_end:
+    t0 = time.monotonic()
+    last_ppm = snap_frame()
+    dt = time.monotonic() - t0
+    if dt < FRAME_INTERVAL:
+        time.sleep(FRAME_INTERVAL - dt)
+save_shot("01-boot-neofetch", last_ppm)
 
-captured_shots = []
-for stem, title, cmds, anim_secs, hold_secs in SCENES:
-    print(f"[walkthrough] Scene: {stem} ({title}) -> {cmds}")
-    for c in cmds:
-        send_cmd(c)
-        time.sleep(0.08)
-    record_for(anim_secs)
-    # Capture crisp milestone PNG
-    snap_frame()
-    if last_ppm and os.path.exists(last_ppm):
-        png_path = os.path.join(OUT_DIR, f"{stem}.png")
-        im = Image.open(last_ppm)
-        im.save(png_path, optimize=True)
-        captured_shots.append((stem, title, f"{stem}.png"))
-        print(f"  -> saved {png_path} ({os.path.getsize(png_path)} B)")
-    # Hold on the settled frame so viewers can read the UI in the video
-    record_for(hold_secs)
+# 2. Launch continuous interactive cursor-driven demo
+print("[walkthrough] Starting continuous interactive cursor demo...")
+send_cmd("demo")
 
-# Clean halt
+deadline = time.monotonic() + 120.0
+while not demo_done.is_set() and time.monotonic() < deadline:
+    t0 = time.monotonic()
+    last_ppm = snap_frame()
+    while not shot_queue.empty():
+        stem = shot_queue.get_nowait()
+        save_shot(stem, last_ppm)
+    dt = time.monotonic() - t0
+    if dt < FRAME_INTERVAL:
+        time.sleep(FRAME_INTERVAL - dt)
+
+# Drain any final queued milestone shots
+while not shot_queue.empty():
+    stem = shot_queue.get_nowait()
+    save_shot(stem, last_ppm)
+
+# 3. Return to TTY and halt cleanly
+send_cmd("tty")
+time.sleep(0.3)
+last_ppm = snap_frame()
+save_shot("16-tty-console", last_ppm)
 send_cmd("halt")
 time.sleep(0.5)
 try:
@@ -160,11 +174,12 @@ try:
 except subprocess.TimeoutExpired:
     proc.kill()
     proc.wait()
+reader_t.join(timeout=2)
 log_file.close()
 
-print(f"[walkthrough] Captured {frame_idx} video frames and {len(captured_shots)} milestone PNGs.")
+print(f"[walkthrough] Captured {frame_idx} continuous frames at {FPS} FPS and {len(captured_shots)} milestone PNGs.")
 
-# Encode MP4 video (H.264 yuv420p + faststart for universal playback)
+# Encode smooth 1280x720 MP4
 mp4_path = os.path.join(OUT_DIR, "lucid-walkthrough.mp4")
 subprocess.run(
     [
@@ -182,40 +197,38 @@ subprocess.run(
 )
 print(f"[walkthrough] Encoded {mp4_path} ({os.path.getsize(mp4_path)} B)")
 
-# Encode compact 640px preview GIF for inline README viewing
+# Encode 640px preview GIF
 gif_path = os.path.join(OUT_DIR, "lucid-walkthrough-preview.gif")
 subprocess.run(
     [
         "ffmpeg", "-y",
         "-framerate", str(FPS),
         "-i", os.path.join(FRAMES_DIR, "f_%05d.ppm"),
-        "-vf", "fps=6,scale=640:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128[p];[s1][p]paletteuse=dither=bayer",
+        "-vf", "fps=8,scale=640:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128[p];[s1][p]paletteuse=dither=bayer",
         gif_path,
     ],
     check=True,
 )
 print(f"[walkthrough] Encoded {gif_path} ({os.path.getsize(gif_path)} B)")
 
-# Generate visual gallery README.md for the walkthrough branch
 readme_lines = [
-    "# Lucid OS — Full System Walkthrough",
+    "# Lucid OS — Interactive Cursor Walkthrough",
     "",
-    "Automated QEMU AArch64 walkthrough covering boot animations, OOBE, desktop, all apps, themes, graphical kernel panic, and TTY console.",
+    "Continuous 16 FPS QEMU AArch64 recording showing real pointer glides, hover states, click ripples, 1:1 Figma Boot Animations & 3-stage OOBE, separate Files & Prism windows, Launchpad, Calculator, live Settings theme switching, and the graphical Kernel Panic screen.",
     "",
     "## Walkthrough Video",
     "- **Full 1280×720 MP4:** [`lucid-walkthrough.mp4`](./lucid-walkthrough.mp4)",
     "- **Serial Boot Log:** [`qemu.log`](./qemu.log)",
     "",
-    "![Lucid OS Walkthrough Preview](./lucid-walkthrough-preview.gif)",
+    "![Lucid OS Interactive Walkthrough Preview](./lucid-walkthrough-preview.gif)",
     "",
     "## Milestone Screenshots",
     "",
 ]
-for stem, title, fname in captured_shots:
-    readme_lines.append(f"### {title}")
-    readme_lines.append(f"![{title}](./{fname})")
+for stem, fname in captured_shots:
+    readme_lines.append(f"### `{stem}`")
+    readme_lines.append(f"![{stem}](./{fname})")
     readme_lines.append("")
 
 with open(os.path.join(OUT_DIR, "README.md"), "w") as f:
     f.write("\n".join(readme_lines))
-print("[walkthrough] Wrote gallery README.md")

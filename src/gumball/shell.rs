@@ -102,7 +102,7 @@ fn exec_cmd(cmd: &str) -> bool {
 
     match cmd {
         "help" => {
-            crate::kprintln!("bootanim [1|2] | oobe | panicscreen | panic | gui | launchpad | files | settings | media | calc | clock | notes | wallpaper violet|obsidian | corners sharp|rounded | tty | fetch | ps | kmod | mem | halt");
+            crate::kprintln!("demo | bootanim [1|2] | oobe | panicscreen | panic | gui | launchpad | files | prism | settings | media | calc | clock | notes | wallpaper violet|obsidian | corners sharp|rounded | tty | fetch | ps | kmod | mem | halt");
         }
         "bootanim" | "bootanim 1" | "boot" | "splash" => { gfx::set_compositor_active(true); gfx::compositor::launch_boot_animation(); crate::kprintln!("[desktop] Boot animation 1 (Orbital) complete."); }
         "bootanim 2" | "textstart" => { gfx::set_compositor_active(true); gfx::compositor::launch_boot_animation_textstart(); crate::kprintln!("[desktop] Boot animation 2 (Textstart) complete."); }
@@ -113,7 +113,9 @@ fn exec_cmd(cmd: &str) -> bool {
         "wallpaper obsidian" | "wallpaper alpine" => { gfx::compositor::set_wallpaper(WallpaperKind::Obsidian); crate::kprintln!("[settings] Wallpaper set to cosmosOS Obsidian."); }
         "gui" | "desktop" | "compositor" => { gfx::set_compositor_active(true); gfx::compositor::launch_desktop(); crate::kprintln!("[desktop] Lucid 0.9.7 desktop active."); }
         "launchpad" | "start" | "apps" => { gfx::set_compositor_active(true); gfx::compositor::launch_launchpad(); crate::kprintln!("[desktop] Launchpad (10 apps) active."); }
-        "files" | "prism" | "finder" => { gfx::set_compositor_active(true); gfx::compositor::launch_files_and_prism(); crate::kprintln!("[desktop] Files & Prism active."); }
+        "demo" | "walkthrough" => { gfx::set_compositor_active(true); gfx::compositor::run_interactive_walkthrough(); crate::kprintln!("[desktop] Interactive walkthrough complete."); }
+        "files" | "finder" => { gfx::set_compositor_active(true); gfx::compositor::launch_files(); crate::kprintln!("[desktop] Files app active."); }
+        "prism" | "browser" => { gfx::set_compositor_active(true); gfx::compositor::launch_prism(); crate::kprintln!("[desktop] Prism browser active."); }
         "settings" => { gfx::set_compositor_active(true); gfx::compositor::launch_settings(); crate::kprintln!("[desktop] Settings active."); }
         "media" => { gfx::set_compositor_active(true); gfx::compositor::launch_media(); crate::kprintln!("[desktop] Media app active."); }
         "calc" | "calculator" => { gfx::set_compositor_active(true); gfx::compositor::launch_calculator(); crate::kprintln!("[desktop] Calculator app active."); }
