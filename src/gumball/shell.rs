@@ -28,7 +28,7 @@ const SW_4: &str = "\x1b[48;2;240;244;248m   \x1b[0m";
 const SW_5: &str = "\x1b[48;2;92;184;120m   \x1b[0m";
 
 pub fn run() -> ! {
-    crate::kprintln!("\nGumball Shell (gsh) 0.9.6 - type 'help' for commands.");
+    crate::kprintln!("\nGumball Shell (gsh) 0.9.7 - type 'help' for commands.");
     let mut buf = [0u8; MAX_CMD_LEN];
 
     loop {
@@ -71,8 +71,8 @@ fn print_moon_fetch() {
     crate::kprintln!();
     crate::kprintln!("                     {}lucid{}@{}gumball{}", C_LABEL, C_VALUE, C_LABEL, C_RESET);
     crate::kprintln!(r#"  {}      _.._      {}   {}-------------{}"#, C_MOON_1, C_RESET, C_MOON_4, C_RESET);
-    crate::kprintln!(r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.9.6 {}"#, C_MOON_1, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME);
-    crate::kprintln!(r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.9.6"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE);
+    crate::kprintln!(r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.9.7 {}"#, C_MOON_1, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME);
+    crate::kprintln!(r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.9.7"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE);
     crate::kprintln!(r#"  {}   |  |         {}   {}Uptime:{} {}.{:03}s ({}.{} MHz)"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE, ms / 1000, ms % 1000, mhz_w, mhz_t);
     crate::kprintln!(r#"  {}   \  '.___.;   {}   {}Formats:{} .lkx / .llib / .lbin"#, C_MOON_3, C_RESET, C_LABEL, C_VALUE);
     crate::kprintln!(r#"  {}    '._  _.'    {}   {}Drivers:{} {} ({} live)"#, C_MOON_3, C_RESET, C_LABEL, C_VALUE, total_drv, live_drv);
@@ -111,7 +111,7 @@ fn exec_cmd(cmd: &str) -> bool {
         "oobe" | "setup" | "welcome" => { gfx::set_compositor_active(true); gfx::compositor::launch_oobe(); crate::kprintln!("[desktop] Lucid OOBE active."); }
         "wallpaper violet" | "wallpaper dusk" => { gfx::compositor::set_wallpaper(WallpaperKind::Violet); crate::kprintln!("[settings] Wallpaper set to cosmosOS Violet."); }
         "wallpaper obsidian" | "wallpaper alpine" => { gfx::compositor::set_wallpaper(WallpaperKind::Obsidian); crate::kprintln!("[settings] Wallpaper set to cosmosOS Obsidian."); }
-        "gui" | "desktop" | "compositor" => { gfx::set_compositor_active(true); gfx::compositor::launch_desktop(); crate::kprintln!("[desktop] Lucid 0.9.6 desktop active."); }
+        "gui" | "desktop" | "compositor" => { gfx::set_compositor_active(true); gfx::compositor::launch_desktop(); crate::kprintln!("[desktop] Lucid 0.9.7 desktop active."); }
         "launchpad" | "start" | "apps" => { gfx::set_compositor_active(true); gfx::compositor::launch_launchpad(); crate::kprintln!("[desktop] Launchpad (10 apps) active."); }
         "files" | "prism" | "finder" => { gfx::set_compositor_active(true); gfx::compositor::launch_files_and_prism(); crate::kprintln!("[desktop] Files & Prism active."); }
         "settings" => { gfx::set_compositor_active(true); gfx::compositor::launch_settings(); crate::kprintln!("[desktop] Settings active."); }
@@ -122,7 +122,7 @@ fn exec_cmd(cmd: &str) -> bool {
         "corners sharp" => { gfx::compositor::set_corners(CornerStyle::Sharp); crate::kprintln!("[settings] Window corners set to Sharp."); }
         "corners rounded" => { gfx::compositor::set_corners(CornerStyle::Rounded); crate::kprintln!("[settings] Window corners set to Rounded."); }
         "tty" | "console" => { gfx::set_compositor_active(false); gfx::clear_console(); crate::kprintln!("[tty0] Returned to raw framebuffer console."); }
-        "uname" => crate::kprintln!("Lucid 0.9.6 {} (Gumball PID 1)", arch::ARCH_NAME),
+        "uname" => crate::kprintln!("Lucid 0.9.7 {} (Gumball PID 1)", arch::ARCH_NAME),
         "fetch" | "neofetch" => print_moon_fetch(),
         "drivers" | "lsdev" | "lspci" => {
             let (live, total) = drivers::counts();
