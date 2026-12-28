@@ -1,7 +1,4 @@
 //! # Gumball Shell (`gsh`)
-//!
-//! Minimal console shell over PL011 (AArch64) / COM1 (x86_64) and raw `fbcon`,
-//! with commands to launch the Lucid Display Compositor (`gui`) or return to `tty`.
 
 use crate::arch::{self, EarlyConsole};
 use crate::drivers::{self, DriverState};
@@ -17,22 +14,21 @@ use crate::LUCID_CREATOR_MAGIC;
 const MAX_CMD_LEN: usize = 128;
 
 const C_RESET: &str = "\x1b[0m";
-const C_MOON_HI: &str = "\x1b[38;2;242;220;250m";
-const C_MOON_MID: &str = "\x1b[38;2;214;174;245m";
-const C_PERWINKLE: &str = "\x1b[38;2;140;123;242m";
-const C_MAGENTA: &str = "\x1b[38;2;236;86;180m";
-const C_COBALT: &str = "\x1b[38;2;92;114;224m";
+const C_MOON_1: &str = "\x1b[38;2;240;244;248m";
+const C_MOON_2: &str = "\x1b[38;2;200;220;244m";
+const C_MOON_3: &str = "\x1b[38;2;138;184;248m";
+const C_MOON_4: &str = "\x1b[38;2;59;130;246m";
 const C_LABEL: &str = "\x1b[38;2;59;130;246m";
-const C_VALUE: &str = "\x1b[38;2;235;237;240m";
+const C_VALUE: &str = "\x1b[38;2;242;242;245m";
 
-const SW_COBALT: &str = "\x1b[48;2;92;114;224m   \x1b[0m";
-const SW_PERWINKLE: &str = "\x1b[48;2;140;123;242m   \x1b[0m";
-const SW_MOON_MID: &str = "\x1b[48;2;214;174;245m   \x1b[0m";
-const SW_MOON_HI: &str = "\x1b[48;2;242;220;250m   \x1b[0m";
-const SW_MAGENTA: &str = "\x1b[48;2;236;86;180m   \x1b[0m";
+const SW_1: &str = "\x1b[48;2;59;130;246m   \x1b[0m";
+const SW_2: &str = "\x1b[48;2;138;184;248m   \x1b[0m";
+const SW_3: &str = "\x1b[48;2;200;220;244m   \x1b[0m";
+const SW_4: &str = "\x1b[48;2;240;244;248m   \x1b[0m";
+const SW_5: &str = "\x1b[48;2;92;209;122m   \x1b[0m";
 
 pub fn run() -> ! {
-    crate::kprintln!("\nGumball Shell (gsh) 0.8.2 - type 'help' for commands.");
+    crate::kprintln!("\nGumball Shell (gsh) 0.8.3 - type 'help' for commands.");
     let mut buf = [0u8; MAX_CMD_LEN];
 
     loop {
@@ -94,31 +90,31 @@ fn print_moon_fetch() {
     );
     crate::kprintln!(
         r#"  {}      _.._      {}   {}-------------{}"#,
-        C_MOON_HI, C_RESET, C_COBALT, C_RESET
+        C_MOON_1, C_RESET, C_MOON_4, C_RESET
     );
     crate::kprintln!(
-        r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.8.2 {}"#,
-        C_MOON_HI, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME
+        r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.8.3 {}"#,
+        C_MOON_1, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME
     );
     crate::kprintln!(
-        r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.8.2"#,
-        C_MOON_MID, C_RESET, C_LABEL, C_VALUE
+        r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.8.3"#,
+        C_MOON_2, C_RESET, C_LABEL, C_VALUE
     );
     crate::kprintln!(
         r#"  {}   |  |         {}   {}Uptime:{} {}.{:03}s ({}.{} MHz)"#,
-        C_MOON_MID, C_RESET, C_LABEL, C_VALUE, ms / 1000, ms % 1000, mhz_w, mhz_t
+        C_MOON_2, C_RESET, C_LABEL, C_VALUE, ms / 1000, ms % 1000, mhz_w, mhz_t
     );
     crate::kprintln!(
         r#"  {}   \  '.___.;   {}   {}Formats:{} .lkx / .llib / .lbin"#,
-        C_PERWINKLE, C_RESET, C_LABEL, C_VALUE
+        C_MOON_3, C_RESET, C_LABEL, C_VALUE
     );
     crate::kprintln!(
         r#"  {}    '._  _.'    {}   {}Drivers:{} {} ({} live)"#,
-        C_COBALT, C_RESET, C_LABEL, C_VALUE, total_drv, live_drv
+        C_MOON_3, C_RESET, C_LABEL, C_VALUE, total_drv, live_drv
     );
     crate::kprintln!(
         r#"  {}       ``       {}   {}Memory:{} {} KiB / {} KiB"#,
-        C_MAGENTA, C_RESET, C_LABEL, C_VALUE, used_kib, total_kib
+        C_MOON_4, C_RESET, C_LABEL, C_VALUE, used_kib, total_kib
     );
     if let Some(fb) = fb_desc {
         crate::kprintln!(
@@ -134,7 +130,7 @@ fn print_moon_fetch() {
     );
     crate::kprintln!(
         "                     {}{}{}{}{}{}",
-        SW_COBALT, SW_PERWINKLE, SW_MOON_MID, SW_MOON_HI, SW_MAGENTA, C_RESET
+        SW_1, SW_2, SW_3, SW_4, SW_5, C_RESET
     );
     crate::kprintln!();
 }
@@ -192,12 +188,8 @@ fn exec_cmd(cmd: &str) -> bool {
             gfx::clear_console();
             crate::kprintln!("[tty0] Returned to raw framebuffer console.");
         }
-        "uname" => {
-            crate::kprintln!("Lucid 0.8.2 {} (Gumball PID 1)", arch::ARCH_NAME);
-        }
-        "fetch" | "neofetch" => {
-            print_moon_fetch();
-        }
+        "uname" => crate::kprintln!("Lucid 0.8.3 {} (Gumball PID 1)", arch::ARCH_NAME),
+        "fetch" | "neofetch" => print_moon_fetch(),
         "drivers" | "lsdev" | "lspci" => {
             let (live, total) = drivers::counts();
             crate::kprintln!("NAME              CLASS       BUS         STATE    BASE");
@@ -226,17 +218,14 @@ fn exec_cmd(cmd: &str) -> bool {
         }
         "time" | "uptime" => {
             let ms = time::uptime_ms();
-            let secs = ms / 1000;
-            let rem_ms = ms % 1000;
             crate::kprintln!(
                 "Uptime: {}.{:03}s | ticks={} | freq={} Hz",
-                secs, rem_ms, time::elapsed_ticks(), time::freq_hz()
+                ms / 1000, ms % 1000, time::elapsed_ticks(), time::freq_hz()
             );
         }
         "ls" => {
             crate::kprintln!("TYPE  SIZE   PATH");
-            let nodes = fs::snapshot_nodes();
-            for n in nodes.iter() {
+            for n in fs::snapshot_nodes().iter() {
                 if n.active {
                     let kind = match n.kind {
                         NodeKind::RegularFile => "file",
@@ -247,12 +236,10 @@ fn exec_cmd(cmd: &str) -> bool {
             }
         }
         "fb" => match gfx::info() {
-            Some(fb) => {
-                crate::kprintln!(
-                    "Display: {}x{} @ {}bpp ({:?}) | driver={} | mmio={:#x}",
-                    fb.width, fb.height, fb.bpp, fb.format, fb.driver_name, fb.base_addr
-                );
-            }
+            Some(fb) => crate::kprintln!(
+                "Display: {}x{} @ {}bpp ({:?}) | driver={} | mmio={:#x}",
+                fb.width, fb.height, fb.bpp, fb.format, fb.driver_name, fb.base_addr
+            ),
             None => crate::kprintln!("Display: no framebuffer registered"),
         },
         "input" => {
@@ -266,8 +253,7 @@ fn exec_cmd(cmd: &str) -> bool {
         }
         "ps" => {
             crate::kprintln!("PID  TID  PORT  PERSONALITY  STATE    NAME");
-            let tasks = task::snapshot_tasks();
-            for t in tasks.iter() {
+            for t in task::snapshot_tasks().iter() {
                 if t.state != task::TaskState::Unused {
                     crate::kprintln!(
                         "{:<4} {:<4} {:<5} {:<12?} {:<8?} {}",
@@ -278,8 +264,7 @@ fn exec_cmd(cmd: &str) -> bool {
         }
         "kmod" => {
             crate::kprintln!("FORMAT  KPI_SYMS  NAME");
-            let mods = kmod::snapshot_modules();
-            for m in mods.iter() {
+            for m in kmod::snapshot_modules().iter() {
                 if m.active {
                     let fmt = match m.format {
                         ModuleFormat::LucidLkx => ".lkx ",
@@ -298,14 +283,10 @@ fn exec_cmd(cmd: &str) -> bool {
                 used, used * 4, free, free * 4, total, total * 4
             );
         }
-        "ports" => {
-            crate::kprintln!(
-                "IPC: active_ports={}/{} | bootstrap_port={}",
-                ipc::active_port_count(),
-                ipc::MAX_PORTS,
-                task::bootstrap_port()
-            );
-        }
+        "ports" => crate::kprintln!(
+            "IPC: active_ports={}/{} | bootstrap_port={}",
+            ipc::active_port_count(), ipc::MAX_PORTS, task::bootstrap_port()
+        ),
         "abi" => arch::run_abi_selftest(),
         "el0" => arch::run_el0_selftest(),
         "clear" => {

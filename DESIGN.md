@@ -1,26 +1,27 @@
 # Lucid OS & Gumball Design Contract (`DESIGN.md`)
 
-Guided by `avoid-ai-design`: Windows-first desktop ergonomics enhanced with macOS's global menu bar and GNOME's centered clock & clean minimalism. Zero purple-on-slate AI defaults, zero single-font uniformity, zero debug chrome in user-facing bars.
+Windows-first desktop ergonomics enhanced with macOS's global menu bar and GNOME's centered clock & clean minimalism, audited against `avoid-ai-design`.
 
-## 1. Typography Pairing
-- **UI Chrome (Proportional Sans-Serif, `src/gfx/ui_font.rs`):** 13 px anti-aliased DejaVu Sans Regular & Bold for top bar, window titles, taskbar labels, panel headers, and table column headers.
-- **Terminal & Tabular Data (Monospace, `src/gfx/font.rs`):** 8x16 monospace strictly for Terminal output, hex MMIO addresses, and numeric readouts.
+## 1. Typography Hierarchy
+- **Proportional Sans-Serif (`src/gfx/ui_font.rs`, DejaVu Sans):**
+  - `LargeBold` (15 px): primary numeric readouts and key headings
+  - `Bold` (13 px): active window titles, centered clock, focused taskbar labels
+  - `Regular` (13 px): top menu items, inactive window titles, body labels, device/module names
+  - `SmallBold` (11 px): table column headers
+- **Monospace (`src/gfx/font.rs`, 8x16):** strictly scoped to Terminal (`gsh`) output and hex/tabular numeric columns.
 
-## 2. Windows-First Hybrid Layout
-- **Top Bar (`26 px`):** macOS global app menu (`Terminal  File  Edit  View  Window  Help`) on the left, GNOME centered live UTC clock, crisp Quick Settings icons on the right.
-- **Windows-First Window Chrome (`28 px` titlebar):** Left app icon + Bold proportional title, right-aligned Windows controls (`—`, `□`, `×`), subtle Windows Snap layout icon on focused window, strong focus elevation (`1 px` Windows System Blue `#3B82F6` border + brighter `#2E333B` titlebar + drop shadow).
-- **Windows 11-Style Bottom Taskbar (`40 px`):** Anchored bottom bar with centered Start/App Grid + icon-paired app buttons (`Terminal`, `Resources`, `Devices`, `Modules`) and right-side System Tray (Network, Audio, Power/System menu where `Recovery` and `TTY0` live).
+## 2. Unified Shell Layout (Zero Split-Brain Chrome)
+- **Top Bar (`24 px`):** macOS global app menu on the left + GNOME centered live UTC clock. No top-right tray clutter.
+- **Anchored Bottom Taskbar (`42 px`):** subtle GNOME workspace indicator on the left, centered **Lucid crescent launcher** (no third-party OS logos) + 1:1 icon-and-label app buttons (`Terminal`, `System Resources`, `Hardware Drivers`, `Kernel Modules`), and unified right-side System Tray (Network, Volume, Power/Session).
 
-## 3. Palette (Neutral Graphite + Single System Blue Accent)
+## 3. Neutral Charcoal Material System (Zero Slate-Blue Tint)
 | Role | Hex | Usage |
 |---|---|---|
-| Desktop Ground | `#141619` | Neutral matte graphite backdrop |
-| Top Bar / Taskbar | `#1A1D21` | System bars |
-| Inactive Surface | `#1E2126` | Background window surface & titlebar |
-| Active Surface | `#23272D` | Focused window body |
-| Active Titlebar | `#2E333B` | Focused window header |
-| Hairline Border | `#2E333B` | Inactive window / bar borders |
-| System Accent | `#3B82F6` | Active focus border, progress bars, taskbar indicator |
-| Primary Ink | `#E8EAED` | Active titles & labels |
-| Muted Ink | `#8E95A0` | Inactive titles & secondary metadata |
-| Live Status | `#52B768` | Live hardware status indicators |
+| Desktop Ground | `#101012`..`#1D1D21` | Subtle matte neutral charcoal studio backdrop |
+| System Bars | `#18181B` | Top bar & bottom taskbar |
+| Inactive Window | `#1D1D20` / `#242428` | Body / titlebar with `#34343A` border |
+| Active Window | `#252529` / `#313137` | Elevated body / titlebar with `#52525C` top specular rim & alpha shadow |
+| System Accent | `#3B82F6` | Focused taskbar indicator, progress fills, primary focus signal |
+| Active Ink | `#F2F2F5` | Primary text (> 13:1) |
+| Secondary Ink | `#D4D4D8` / `#B4B4BC` | Menu items, inactive titles, metadata (> 7:1 WCAG AA) |
+| Table / Hex Meta | `#A4A4AE` | Headers and hex addresses (> 6.5:1 WCAG AA) |
