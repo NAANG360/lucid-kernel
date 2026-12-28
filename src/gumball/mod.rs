@@ -4,6 +4,7 @@
 //! loads native `.lkx` kernel extensions first, and initializes optional
 //! compatibility loaders (`.ko` / `.kext`) on demand.
 
+pub mod services;
 pub mod shell;
 
 use crate::abi::Personality;
@@ -17,7 +18,6 @@ use crate::loader::{
 /// Bootstrap Gumball PID 1 (`gumballd`), native `.lkx` drivers, and compat loaders.
 pub fn bootstrap_pid1() {
     let pid = task::spawn("gumballd", Personality::Lucid).expect("failed to spawn gumballd PID 1");
-    let _sh_pid = task::spawn("gsh", Personality::Lucid).expect("failed to spawn gsh");
     let bootstrap_port = task::bootstrap_port();
 
     crate::kprintln!("[init] gumballd online (pid={}, ipc_port={})", pid, bootstrap_port);
@@ -34,6 +34,8 @@ pub fn bootstrap_pid1() {
         "[PASS] Gumball Bootstrap : registered '{}'",
         core::str::from_utf8(&rx.payload[..rx.payload_len]).unwrap_or("?")
     );
+    services::start_system_daemons(pid, bootstrap_port);
+    let _sh_pid = task::spawn("gsh", Personality::Lucid).expect("failed to spawn gsh");
 
     // 2. Load a native Lucid Kernel Extension (.lkx) via native Lucid KPI
     let mut native_lkx = [0u8; 24];

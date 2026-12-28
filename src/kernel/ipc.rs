@@ -10,7 +10,7 @@
 
 use super::sync::SpinLock;
 
-pub const MAX_PORTS: usize = 64;
+pub const MAX_PORTS: usize = 128;
 pub const MAX_MSG_QUEUE: usize = 4;
 pub const MAX_MSG_SIZE: usize = 128;
 

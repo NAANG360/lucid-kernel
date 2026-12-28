@@ -1126,7 +1126,7 @@ fn draw_settings_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused
         ("Connectivity", "Wi-Fi, Bluetooth, NFC"),
         ("Display", "1280x720 ramfb, 60 Hz"),
         ("Input", "Keyboard & VirtIO mouse"),
-        ("About Lucid", "Kernel 0.9.7, Gumball"),
+        ("About Lucid", "Kernel 0.9.8, Gumball"),
     ];
     let mut sy = y + 78;
     for (idx, (title, sub)) in cats.iter().enumerate() {
@@ -1415,7 +1415,7 @@ fn draw_notes_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     // Sidebar note cards with preview snippets
     let items = [
         ("notes.md", "Lucid OS Notes - .lbin, .llib", "Today"),
-        ("README.txt", "Welcome to Lucid OS 0.9.7", "Dec 28"),
+        ("README.txt", "Welcome to Lucid OS 0.9.8", "Dec 28"),
         ("os-release", "NAME=\"Lucid\" INIT=\"Gumball\"", "System"),
     ];
     let mut sy = y + 44;
@@ -1839,7 +1839,7 @@ fn draw_oobe_stage(cv: &mut Canvas, stage: u32, spin_step: u32) {
             let h1w = ui_font::measure(h1, Style::LargeBold);
             cv.draw_ui(cx - h1w / 2, cy - 84, h1, 0x0000_0000, Style::LargeBold);
 
-            let sub = "Running LucidOS 0.9.7  -  Your desktop. Your pace.";
+            let sub = "Running LucidOS 0.9.8  -  Your desktop. Your pace.";
             let sw = ui_font::measure(sub, Style::Regular);
             cv.draw_ui(cx - sw / 2, cy - 52, sub, 0x002E_2647, Style::Regular);
 
@@ -2226,7 +2226,7 @@ pub fn render_panic_screen(reason: &str, location: &str, arch_name: &str, magic:
     let mut sys_buf = StackBuf::<96>::new();
     let _ = write!(
         sys_buf,
-        "Arch: {}  |  Kernel: 0.9.7  |  Uptime: {}.{:03}s  |  PMM: {}/{} free",
+        "Arch: {}  |  Kernel: 0.9.8  |  Uptime: {}.{:03}s  |  PMM: {}/{} free",
         arch_name, ms / 1000, ms % 1000, free_pages, total_pages
     );
     cv.draw_ui(bx + 16, by + 110, "System State", COL_META, Style::SmallBold);

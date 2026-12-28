@@ -26,4 +26,13 @@ pub fn init() {
     register("sdhci-emmc", DriverClass::Storage, BusKind::Mmio, DriverState::Standby, 0, 0);
     register("ufs-hci", DriverClass::Storage, BusKind::Mmio, DriverState::Standby, 0, 0);
     register("virtio-blk-drv", DriverClass::Storage, BusKind::VirtioMmio, DriverState::Standby, 0, 0);
+    register("virtio-scsi-drv", DriverClass::Storage, BusKind::VirtioMmio, DriverState::Standby, 0, 0);
+    register("usb-uas-storage", DriverClass::Storage, BusKind::Usb, DriverState::Standby, 0, 0);
+    register("dm-crypt-luks", DriverClass::Storage, BusKind::Platform, DriverState::Standby, 0, 0);
+    register("zram-swap-blk", DriverClass::Storage, BusKind::Platform, DriverState::Live, 0, 0);
+    register("ramfs-root-fs", DriverClass::Filesystem, BusKind::Platform, DriverState::Live, 0, 0);
+    register("ext4-fs-drv", DriverClass::Filesystem, BusKind::Platform, DriverState::Standby, 0, 0);
+    register("fat32-vfat-fs", DriverClass::Filesystem, BusKind::Platform, DriverState::Standby, 0, 0);
+    register("apfs-ro-compat", DriverClass::Filesystem, BusKind::Platform, DriverState::Standby, 0, 0);
+    register("squashfs-lz4", DriverClass::Filesystem, BusKind::Platform, DriverState::Standby, 0, 0);
 }

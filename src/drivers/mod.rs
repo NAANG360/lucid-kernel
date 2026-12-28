@@ -24,12 +24,14 @@ pub mod net;
 pub mod peripherals;
 pub mod power;
 pub mod storage;
+pub mod bluetooth;
 pub mod usb;
+pub mod wifi;
 
 use crate::kernel::sync::SpinLock;
 
 /// Maximum number of registered device/driver entries in the core device tree.
-pub const MAX_DEVICES: usize = 64;
+pub const MAX_DEVICES: usize = 160;
 
 /// High-level hardware subsystem class.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,6 +52,9 @@ pub enum DriverClass {
     Camera,
     Dma,
     CryptoRng,
+    Bluetooth,
+    Security,
+    Filesystem,
 }
 
 /// Bus / attachment mechanism for a driver.
@@ -159,6 +164,8 @@ pub fn init_all() {
     gpu::init();
     storage::init();
     net::init();
+    wifi::init();
+    bluetooth::init();
     hid::init();
     usb::init();
     audio::init();

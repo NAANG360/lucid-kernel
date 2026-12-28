@@ -14,8 +14,14 @@ pub fn init() {
     register("uart-16550a", DriverClass::Serial, BusKind::PortIo, DriverState::Live, 0x3f8, 4);
 
     register("qcom-uartdm", DriverClass::Serial, BusKind::Mmio, DriverState::Standby, 0, 0);
-    register("bt-hci-core", DriverClass::Wireless, BusKind::Usb, DriverState::Standby, 0, 0);
     register("csi2-camera-isp", DriverClass::Camera, BusKind::Mmio, DriverState::Standby, 0, 0);
     register("dma-engine", DriverClass::Dma, BusKind::Mmio, DriverState::Standby, 0, 0);
-    register("hw-rng-core", DriverClass::CryptoRng, BusKind::Platform, DriverState::Standby, 0, 0);
+    register("hw-rng-core", DriverClass::CryptoRng, BusKind::Platform, DriverState::Live, 0, 0);
+    register("tpm2-crb-sec", DriverClass::Security, BusKind::Mmio, DriverState::Standby, 0, 0);
+    register("aes-ce-crypto", DriverClass::Security, BusKind::Platform, DriverState::Live, 0, 0);
+    register("keystore-enclave", DriverClass::Security, BusKind::Platform, DriverState::Live, 0, 0);
+    register("uvc-usb-webcam", DriverClass::Camera, BusKind::Usb, DriverState::Standby, 0, 0);
+    register("watchdog-sbsa", DriverClass::Power, BusKind::Mmio, DriverState::Live, 0, 0);
+    register("virtio-balloon", DriverClass::Bus, BusKind::VirtioMmio, DriverState::Standby, 0, 0);
+    register("virtio-vsock", DriverClass::Network, BusKind::VirtioMmio, DriverState::Standby, 0, 0);
 }

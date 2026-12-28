@@ -22,6 +22,14 @@ pub fn init() {
     register("thermal-zone", DriverClass::Sensor, BusKind::Mmio, DriverState::Standby, 0, 0);
     register("pwm-backlight", DriverClass::Display, BusKind::Mmio, DriverState::Standby, 0, 0);
     register("imu-accel-gyro", DriverClass::Sensor, BusKind::I2c, DriverState::Standby, 0, 0);
+    register("cpufreq-dvfs", DriverClass::Power, BusKind::Platform, DriverState::Live, 0, 0);
+    register("usbc-charger-ic", DriverClass::Power, BusKind::I2c, DriverState::Standby, 0, 0);
+    register("fan-pwm-thermal", DriverClass::Power, BusKind::Mmio, DriverState::Standby, 0, 0);
+    register("als-ambient-light", DriverClass::Sensor, BusKind::I2c, DriverState::Standby, 0, 0);
+    register("mag-compass-i2c", DriverClass::Sensor, BusKind::I2c, DriverState::Standby, 0, 0);
+    register("prox-tof-sensor", DriverClass::Sensor, BusKind::I2c, DriverState::Standby, 0, 0);
+    register("biometric-fpc", DriverClass::Security, BusKind::Spi, DriverState::Standby, 0, 0);
+    register("haptics-lra-drv", DriverClass::Power, BusKind::I2c, DriverState::Standby, 0, 0);
 }
 
 /// Request a clean hardware power-off via ARM PSCI (falls back to WFE halt).

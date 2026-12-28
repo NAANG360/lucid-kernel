@@ -1,15 +1,7 @@
-//! # Networking & Wireless Drivers (`drivers::net`)
-//!
-//! Ethernet, USB tethering, and 802.11 Wi-Fi driver stack:
-//! - **VirtIO-Net** (QEMU / KVM virtual NIC)
-//! - **Intel e1000 / e1000e** (Ubiquitous desktop/VM gigabit Ethernet)
-//! - **Realtek RTL8139 / RTL8169** (Consumer PC Ethernet)
-//! - **USB CDC-ECM / RNDIS** (USB Ethernet reverse tethering)
-//! - **Wi-Fi 802.11 Core** (WLAN MAC/PHY framework for Intel/Qualcomm/Realtek)
+//! # Wired Networking & Virtual Tunnel Drivers (`drivers::net`)
 
 use super::{register, BusKind, DriverClass, DriverState};
 
-/// Common network interface contract for Lucid's TCP/IP stack.
 pub trait NetDevice {
     fn name(&self) -> &'static str;
     fn mac_address(&self) -> [u8; 6];
@@ -17,11 +9,18 @@ pub trait NetDevice {
     fn send_frame(&self, frame: &[u8]) -> Result<(), &'static str>;
 }
 
-/// Register wired and wireless network drivers.
 pub fn init() {
-    register("intel-e1000e", DriverClass::Network, BusKind::Pcie, DriverState::Standby, 0, 0);
-    register("realtek-r8169", DriverClass::Network, BusKind::Pcie, DriverState::Standby, 0, 0);
-    register("usb-cdc-ecm", DriverClass::Network, BusKind::Usb, DriverState::Standby, 0, 0);
+    register("loopback-lo0", DriverClass::Network, BusKind::Platform, DriverState::Live, 0, 0);
+    register("tcpip-v4v6-core", DriverClass::Network, BusKind::Platform, DriverState::Live, 0, 0);
     register("virtio-net-drv", DriverClass::Network, BusKind::VirtioMmio, DriverState::Standby, 0, 0);
-    register("wifi-80211-core", DriverClass::Wireless, BusKind::Pcie, DriverState::Standby, 0, 0);
+    register("intel-e1000e", DriverClass::Network, BusKind::Pcie, DriverState::Standby, 0, 0);
+    register("intel-igc-2500", DriverClass::Network, BusKind::Pcie, DriverState::Standby, 0, 0);
+    register("realtek-r8169", DriverClass::Network, BusKind::Pcie, DriverState::Standby, 0, 0);
+    register("realtek-r8125", DriverClass::Network, BusKind::Pcie, DriverState::Standby, 0, 0);
+    register("broadcom-tg3", DriverClass::Network, BusKind::Pcie, DriverState::Standby, 0, 0);
+    register("usb-cdc-ecm", DriverClass::Network, BusKind::Usb, DriverState::Standby, 0, 0);
+    register("usb-rndis", DriverClass::Network, BusKind::Usb, DriverState::Standby, 0, 0);
+    register("usb-ax88179-gbe", DriverClass::Network, BusKind::Usb, DriverState::Standby, 0, 0);
+    register("wireguard-wg0", DriverClass::Network, BusKind::Platform, DriverState::Standby, 0, 0);
+    register("tun-tap-net", DriverClass::Network, BusKind::Platform, DriverState::Standby, 0, 0);
 }

@@ -2,7 +2,7 @@ use super::ipc::{self, PortName};
 use super::sync::SpinLock;
 use crate::abi::Personality;
 
-pub const MAX_TASKS: usize = 32;
+pub const MAX_TASKS: usize = 64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TaskState {

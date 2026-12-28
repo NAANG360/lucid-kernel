@@ -17,4 +17,10 @@ pub fn init() {
     register("spi-master", DriverClass::Bus, BusKind::Mmio, DriverState::Standby, 0, 0);
     register("gpio-pinctrl", DriverClass::Bus, BusKind::Mmio, DriverState::Standby, 0, 0);
     register("pwm-ctrl", DriverClass::Bus, BusKind::Mmio, DriverState::Standby, 0, 0);
+    register("usb-ohci", DriverClass::Usb, BusKind::Pcie, DriverState::Standby, 0, 0);
+    register("usb-typec-pd", DriverClass::Usb, BusKind::I2c, DriverState::Standby, 0, 0);
+    register("usb4-thunderbolt", DriverClass::Usb, BusKind::Pcie, DriverState::Standby, 0, 0);
+    register("smbus-i801", DriverClass::Bus, BusKind::Pcie, DriverState::Standby, 0, 0);
+    register("pcie-aer-port", DriverClass::Bus, BusKind::Pcie, DriverState::Standby, 0, 0);
+    register("virtio-pci-modern", DriverClass::Bus, BusKind::Pcie, DriverState::Standby, 0, 0);
 }

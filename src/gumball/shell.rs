@@ -1,7 +1,8 @@
 //! # Gumball Shell (`gsh`)
 
 use crate::arch::{self, EarlyConsole};
-use crate::drivers::{self, DriverState};
+use crate::drivers::{self, audio, bluetooth, wifi, DriverState};
+use crate::gumball::services;
 use crate::fs::{self, NodeKind};
 use crate::gfx::{self, compositor::CornerStyle, wallpapers::WallpaperKind};
 use crate::input::{self, InputEventKind};
@@ -28,7 +29,7 @@ const SW_4: &str = "\x1b[48;2;240;244;248m   \x1b[0m";
 const SW_5: &str = "\x1b[48;2;92;184;120m   \x1b[0m";
 
 pub fn run() -> ! {
-    crate::kprintln!("\nGumball Shell (gsh) 0.9.7 - type 'help' for commands.");
+    crate::kprintln!("\nGumball Shell (gsh) 0.9.8 - type 'help' for commands.");
     let mut buf = [0u8; MAX_CMD_LEN];
 
     loop {
@@ -71,8 +72,8 @@ fn print_moon_fetch() {
     crate::kprintln!();
     crate::kprintln!("                     {}lucid{}@{}gumball{}", C_LABEL, C_VALUE, C_LABEL, C_RESET);
     crate::kprintln!(r#"  {}      _.._      {}   {}-------------{}"#, C_MOON_1, C_RESET, C_MOON_4, C_RESET);
-    crate::kprintln!(r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.9.7 {}"#, C_MOON_1, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME);
-    crate::kprintln!(r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.9.7"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE);
+    crate::kprintln!(r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.9.8 {}"#, C_MOON_1, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME);
+    crate::kprintln!(r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.9.8"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE);
     crate::kprintln!(r#"  {}   |  |         {}   {}Uptime:{} {}.{:03}s ({}.{} MHz)"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE, ms / 1000, ms % 1000, mhz_w, mhz_t);
     crate::kprintln!(r#"  {}   \  '.___.;   {}   {}Formats:{} .lkx / .llib / .lbin"#, C_MOON_3, C_RESET, C_LABEL, C_VALUE);
     crate::kprintln!(r#"  {}    '._  _.'    {}   {}Drivers:{} {} ({} live)"#, C_MOON_3, C_RESET, C_LABEL, C_VALUE, total_drv, live_drv);
@@ -100,9 +101,40 @@ fn exec_cmd(cmd: &str) -> bool {
         return true;
     }
 
+    if let Some(arg) = cmd.strip_prefix("wifi connect ") {
+        let ssid = arg.trim();
+        if wifi::connect(ssid) {
+            crate::kprintln!("[wifid] Associated with '{}' (5 GHz, DHCP 192.168.1.42).", ssid);
+        } else {
+            crate::kprintln!("[wifid] Network '{}' not found. Run 'wifi scan'.", ssid);
+        }
+        return true;
+    }
+    if let Some(arg) = cmd.strip_prefix("vol ") {
+        if let Ok(v) = arg.trim().parse::<u8>() {
+            audio::set_volume(v);
+            let st = audio::snapshot();
+            crate::kprintln!("[audiod] Master volume set to {}% (sink: {}).", st.volume_pct, audio::active_sink_name());
+        } else {
+            crate::kprintln!("usage: vol <0-100>");
+        }
+        return true;
+    }
+    if let Some(arg) = cmd.strip_prefix("bt connect ") {
+        if let Ok(idx) = arg.trim().parse::<usize>() {
+            if bluetooth::connect(idx) {
+                let st = bluetooth::snapshot();
+                crate::kprintln!("[bluetoothd] Connected {} ({}).", st.devices[idx].name, st.devices[idx].profile);
+            } else {
+                crate::kprintln!("[bluetoothd] Invalid device index {}.", idx);
+            }
+        }
+        return true;
+    }
+
     match cmd {
         "help" => {
-            crate::kprintln!("demo | bootanim [1|2] | oobe | panicscreen | panic | gui | launchpad | files | prism | settings | media | calc | clock | notes | wallpaper violet|obsidian | corners sharp|rounded | tty | fetch | ps | kmod | mem | halt");
+            crate::kprintln!("demo | services | wifi [on|off|scan|connect <ssid>] | bt [on|off|connect <n>] | audio | vol <0-100> | mute | chime | bootanim [1|2] | oobe | gui | launchpad | files | prism | settings | media | calc | clock | notes | drivers | ps | kmod | halt");
         }
         "bootanim" | "bootanim 1" | "boot" | "splash" => { gfx::set_compositor_active(true); gfx::compositor::launch_boot_animation(); crate::kprintln!("[desktop] Boot animation 1 (Orbital) complete."); }
         "bootanim 2" | "textstart" => { gfx::set_compositor_active(true); gfx::compositor::launch_boot_animation_textstart(); crate::kprintln!("[desktop] Boot animation 2 (Textstart) complete."); }
@@ -111,8 +143,54 @@ fn exec_cmd(cmd: &str) -> bool {
         "oobe" | "setup" | "welcome" => { gfx::set_compositor_active(true); gfx::compositor::launch_oobe(); crate::kprintln!("[desktop] Lucid OOBE active."); }
         "wallpaper violet" | "wallpaper dusk" => { gfx::compositor::set_wallpaper(WallpaperKind::Violet); crate::kprintln!("[settings] Wallpaper set to cosmosOS Violet."); }
         "wallpaper obsidian" | "wallpaper alpine" => { gfx::compositor::set_wallpaper(WallpaperKind::Obsidian); crate::kprintln!("[settings] Wallpaper set to cosmosOS Obsidian."); }
-        "gui" | "desktop" | "compositor" => { gfx::set_compositor_active(true); gfx::compositor::launch_desktop(); crate::kprintln!("[desktop] Lucid 0.9.7 desktop active."); }
+        "gui" | "desktop" | "compositor" => { gfx::set_compositor_active(true); gfx::compositor::launch_desktop(); crate::kprintln!("[desktop] Lucid 0.9.8 desktop active."); }
         "launchpad" | "start" | "apps" => { gfx::set_compositor_active(true); gfx::compositor::launch_launchpad(); crate::kprintln!("[desktop] Launchpad (10 apps) active."); }
+        "services" | "launchctl" | "systemctl" => {
+            for s in services::snapshot().iter() {
+                if s.state != services::ServiceState::Unused {
+                    crate::kprintln!("{:<22} pid={:<2} port={:<2} {:<8?} {}", s.domain, s.pid, s.port, s.state, s.desc);
+                }
+            }
+            crate::kprintln!("Total running services: {}", services::running_count());
+        }
+        "wifi" => {
+            let w = wifi::snapshot();
+            crate::kprintln!(
+                "[wifid] {} | state={:?} | ssid={} | ip={}.{}.{}.{} | reg={} | tx={} rx={}",
+                w.iface, w.link, wifi::active_ssid(),
+                w.ipv4[0], w.ipv4[1], w.ipv4[2], w.ipv4[3],
+                w.reg_domain, w.tx_packets, w.rx_packets
+            );
+        }
+        "wifi scan" => {
+            let n = wifi::scan();
+            crate::kprintln!("[wifid] Found {} networks:", n);
+            for ap in wifi::SCAN_APS.iter() {
+                crate::kprintln!("  {:<14} {}  {:<8} ch {:<3} {:>4} dBm  {} Mbps", ap.ssid, ap.bssid, ap.security, ap.channel, ap.rssi_dbm, ap.max_mbps);
+            }
+        }
+        "wifi on" => { wifi::set_enabled(true); crate::kprintln!("[wifid] Radio enabled (wlan0 up)."); }
+        "wifi off" => { wifi::set_enabled(false); crate::kprintln!("[wifid] Radio disabled (rfkill soft)."); }
+        "bt" | "bluetooth" => {
+            let b = bluetooth::snapshot();
+            crate::kprintln!("[bluetoothd] {} ({}) | enabled={} | connected={}", b.adapter, b.host_name, b.enabled, bluetooth::connected_count());
+            for (i, d) in b.devices.iter().enumerate() {
+                crate::kprintln!("  [{}] {:<16} {}  {:<10} {:>3}%  paired={} conn={}", i, d.name, d.addr, d.profile, d.battery_pct, d.paired, d.connected);
+            }
+        }
+        "bt on" => { bluetooth::set_enabled(true); crate::kprintln!("[bluetoothd] hci0 powered on."); }
+        "bt off" => { bluetooth::set_enabled(false); crate::kprintln!("[bluetoothd] hci0 powered off."); }
+        "audio" => {
+            let a = audio::snapshot();
+            crate::kprintln!(
+                "[audiod] sink='{}' | vol={}% | muted={} | {}Hz/{}ch/{}b | streams={} | frames={}",
+                audio::active_sink_name(), a.volume_pct, a.muted,
+                a.format.sample_rate_hz, a.format.channels, a.format.bits_per_sample,
+                a.active_streams, a.frames_played
+            );
+        }
+        "mute" => { let m = audio::toggle_mute(); crate::kprintln!("[audiod] Muted={}.", m); }
+        "chime" => { let f = audio::play_chime(); crate::kprintln!("[audiod] Played startup chime ({} PCM frames mixed).", f); }
         "demo" | "walkthrough" => { gfx::set_compositor_active(true); gfx::compositor::run_interactive_walkthrough(); crate::kprintln!("[desktop] Interactive walkthrough complete."); }
         "files" | "finder" => { gfx::set_compositor_active(true); gfx::compositor::launch_files(); crate::kprintln!("[desktop] Files app active."); }
         "prism" | "browser" => { gfx::set_compositor_active(true); gfx::compositor::launch_prism(); crate::kprintln!("[desktop] Prism browser active."); }
@@ -124,7 +202,7 @@ fn exec_cmd(cmd: &str) -> bool {
         "corners sharp" => { gfx::compositor::set_corners(CornerStyle::Sharp); crate::kprintln!("[settings] Window corners set to Sharp."); }
         "corners rounded" => { gfx::compositor::set_corners(CornerStyle::Rounded); crate::kprintln!("[settings] Window corners set to Rounded."); }
         "tty" | "console" => { gfx::set_compositor_active(false); gfx::clear_console(); crate::kprintln!("[tty0] Returned to raw framebuffer console."); }
-        "uname" => crate::kprintln!("Lucid 0.9.7 {} (Gumball PID 1)", arch::ARCH_NAME),
+        "uname" => crate::kprintln!("Lucid 0.9.8 {} (Gumball PID 1)", arch::ARCH_NAME),
         "fetch" | "neofetch" => print_moon_fetch(),
         "drivers" | "lsdev" | "lspci" => {
             let (live, total) = drivers::counts();
