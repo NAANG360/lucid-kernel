@@ -79,6 +79,11 @@ pub fn clear_console() {
     st.cursor_y = 0;
 }
 
+pub fn console_putc(b: u8) {
+    if is_compositor_active() { return; }
+    write_byte(b);
+}
+
 pub fn write_text(s: &str) {
     if is_compositor_active() { return; }
     for b in s.bytes() {
