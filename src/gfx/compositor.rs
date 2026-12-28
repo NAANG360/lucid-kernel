@@ -7,7 +7,7 @@ use crate::fs::{self, NodeKind};
 use crate::gfx::{
     self, font,
     icons::{self, AppIcon, ICON_SIZE},
-    moon_sprite::{MOON_DOCK, MOON_DOCK_H, MOON_DOCK_W, MOON_TOPBAR, MOON_TOPBAR_H, MOON_TOPBAR_W},
+    moon_sprite::{MOON_DOCK, MOON_DOCK_H, MOON_DOCK_W, MOON_HERO, MOON_HERO_H, MOON_HERO_W, MOON_TOPBAR, MOON_TOPBAR_H, MOON_TOPBAR_W},
     ui_font::{self, Style},
     wallpapers::{self, WallpaperKind},
 };
@@ -71,7 +71,7 @@ pub struct DesktopConfig {
 
 static DESKTOP_CFG: SpinLock<DesktopConfig> = SpinLock::new(DesktopConfig {
     corners: CornerStyle::Rounded,
-    wallpaper: WallpaperKind::Dusk,
+    wallpaper: WallpaperKind::Violet,
     animations: true,
     blur_enabled: true,
 });
@@ -371,64 +371,99 @@ impl Canvas {
         self.fill_rect(x + w - 1, y, 1, h, col);
     }
 
+    /// Antialiased rounded rectangle fill (SDF corner coverage, 4px radius).
     fn fill_round_rect(&mut self, x: i32, y: i32, w: i32, h: i32, col: u32) {
-        if self.corners == CornerStyle::Sharp || w < 6 || h < 6 {
-            self.fill_rect(x, y, w, h, col);
-            return;
-        }
-        self.fill_rect(x + 2, y, w - 4, 1, col);
-        self.fill_rect(x + 1, y + 1, w - 2, 1, col);
-        self.fill_rect(x, y + 2, w, h - 4, col);
-        self.fill_rect(x + 1, y + h - 2, w - 2, 1, col);
-        self.fill_rect(x + 2, y + h - 1, w - 4, 1, col);
+        self.fill_round_rect_alpha(x, y, w, h, col, 255);
     }
 
+    /// Antialiased alpha rounded rectangle fill using 8x fixed-point SDF corners.
     fn fill_round_rect_alpha(&mut self, x: i32, y: i32, w: i32, h: i32, col: u32, alpha: u32) {
-        if self.corners == CornerStyle::Sharp || w < 6 || h < 6 {
+        if self.corners == CornerStyle::Sharp || w < 10 || h < 10 {
             self.fill_rect_alpha(x, y, w, h, col, alpha);
             return;
         }
-        self.fill_rect_alpha(x + 2, y, w - 4, 1, col, alpha);
-        self.fill_rect_alpha(x + 1, y + 1, w - 2, 1, col, alpha);
-        self.fill_rect_alpha(x, y + 2, w, h - 4, col, alpha);
-        self.fill_rect_alpha(x + 1, y + h - 2, w - 2, 1, col, alpha);
-        self.fill_rect_alpha(x + 2, y + h - 1, w - 4, 1, col, alpha);
+        let r = 4i32;
+        // Fast middle bands
+        self.fill_rect_alpha(x, y + r, w, h - 2 * r, col, alpha);
+        self.fill_rect_alpha(x + r, y, w - 2 * r, r, col, alpha);
+        self.fill_rect_alpha(x + r, y + h - r, w - 2 * r, r, col, alpha);
+        // Antialiased 4 corners (radius r in 16x fixed point)
+        let r16 = r * 16;
+        for cy_off in 0..r {
+            for cx_off in 0..r {
+                let dx = (r - 1 - cx_off) * 16 + 8;
+                let dy = (r - 1 - cy_off) * 16 + 8;
+                let dist = isqrt_u32((dx * dx + dy * dy) as u32) as i32;
+                let cov = (r16 + 8 - dist).clamp(0, 16) as u32;
+                if cov > 0 {
+                    let a = (alpha * cov) >> 4;
+                    self.blend_px(x + cx_off, y + cy_off, col, a);
+                    self.blend_px(x + w - 1 - cx_off, y + cy_off, col, a);
+                    self.blend_px(x + cx_off, y + h - 1 - cy_off, col, a);
+                    self.blend_px(x + w - 1 - cx_off, y + h - 1 - cy_off, col, a);
+                }
+            }
+        }
     }
 
     fn stroke_window_border(&mut self, x: i32, y: i32, w: i32, h: i32, col: u32) {
-        if self.corners == CornerStyle::Sharp || w < 6 || h < 6 {
+        if self.corners == CornerStyle::Sharp || w < 10 || h < 10 {
             self.stroke_rect(x, y, w, h, col);
             return;
         }
-        self.fill_rect(x + 2, y, w - 4, 1, col);
-        self.fill_rect(x + 2, y + h - 1, w - 4, 1, col);
-        self.fill_rect(x, y + 2, 1, h - 4, col);
-        self.fill_rect(x + w - 1, y + 2, 1, h - 4, col);
-        self.put_px(x + 1, y + 1, col);
-        self.put_px(x + w - 2, y + 1, col);
-        self.put_px(x + 1, y + h - 2, col);
-        self.put_px(x + w - 2, y + h - 2, col);
+        let r = 4i32;
+        self.fill_rect(x + r, y, w - 2 * r, 1, col);
+        self.fill_rect(x + r, y + h - 1, w - 2 * r, 1, col);
+        self.fill_rect(x, y + r, 1, h - 2 * r, col);
+        self.fill_rect(x + w - 1, y + r, 1, h - 2 * r, col);
+        let r16 = r * 16 - 8;
+        for cy_off in 0..r {
+            for cx_off in 0..r {
+                let dx = (r - 1 - cx_off) * 16 + 8;
+                let dy = (r - 1 - cy_off) * 16 + 8;
+                let dist = isqrt_u32((dx * dx + dy * dy) as u32) as i32;
+                let delta = (dist - r16).abs();
+                if delta < 16 {
+                    let a = ((16 - delta) as u32) * 16;
+                    self.blend_px(x + cx_off, y + cy_off, col, a);
+                    self.blend_px(x + w - 1 - cx_off, y + cy_off, col, a);
+                    self.blend_px(x + cx_off, y + h - 1 - cy_off, col, a);
+                    self.blend_px(x + w - 1 - cx_off, y + h - 1 - cy_off, col, a);
+                }
+            }
+        }
     }
 
+    /// Antialiased pill toggle switch (true SDF pill track + smooth circular knob).
     fn draw_toggle_switch(&mut self, x: i32, y: i32, on: bool) {
-        let w = 34;
-        let h = 18;
+        let w = 36i32;
+        let h = 20i32;
         let track = if on { COL_ACCENT } else { COL_SWITCH_OFF };
         if self.corners == CornerStyle::Sharp {
             self.fill_rect(x, y, w, h, track);
             self.stroke_rect(x, y, w, h, if on { COL_ACCENT_SOFT } else { COL_GLASS_BORDER });
-            let kx = if on { x + w - 15 } else { x + 3 };
-            self.fill_rect(kx, y + 3, 12, 12, COL_INK);
+            let kx = if on { x + w - 16 } else { x + 4 };
+            self.fill_rect(kx, y + 4, 12, 12, COL_INK);
         } else {
-            self.fill_rect(x + 4, y, w - 8, h, track);
-            self.fill_rect(x + 2, y + 1, w - 4, h - 2, track);
-            self.fill_rect(x + 1, y + 2, w - 2, h - 4, track);
-            self.fill_rect(x, y + 4, w, h - 8, track);
-            let kx = if on { x + w - 15 } else { x + 3 };
-            let ky = y + 3;
-            self.fill_rect(kx + 3, ky, 6, 12, COL_INK);
-            self.fill_rect(kx + 1, ky + 1, 10, 10, COL_INK);
-            self.fill_rect(kx, ky + 3, 12, 6, COL_INK);
+            let rad = h / 2;
+            let cx_l = x + rad;
+            let cx_r = x + w - rad;
+            let cy = y + rad;
+            let r16 = rad * 16 - 4;
+            for py in y..(y + h) {
+                for px in x..(x + w) {
+                    let cx_c = px.clamp(cx_l, cx_r);
+                    let dx = (px - cx_c) * 16;
+                    let dy = (py - cy) * 16;
+                    let dist = isqrt_u32((dx * dx + dy * dy) as u32) as i32;
+                    let cov = (r16 + 8 - dist).clamp(0, 16) as u32;
+                    if cov > 0 {
+                        self.blend_px(px, py, track, cov * 16);
+                    }
+                }
+            }
+            let kcx = if on { x + w - rad } else { x + rad };
+            draw_filled_disc(self, kcx, cy, 7, COL_INK, 255);
         }
     }
 
@@ -917,14 +952,14 @@ fn draw_settings_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused
 
     cy += 44;
     cv.draw_ui(cx, cy, "Wallpaper", COL_INK, Style::Bold);
-    cv.draw_ui(cx, cy + 16, "Figma cosmosOS Dusk or Alpine", COL_SECONDARY, Style::Regular);
-    let is_dusk = cfg.wallpaper == WallpaperKind::Dusk;
-    cv.fill_round_rect_alpha(seg_x, cy + 4, 76, 26, if is_dusk { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
-    cv.stroke_window_border(seg_x, cy + 4, 76, 26, if is_dusk { COL_ACCENT } else { COL_GLASS_BORDER });
-    cv.draw_ui(seg_x + 22, cy + 10, "Dusk", COL_INK, Style::Bold);
-    cv.fill_round_rect_alpha(sx, cy + 4, 76, 26, if !is_dusk { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
-    cv.stroke_window_border(sx, cy + 4, 76, 26, if !is_dusk { COL_ACCENT } else { COL_GLASS_BORDER });
-    cv.draw_ui(sx + 18, cy + 10, "Alpine", COL_INK, Style::Bold);
+    cv.draw_ui(cx, cy + 16, "cosmosOS Figma Violet or Obsidian", COL_SECONDARY, Style::Regular);
+    let is_violet = cfg.wallpaper == WallpaperKind::Violet;
+    cv.fill_round_rect_alpha(seg_x, cy + 4, 76, 26, if is_violet { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
+    cv.stroke_window_border(seg_x, cy + 4, 76, 26, if is_violet { COL_ACCENT } else { COL_GLASS_BORDER });
+    cv.draw_ui(seg_x + 20, cy + 7, "Violet", COL_INK, Style::Bold);
+    cv.fill_round_rect_alpha(sx, cy + 4, 76, 26, if !is_violet { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
+    cv.stroke_window_border(sx, cy + 4, 76, 26, if !is_violet { COL_ACCENT } else { COL_GLASS_BORDER });
+    cv.draw_ui(sx + 12, cy + 7, "Obsidian", COL_INK, Style::Bold);
 
     cy += 50;
     for (title, sub, val) in [
@@ -1199,42 +1234,57 @@ const COS64: [i32; 64] = [
     181, 198, 213, 226, 237, 245, 251, 255,
 ];
 
-fn draw_moon_2x(cv: &mut Canvas, x: i32, y: i32, col: u32) {
-    for row in 0..MOON_DOCK_H {
-        for col_i in 0..MOON_DOCK_W {
-            let a = MOON_DOCK[row * MOON_DOCK_W + col_i];
+#[inline]
+fn isqrt_u32(n: u32) -> u32 {
+    if n == 0 { return 0; }
+    let mut x = n;
+    let mut y = (x + 1) >> 1;
+    while y < x {
+        x = y;
+        y = (x + n / x) >> 1;
+    }
+    x
+}
+
+/// Real antialiased 40x38 Figma `Moonwhite 1` sprite (zero 2x pixel doubling).
+fn draw_moon_hero(cv: &mut Canvas, x: i32, y: i32, col: u32) {
+    for row in 0..MOON_HERO_H {
+        for col_i in 0..MOON_HERO_W {
+            let a = MOON_HERO[row * MOON_HERO_W + col_i];
             if a != 0 {
-                let px = x + (col_i as i32) * 2;
-                let py = y + (row as i32) * 2;
-                cv.blend_px4(px, py, col, a);
-                cv.blend_px4(px + 1, py, col, a);
-                cv.blend_px4(px, py + 1, col, a);
-                cv.blend_px4(px + 1, py + 1, col, a);
+                cv.blend_px4(x + col_i as i32, y + row as i32, col, a);
             }
         }
     }
 }
 
+/// Antialiased SDF ring (16x fixed-point radial distance).
 fn draw_ring_px(cv: &mut Canvas, cx: i32, cy: i32, r: i32, thickness: i32, col: u32, alpha: u32) {
-    let r_out = r + thickness;
-    let r_in2 = r * r;
-    let r_out2 = r_out * r_out;
+    let r_out = r + thickness + 2;
+    let r_mid16 = r * 16 + thickness * 8;
+    let half_t16 = thickness * 8;
     for dy in -r_out..=r_out {
         for dx in -r_out..=r_out {
-            let d2 = dx * dx + dy * dy;
-            if d2 >= r_in2 && d2 <= r_out2 {
-                cv.blend_px(cx + dx, cy + dy, col, alpha);
+            let dist = isqrt_u32(((dx * 16) * (dx * 16) + (dy * 16) * (dy * 16)) as u32) as i32;
+            let edge = (dist - r_mid16).abs();
+            let cov = (half_t16 + 12 - edge).clamp(0, 16) as u32;
+            if cov > 0 {
+                cv.blend_px(cx + dx, cy + dy, col, (alpha * cov) >> 4);
             }
         }
     }
 }
 
+/// Antialiased SDF filled disc (16x fixed-point radial distance).
 fn draw_filled_disc(cv: &mut Canvas, cx: i32, cy: i32, r: i32, col: u32, alpha: u32) {
-    let r2 = r * r;
-    for dy in -r..=r {
-        for dx in -r..=r {
-            if dx * dx + dy * dy <= r2 {
-                cv.blend_px(cx + dx, cy + dy, col, alpha);
+    let r16 = r * 16;
+    let bound = r + 1;
+    for dy in -bound..=bound {
+        for dx in -bound..=bound {
+            let dist = isqrt_u32(((dx * 16) * (dx * 16) + (dy * 16) * (dy * 16)) as u32) as i32;
+            let cov = (r16 + 8 - dist).clamp(0, 16) as u32;
+            if cov > 0 {
+                cv.blend_px(cx + dx, cy + dy, col, (alpha * cov) >> 4);
             }
         }
     }
@@ -1283,16 +1333,16 @@ pub fn launch_boot_animation() {
         draw_filled_disc(&mut cv, dot_x, dot_y, 5, COL_ACCENT, (255 * t) >> 8);
 
         // Centered Figma Moonwhite 1 crescent mark (2x)
-        let mw = (MOON_DOCK_W as i32) * 2;
-        let mh = (MOON_DOCK_H as i32) * 2;
-        draw_moon_2x(&mut cv, cx - mw / 2, cy - mh / 2, COL_INK);
+        let mw = MOON_HERO_W as i32;
+        let mh = MOON_HERO_H as i32;
+        draw_moon_hero(&mut cv, cx - mw / 2, cy - mh / 2, COL_INK);
 
         // Wordmark & calm subtitle
         let title = "LUCID OS";
         let tw = ui_font::measure(title, Style::LargeBold);
         cv.draw_ui(cx - tw / 2, cy + 74, title, COL_INK, Style::LargeBold);
 
-        let sub = "Lucid Kernel 0.9.4  |  Gumball Compositor";
+        let sub = "Lucid Kernel 0.9.5  |  Gumball Compositor";
         let sw = ui_font::measure(sub, Style::Regular);
         cv.draw_ui(cx - sw / 2, cy + 102, sub, COL_SECONDARY, Style::Regular);
 
@@ -1336,8 +1386,8 @@ pub fn launch_oobe() {
     // Top step bar (1 Welcome · 2 Appearance · 3 System · 4 Ready)
     cv.fill_rect(cx + 1, cy + 1, cw - 2, 42, COL_WIN_TITLE);
     cv.fill_rect(cx + 1, cy + 43, cw - 2, 1, COL_GLASS_BORDER);
-    draw_moon_2x(&mut cv, cx + 18, cy + 5, COL_INK);
-    cv.draw_ui(cx + 64, cy + 14, "Lucid Setup", COL_INK, Style::Bold);
+    cv.draw_moon_dock(cx + 18, cy + 12, COL_INK);
+    cv.draw_ui(cx + 46, cy + 14, "Lucid Setup", COL_INK, Style::Bold);
 
     let steps = ["1 Welcome", "2 Appearance", "3 System", "4 Ready"];
     let mut sx = cx + cw - 336;
@@ -1352,21 +1402,21 @@ pub fn launch_oobe() {
     let px = cx + 36;
     let pw = cw - 72;
     cv.draw_ui(px, cy + 68, "Let's set up your device", COL_INK, Style::LargeBold);
-    cv.draw_ui(px, cy + 98, "Running Lucid OS 0.9.4 (AArch64)  -  Your desktop. Your pace.", COL_SECONDARY, Style::Regular);
+    cv.draw_ui(px, cy + 98, "Running Lucid OS 0.9.5 (AArch64)  -  Your desktop. Your pace.", COL_SECONDARY, Style::Regular);
 
     // Real configurable choices (no fake cloud sign-in or marketing fluff)
     let r1y = cy + 144;
     cv.fill_round_rect_alpha(px, r1y, pw, 62, COL_ROW_ALT, 235);
     cv.stroke_window_border(px, r1y, pw, 62, COL_GLASS_BORDER);
     cv.draw_ui(px + 18, r1y + 13, "Wallpaper & Theme", COL_INK, Style::Bold);
-    cv.draw_ui(px + 18, r1y + 34, "Violet Dusk (Figma wallpaper 4) or Alpine Peak", COL_SECONDARY, Style::Regular);
-    let is_dusk = cfg.wallpaper == WallpaperKind::Dusk;
-    cv.fill_round_rect_alpha(px + pw - 176, r1y + 18, 76, 26, if is_dusk { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
-    cv.stroke_window_border(px + pw - 176, r1y + 18, 76, 26, if is_dusk { COL_ACCENT } else { COL_GLASS_BORDER });
-    cv.draw_ui(px + pw - 154, r1y + 24, "Dusk", COL_INK, Style::Bold);
-    cv.fill_round_rect_alpha(px + pw - 92, r1y + 18, 76, 26, if !is_dusk { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
-    cv.stroke_window_border(px + pw - 92, r1y + 18, 76, 26, if !is_dusk { COL_ACCENT } else { COL_GLASS_BORDER });
-    cv.draw_ui(px + pw - 74, r1y + 24, "Alpine", COL_INK, Style::Bold);
+    cv.draw_ui(px + 18, r1y + 34, "cosmosOS Violet (Figma 298:246) or Obsidian (100:2)", COL_SECONDARY, Style::Regular);
+    let is_violet = cfg.wallpaper == WallpaperKind::Violet;
+    cv.fill_round_rect_alpha(px + pw - 176, r1y + 18, 76, 26, if is_violet { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
+    cv.stroke_window_border(px + pw - 176, r1y + 18, 76, 26, if is_violet { COL_ACCENT } else { COL_GLASS_BORDER });
+    cv.draw_ui(px + pw - 156, r1y + 23, "Violet", COL_INK, Style::Bold);
+    cv.fill_round_rect_alpha(px + pw - 92, r1y + 18, 76, 26, if !is_violet { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
+    cv.stroke_window_border(px + pw - 92, r1y + 18, 76, 26, if !is_violet { COL_ACCENT } else { COL_GLASS_BORDER });
+    cv.draw_ui(px + pw - 80, r1y + 23, "Obsidian", COL_INK, Style::Bold);
 
     let r2y = r1y + 74;
     cv.fill_round_rect_alpha(px, r2y, pw, 62, COL_ROW_ALT, 235);

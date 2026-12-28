@@ -33,7 +33,7 @@ jobs:
       - name: Build AArch64 raw Image
         run: cargo objcopy --release --target aarch64-unknown-none-softfloat -- -O binary target/lucid-aarch64-Image
 
-      - name: Boot Lucid Kernel v0.9.4 in QEMU & capture screenshots
+      - name: Boot Lucid Kernel v0.9.5 in QEMU & capture screenshots
         run: |
           mkfifo /tmp/qemu-in
           qemu-system-aarch64 \
@@ -114,7 +114,7 @@ jobs:
           wait $QEMU_PID 2>/dev/null || true
 
           cat qemu.log
-          grep -q "Lucid Kernel 0.9.4 (AArch64)" qemu.log
+          grep -q "Lucid Kernel 0.9.5 (AArch64)" qemu.log
           grep -q "\[gsh\] Halting Lucid Kernel cleanly." qemu.log
 
           python3 -c "
@@ -144,5 +144,5 @@ jobs:
           git rm -rf . >/dev/null 2>&1 || true
           cp /tmp/shots/* .
           git add qemu-*.png qemu.log
-          git commit -m "ci: Lucid v0.9.4 screenshots for ${GITHUB_SHA::7}"
+          git commit -m "ci: Lucid v0.9.5 screenshots for ${GITHUB_SHA::7}"
           git push --force origin screenshots
