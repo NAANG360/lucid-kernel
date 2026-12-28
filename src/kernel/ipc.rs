@@ -1,12 +1,23 @@
+//! # Mach-Compatible IPC Core
+//!
+//! Provides fixed-capacity kernel port tables and message queues modeled on XNU's
+//! Mach IPC (`mach_msg_header_t`). Used by Darwin traps (`task_self_trap`,
+//! `mach_reply_port`, `mach_msg_trap`) and Gumball's PID 1 bootstrap registry.
+//!
+//! ## Port Naming Convention
+//! - Port `0` is reserved as `MACH_PORT_NULL` and is never allocated.
+//! - Valid port names start at `1..MAX_PORTS`.
+
 use super::sync::SpinLock;
 
 pub const MAX_PORTS: usize = 64;
 pub const MAX_MSG_QUEUE: usize = 4;
 pub const MAX_MSG_SIZE: usize = 128;
 
+/// Userspace-visible Mach port handle (`mach_port_name_t`).
 pub type PortName = u32;
 
-/// Mach-compatible message header (`mach_msg_header_t` layout).
+/// Binary-compatible `mach_msg_header_t` prefix for IPC messages.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
 pub struct MachMsgHeader {
@@ -18,6 +29,7 @@ pub struct MachMsgHeader {
     pub msgh_id: i32,
 }
 
+/// Fixed-size in-kernel IPC message envelope.
 #[derive(Clone, Copy)]
 pub struct IpcMessage {
     pub header: MachMsgHeader,
@@ -100,11 +112,11 @@ impl PortTable {
     fn send(&mut self, port: PortName, msg: IpcMessage) -> Result<(), i32> {
         let idx = port as usize;
         if idx == 0 || idx >= MAX_PORTS || !self.ports[idx].active {
-            return Err(15);
+            return Err(15); // KERN_INVALID_NAME
         }
         let slot = &mut self.ports[idx];
         if slot.count >= MAX_MSG_QUEUE {
-            return Err(0x1000_0004);
+            return Err(0x1000_0004); // MACH_SEND_TIMED_OUT (queue full)
         }
         slot.queue[slot.tail] = msg;
         slot.tail = (slot.tail + 1) % MAX_MSG_QUEUE;
@@ -115,11 +127,11 @@ impl PortTable {
     fn recv(&mut self, port: PortName) -> Result<IpcMessage, i32> {
         let idx = port as usize;
         if idx == 0 || idx >= MAX_PORTS || !self.ports[idx].active {
-            return Err(15);
+            return Err(15); // KERN_INVALID_NAME
         }
         let slot = &mut self.ports[idx];
         if slot.count == 0 {
-            return Err(0x1000_4003);
+            return Err(0x1000_4003); // MACH_RCV_TIMED_OUT (queue empty)
         }
         let msg = slot.queue[slot.head];
         slot.head = (slot.head + 1) % MAX_MSG_QUEUE;
@@ -134,22 +146,27 @@ impl PortTable {
 
 static PORT_TABLE: SpinLock<PortTable> = SpinLock::new(PortTable::new());
 
+/// Allocate a new Mach port owned by `owner_pid`.
 pub fn port_allocate(owner_pid: u32) -> Option<PortName> {
     PORT_TABLE.lock().allocate(owner_pid)
 }
 
+/// Release a previously allocated Mach port.
 pub fn port_deallocate(port: PortName) -> bool {
     PORT_TABLE.lock().deallocate(port)
 }
 
+/// Enqueue `msg` onto `port`'s FIFO ring buffer.
 pub fn msg_send(port: PortName, msg: IpcMessage) -> Result<(), i32> {
     PORT_TABLE.lock().send(port, msg)
 }
 
+/// Dequeue the oldest pending message from `port`.
 pub fn msg_recv(port: PortName) -> Result<IpcMessage, i32> {
     PORT_TABLE.lock().recv(port)
 }
 
+/// Return the count of currently active Mach ports.
 pub fn active_port_count() -> usize {
     PORT_TABLE.lock().active_count()
 }

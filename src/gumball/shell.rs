@@ -1,11 +1,20 @@
+//! # Gumball Shell (`gsh`)
+//!
+//! Minimal interactive serial shell running over PL011 (AArch64) or COM1 (x86_64).
+//! Currently executes inside the kernel supervisor context for early bring-up and
+//! diagnostics; once the VFS + EL0 `execve` pipeline is complete, `gsh` will move
+//! into an unprivileged userspace binary backed by `read(0)` / `write(1)`.
+
 use crate::arch::{self, EarlyConsole};
 use crate::kernel::{ipc, task};
 use crate::kmod::{self, ModuleFormat};
 use crate::mm;
+use crate::LUCID_CREATOR_MAGIC;
 
+/// Maximum input line length (bytes) accepted by the serial line editor.
 const MAX_CMD_LEN: usize = 128;
 
-/// Interactive Gumball Shell (`gsh`) over PL011 (AArch64) or COM1 (x86_64) serial console.
+/// Enter the interactive `gsh` read-eval-print loop. Never returns.
 pub fn run() -> ! {
     crate::kprintln!("\nWelcome to Gumball Shell (gsh) v0.4.0 — type 'help' for commands.");
     let mut buf = [0u8; MAX_CMD_LEN];
@@ -23,6 +32,10 @@ pub fn run() -> ! {
     }
 }
 
+/// Read a single line from the active serial console with echo and backspace support.
+///
+/// Handles both CR (`\r`) and LF (`\n`) line endings so automated QEMU pipes and
+/// interactive terminals (`screen`, `minicom`, `picocom`) behave identically.
 fn read_line(buf: &mut [u8; MAX_CMD_LEN]) -> usize {
     let mut len = 0usize;
     let console = EarlyConsole;
@@ -34,12 +47,14 @@ fn read_line(buf: &mut [u8; MAX_CMD_LEN]) -> usize {
                 crate::kprintln!();
                 return len;
             }
+            // Backspace (BS 0x08) or Delete (DEL 0x7F)
             0x08 | 0x7f => {
                 if len > 0 {
                     len -= 1;
                     crate::kprint!("\x08 \x08");
                 }
             }
+            // Printable ASCII range
             0x20..=0x7e => {
                 if len < MAX_CMD_LEN {
                     buf[len] = ch;
@@ -52,12 +67,13 @@ fn read_line(buf: &mut [u8; MAX_CMD_LEN]) -> usize {
     }
 }
 
-/// Execute a single shell command. Returns `false` to halt.
+/// Dispatch a trimmed command string. Returns `false` when the user requests a halt.
 fn exec_cmd(cmd: &str) -> bool {
     match cmd {
         "help" => {
             crate::kprintln!("Gumball Shell (gsh) built-ins:");
             crate::kprintln!("  uname  - Show kernel & ABI version");
+            crate::kprintln!("  fetch  - Show compact system summary");
             crate::kprintln!("  ps     - List active tasks and personalities");
             crate::kprintln!("  kmod   - List loaded .ko and .kext drivers");
             crate::kprintln!("  mem    - Show physical page allocator stats");
@@ -72,6 +88,17 @@ fn exec_cmd(cmd: &str) -> bool {
                 "Lucid-Gumball 0.4.0 {} Hybrid (Darwin Mach-O/.kext + Linux ELF/.ko)",
                 arch::ARCH_NAME
             );
+        }
+        "fetch" | "neofetch" => {
+            let (free, total) = mm::stats();
+            let used_kib = (total - free) * 4;
+            let total_kib = total * 4;
+            crate::kprintln!("  OS       : Lucid Kernel v0.4.0 / Gumball PID 1");
+            crate::kprintln!("  Arch     : {}", arch::ARCH_NAME);
+            crate::kprintln!("  ABIs     : Darwin (Mach-O / .kext / .dylib) + Linux (ELF64 / .ko / .so)");
+            crate::kprintln!("  Memory   : {} KiB / {} KiB (early PMM pool)", used_kib, total_kib);
+            crate::kprintln!("  IPC      : {} active Mach ports", ipc::active_port_count());
+            crate::kprintln!("  Creator  : NAANG360 (magic {:#018x})", LUCID_CREATOR_MAGIC);
         }
         "ps" => {
             crate::kprintln!("PID  TID  PORT  PERSONALITY  STATE    NAME");
@@ -128,23 +155,25 @@ fn exec_cmd(cmd: &str) -> bool {
         "clear" => {
             crate::kprint!("\x1b[2J\x1b[H");
         }
-        // --- Hidden Easter Eggs (unlisted in `help`) ---
-        "whoami" | "naang" | "naang360" => {
-            crate::kprintln!("root@elmore (the one and only NAANG360)");
-            crate::kprintln!("Architect of Lucid Kernel & Gumball. Built from scratch in no_std Rust.");
+        // =====================================================================
+        // Unlisted Easter Eggs (kept out of `help` intentionally)
+        // =====================================================================
+        "naang360" | "credits" | "author" => {
+            let tag = LUCID_CREATOR_MAGIC.to_be_bytes();
+            let decoded = core::str::from_utf8(&tag).unwrap_or("NAANG360");
+            crate::kprintln!("Lucid Kernel & Gumball — engineered by the one and only {}.", decoded);
+            crate::kprintln!("Because picking between Darwin and Linux is for people with one bootloader.");
         }
-        "gumball" | "darwin" | "watterson" | "elmore" => {
-            crate::kprintln!("Gumball & Darwin online in Elmore.");
-            crate::kprintln!("Warning: running Darwin and Linux in the same kernel may bend reality.");
+        "elmore" => {
+            crate::kprintln!("[elmore] Darwin Mach IPC : STABLE");
+            crate::kprintln!("[elmore] Linux ELF ABI   : STABLE");
+            crate::kprintln!("[elmore] Reality field   : NOMINAL (Watterson paradox contained)");
         }
-        "gaster" | "entry17" | "fun66" => {
-            crate::kprintln!("ENTRY NUMBER SEVENTEEN");
-            crate::kprintln!("DARK DARKER YET DARKER");
-            crate::kprintln!("THE DARKNESS KEEPS GROWING");
-            crate::kprintln!("THE SHADOWS CUTTING DEEPER");
-            crate::kprintln!("PHOTON READINGS NEGATIVE");
-            crate::kprintln!("THIS NEXT EXPERIMENT SEEMS VERY VERY INTERESTING");
-            crate::kprintln!("... WHAT DO YOU TWO THINK?");
+        "sudo" => {
+            crate::kprintln!("gsh: you are already running in supervisor mode. Try not to triple-fault.");
+        }
+        "rm -rf /" => {
+            crate::kprintln!("gsh: nice try. Gumball still needs that memory.");
         }
         "halt" | "exit" | "shutdown" => {
             return false;

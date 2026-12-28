@@ -1,3 +1,18 @@
+//! # Lucid Kernel Entry Point
+//!
+//! Lucid Kernel is a dual-architecture (`AArch64` + `x86_64`) `no_std` hybrid kernel
+//! built around **Execution Personalities** so native Lucid, Linux (ELF64 / `.so` / `.ko`),
+//! and Darwin (Mach-O 64-bit / `.dylib` / `.kext`) workloads can coexist on one kernel core.
+//!
+//! ## Boot Sequence (`kmain`)
+//! 1. Early serial console banner (`PL011` on AArch64, `COM1` on x86_64).
+//! 2. Architecture bring-up (`VBAR_EL1` vectors on AArch64; GDT/IDT/LSTAR on x86_64).
+//! 3. Core task & Mach port table initialization (`PID 0` / `kernel_task`).
+//! 4. PMM + 4-level 4 KB VMM self-check.
+//! 5. Live hardware ABI trap verification (`svc #0x80` Darwin + `svc #0` Linux).
+//! 6. Genuine EL1 -> EL0 userspace transition probe.
+//! 7. Gumball PID 1 (`gumballd`) bootstrap + interactive Gumball Shell (`gsh`).
+
 #![no_std]
 #![no_main]
 
@@ -12,9 +27,15 @@ mod mm;
 
 use core::panic::PanicInfo;
 
+/// ASCII-encoded creator signature (`"NAANG360"`) embedded in the kernel binary.
+/// Mirrors classic Unix/Linux kernel magic constants (e.g. `LINUX_REBOOT_MAGIC2`).
+pub const LUCID_CREATOR_MAGIC: u64 = 0x4E41_414E_4733_3630;
+
+// Embed the AArch64 Linux `Image` header and EL2 -> EL1 boot stub directly into `.text.boot`.
 #[cfg(target_arch = "aarch64")]
 core::arch::global_asm!(include_str!("../arch/aarch64/boot.S"));
 
+/// x86_64 higher-half entry point (invoked by the bootloader in 64-bit Long Mode).
 #[cfg(target_arch = "x86_64")]
 #[no_mangle]
 pub extern "C" fn _start() -> ! {
@@ -22,6 +43,11 @@ pub extern "C" fn _start() -> ! {
     kmain(0)
 }
 
+/// Architecture-independent kernel entry point.
+///
+/// # Parameters
+/// - `boot_arg`: On AArch64, the physical pointer to the Flattened Device Tree (DTB)
+///   passed in `x0` by QEMU or Qualcomm ABL. On x86_64, the bootloader info pointer.
 #[no_mangle]
 pub extern "C" fn kmain(boot_arg: usize) -> ! {
     kprintln!("==========================================");
@@ -29,11 +55,12 @@ pub extern "C" fn kmain(boot_arg: usize) -> ! {
     kprintln!("  ABI: Lucid | Linux (.so/.ko) | Darwin (.dylib/.kext)");
     kprintln!("==========================================");
 
+    // Bring up arch-specific trap/exception tables and register PID 0 (`kernel_task`).
     arch::report_boot_state(boot_arg);
     arch::init_arch();
     kernel::task::init();
 
-    // 1. Verify PMM + 4KB 4-level VMM page table mapping & translation
+    // 1. Verify PMM frame allocation + 4-level 4 KB VMM page-table walk.
     let user_frame = mm::alloc_page().expect("PMM alloc_page failed");
     let mut aspace = mm::vmm::AddressSpace::new().expect("VMM AddressSpace::new failed");
     let test_va = 0x0000_0001_0000_0000usize;
@@ -49,21 +76,23 @@ pub extern "C" fn kmain(boot_arg: usize) -> ! {
         test_va + 0x42, translated, free_pages, total_pages
     );
 
-    // 2. Execute live hardware ABI traps (Darwin svc #0x80 + Linux svc #0)
+    // 2. Execute live hardware ABI traps (Darwin `svc #0x80` + Linux `svc #0`).
     arch::run_abi_selftest();
 
-    // 3. Execute genuine EL1 -> EL0 userspace transition & Darwin syscall return
+    // 3. Execute genuine EL1 -> EL0 userspace transition and verify clean Darwin exit.
     arch::run_el0_selftest();
 
-    // 4. Boot Gumball PID 1 (Mach bootstrap, .ko + .kext driver loading)
+    // 4. Bring up Gumball PID 1 (`gumballd`), Mach bootstrap port, and `.ko`/`.kext` drivers.
     gumball::bootstrap_pid1();
 
-    // 5. Launch interactive Gumball Shell (gsh) over PL011 / COM1 UART
+    // 5. Hand control to the interactive Gumball Shell (`gsh`) over serial UART.
     gumball::shell::run();
 }
 
+/// Global `no_std` panic handler. Prints the panic location/message and halts CPU0.
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
-    kprintln!("\n[PANIC] {}", info);
+    kprintln!("\n[KERNEL PANIC] {}", info);
+    kprintln!("[KERNEL PANIC] signature={:#018x} | CPU0 halted.", LUCID_CREATOR_MAGIC);
     arch::halt_forever()
 }

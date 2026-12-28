@@ -1,3 +1,14 @@
+//! # Universal Kernel Module Loader (`kmod`)
+//!
+//! Detects and loads both Linux kernel modules (`.ko`, ELF64 `ET_REL`) and macOS
+//! kernel extensions (`.kext`, Mach-O `MH_KEXT_BUNDLE` / `MH_OBJECT`), resolving
+//! undefined KPI symbols against Lucid's unified [`ksymtab`].
+//!
+//! ## Architecture Note for Contributors
+//! Instead of duplicating driver subsystems, `.ko` and `.kext` modules both bind
+//! against thin C-ABI shims in `src/kpi/` that forward into Lucid's native PMM,
+//! console, and device registry.
+
 pub mod elf_ko;
 pub mod ksymtab;
 pub mod macho_kext;
@@ -5,14 +16,19 @@ pub mod macho_kext;
 use crate::kernel::sync::SpinLock;
 use crate::loader::MH_MAGIC_64;
 
+/// Maximum number of concurrently tracked kernel modules.
 pub const MAX_MODULES: usize = 16;
 
+/// Binary container format of a loaded kernel driver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModuleFormat {
+    /// Linux ELF64 relocatable object (`.ko`).
     LinuxKo,
+    /// Darwin/macOS Mach-O 64-bit kext bundle (`.kext`).
     DarwinKext,
 }
 
+/// Metadata entry stored in the global module registry for `gsh kmod`.
 #[derive(Debug, Clone, Copy)]
 pub struct LoadedModule {
     pub active: bool,
@@ -50,11 +66,12 @@ fn register_module(name: &'static str, format: ModuleFormat, bound_syms: usize) 
     }
 }
 
+/// Return a lock-free copy of the loaded module table for diagnostics.
 pub fn snapshot_modules() -> [LoadedModule; MAX_MODULES] {
     *MODULE_REGISTRY.lock()
 }
 
-/// Auto-detect `.ko` (ELF64) vs `.kext` (Mach-O64) and bind it against Lucid's unified KSYMTAB.
+/// Inspect `image`, auto-detect `.ko` vs `.kext`, verify required KPI symbols, and register it.
 pub fn load_module(
     name: &'static str,
     image: &[u8],

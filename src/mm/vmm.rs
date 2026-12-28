@@ -1,6 +1,13 @@
+//! # Virtual Memory Manager (VMM)
+//!
+//! 4-level 4 KB page table manager (`L0 -> L1 -> L2 -> L3`, 48-bit VA space).
+//! Descriptor bit layout currently targets AArch64 VMSAv8-64 (`TTBR0_EL1`); x86_64
+//! `PML4`/`CR3` flag encoding will be gated behind `#[cfg(target_arch)]` when
+//! Limine higher-half paging is wired up.
+
 use super::{alloc_page, PAGE_SIZE};
 
-/// Architecture-independent virtual memory protection flags.
+/// Architecture-independent virtual page permission flags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PageFlags(pub u64);
 
@@ -15,23 +22,24 @@ impl PageFlags {
     }
 }
 
-/// 4-level 4KB page table root (compatible with AArch64 TTBR0_EL1 and x86_64 PML4/CR3).
+/// Per-task virtual address space rooted at a 4 KB-aligned L0/PML4 table.
 pub struct AddressSpace {
     root_phys: usize,
     mapped_pages: usize,
 }
 
-const DESC_VALID: u64 = 1 << 0;
-const DESC_TABLE_OR_PAGE: u64 = 1 << 1;
-const DESC_AF: u64 = 1 << 10;
-const DESC_AP_USER: u64 = 1 << 6;
-const DESC_AP_RO: u64 = 1 << 7;
-const DESC_UXN: u64 = 1 << 54;
-const DESC_PXN: u64 = 1 << 53;
+// AArch64 VMSAv8-64 4KB granule descriptor bits
+const DESC_VALID: u64 = 1 << 0;          // Entry is valid
+const DESC_TABLE_OR_PAGE: u64 = 1 << 1;  // Table descriptor (L0-L2) or Page descriptor (L3)
+const DESC_AP_USER: u64 = 1 << 6;        // AP[1]: allow EL0 access
+const DESC_AP_RO: u64 = 1 << 7;          // AP[2]: read-only
+const DESC_AF: u64 = 1 << 10;            // Access Flag (must be 1 to avoid Access Flag fault)
+const DESC_PXN: u64 = 1 << 53;           // Privileged Execute-Never
+const DESC_UXN: u64 = 1 << 54;           // Unprivileged Execute-Never
 const ADDR_MASK: u64 = 0x0000_ffff_ffff_f000;
 
 impl AddressSpace {
-    /// Allocate a fresh 4KB root page table.
+    /// Allocate a fresh, zeroed 4 KB root page table from the PMM.
     pub fn new() -> Option<Self> {
         let root_phys = alloc_page()?;
         Some(Self {
@@ -40,15 +48,18 @@ impl AddressSpace {
         })
     }
 
+    /// Physical address of the root page table (suitable for `TTBR0_EL1` / `CR3`).
     pub fn root_phys(&self) -> usize {
         self.root_phys
     }
 
+    /// Number of 4 KB leaf pages mapped in this address space.
     pub fn mapped_pages(&self) -> usize {
         self.mapped_pages
     }
 
-    /// Map a single 4KB virtual page `va` -> physical frame `pa` across L0 -> L1 -> L2 -> L3.
+    /// Map a single 4 KB virtual page `va` -> physical frame `pa` with `flags`.
+    /// Intermediate L1/L2/L3 tables are allocated on demand from the PMM.
     pub fn map_page(&mut self, va: usize, pa: usize, flags: PageFlags) -> Result<(), &'static str> {
         let l0_idx = (va >> 39) & 0x1ff;
         let l1_idx = (va >> 30) & 0x1ff;
@@ -70,13 +81,15 @@ impl AddressSpace {
             leaf |= DESC_UXN | DESC_PXN;
         }
 
+        // SAFETY: `l3` is a valid, 4KB-aligned physical frame allocated by the PMM.
+        // Currently assumes identity-mapped kernel RAM during early bring-up.
         let table = unsafe { core::slice::from_raw_parts_mut(l3 as *mut u64, PAGE_SIZE / 8) };
         table[l3_idx] = leaf;
         self.mapped_pages += 1;
         Ok(())
     }
 
-    /// Software page-table walk verifying `va` -> `pa` translation.
+    /// Software page-table walk translating `va` to its mapped physical address.
     pub fn translate(&self, va: usize) -> Option<usize> {
         let l0_idx = (va >> 39) & 0x1ff;
         let l1_idx = (va >> 30) & 0x1ff;
