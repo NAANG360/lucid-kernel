@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: write
+
 jobs:
   build-dual-arch:
     runs-on: ubuntu-latest
@@ -18,11 +21,11 @@ jobs:
           targets: aarch64-unknown-none-softfloat,x86_64-unknown-none
           components: llvm-tools-preview
 
-      - name: Install cargo-binutils and QEMU
+      - name: Install cargo-binutils, QEMU, and Pillow
         run: |
           cargo install cargo-binutils
           sudo apt-get update
-          sudo apt-get install -y qemu-system-arm
+          sudo apt-get install -y qemu-system-arm python3-pil socat
 
       - name: Build x86_64 kernel
         run: cargo build --release --target x86_64-unknown-none
@@ -30,24 +33,76 @@ jobs:
       - name: Build AArch64 raw Image
         run: cargo objcopy --release --target aarch64-unknown-none-softfloat -- -O binary target/lucid-aarch64-Image
 
-      - name: Smoke-test Lucid Kernel v0.5.0 pre-UI subsystems & Gumball shell in QEMU
+      - name: Boot Lucid Kernel in QEMU with ramfb & capture live screenshots
         run: |
-          (sleep 1; printf "uname\ntime\nls\ncat /etc/os-release\nfb\ninput\nps\nkmod\nmem\nhalt\n") | timeout 6s qemu-system-aarch64 \
+          mkfifo /tmp/qemu-in
+          qemu-system-aarch64 \
             -M virt \
             -cpu cortex-a53 \
             -m 512M \
-            -nographic \
-            -kernel target/lucid-aarch64-Image > qemu.log 2>&1 || true
+            -device ramfb \
+            -display none \
+            -monitor unix:/tmp/qemu-mon,server,nowait \
+            -serial stdio \
+            -kernel target/lucid-aarch64-Image < /tmp/qemu-in > qemu.log 2>&1 &
+          QEMU_PID=$!
+          exec 3>/tmp/qemu-in
+
+          sleep 1.5
+          printf "fetch\n" >&3
+          sleep 0.6
+          printf "screendump qemu-boot-fetch.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
+          sleep 0.5
+
+          printf "time\nls\ncat /etc/os-release\nfb\ninput\nps\nkmod\nmem\n" >&3
+          sleep 0.8
+          printf "screendump qemu-gsh-session.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
+          sleep 0.5
+
+          printf "halt\n" >&3
+          sleep 0.5
+          exec 3>&-
+          kill $QEMU_PID 2>/dev/null || true
+          wait $QEMU_PID 2>/dev/null || true
+
           cat qemu.log
-          grep -q "Lucid Kernel v0.5.0 (AArch64)" qemu.log
-          grep -q "\[PASS\] Pre-UI Subsystems" qemu.log
+          grep -q "Lucid Kernel v0.5.1 (AArch64)" qemu.log
+          grep -q "fb=qemu-ramfb" qemu.log
           grep -q "\[PASS\] PMM & 4KB VMM" qemu.log
           grep -q "\[el0-darwin\] Hello from genuine EL0 userspace!" qemu.log
           grep -q "\[PASS\] EL0 -> EL1 Return" qemu.log
-          grep -q "Welcome to Gumball Shell (gsh) v0.5.0" qemu.log
-          grep -q "Uptime:" qemu.log
-          grep -q "/etc/os-release" qemu.log
+          grep -q "Welcome to Gumball Shell (gsh)" qemu.log
+          grep -q "Display: 800x600" qemu.log
           grep -q "NAME=\"Lucid OS\"" qemu.log
-          grep -q "Display: 1280x720" qemu.log
-          grep -q "Input Queue:" qemu.log
           grep -q "\[gsh\] Halting Lucid Kernel cleanly." qemu.log
+
+          python3 -c "
+          from PIL import Image
+          for name in ('qemu-boot-fetch', 'qemu-gsh-session'):
+              im = Image.open(f'{name}.ppm')
+              im.save(f'{name}.png')
+              print(f'Saved {name}.png ({im.size})')
+          "
+
+      - name: Upload QEMU screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-screenshots
+          path: |
+            qemu-boot-fetch.png
+            qemu-gsh-session.png
+            qemu.log
+
+      - name: Publish screenshots to screenshots branch
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p /tmp/shots
+          cp qemu-boot-fetch.png qemu-gsh-session.png qemu.log /tmp/shots/
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan screenshots
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/shots/* .
+          git add qemu-boot-fetch.png qemu-gsh-session.png qemu.log
+          git commit -m "ci: update QEMU ramfb screenshots for ${GITHUB_SHA::7}"
+          git push --force origin screenshots

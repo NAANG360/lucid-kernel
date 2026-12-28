@@ -3,6 +3,7 @@ pub mod exceptions;
 use core::arch::asm;
 use core::fmt;
 use core::ptr::{read_volatile, write_volatile};
+use crate::gfx;
 use crate::mm;
 
 pub const ARCH_NAME: &str = "AArch64";
@@ -23,6 +24,7 @@ impl EarlyConsole {
             }
             write_volatile(UART_DR as *mut u32, byte as u32);
         }
+        gfx::console_putc(byte);
     }
 
     /// Non-blocking PL011 UART receive.

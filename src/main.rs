@@ -5,15 +5,15 @@
 //! and Darwin (Mach-O 64-bit / `.dylib` / `.kext`) workloads can coexist on one kernel core.
 //!
 //! ## Boot Sequence (`kmain`)
-//! 1. Early serial console banner (`PL011` on AArch64, `COM1` on x86_64).
-//! 2. Hardware monotonic clock (`time::init`), exception vectors (`arch::init_arch`),
+//! 1. Probe live display hardware (`gfx::init` — QEMU `ramfb` or headless fallback).
+//! 2. Early serial + graphical framebuffer banner (`PL011` on AArch64, `COM1` on x86_64).
+//! 3. Hardware monotonic clock (`time::init`), exception vectors (`arch::init_arch`),
 //!    and PID 0 (`kernel_task`).
-//! 3. Pre-UI core subsystems: early RamFS (`fs::init`), display/framebuffer HAL
-//!    (`gfx::init_headless`), and unified input event queue (`input`).
-//! 4. PMM + 4-level 4 KB VMM self-check.
-//! 5. Live hardware ABI trap verification (`svc #0x80` Darwin + `svc #0` Linux).
-//! 6. Genuine EL1 -> EL0 userspace transition probe.
-//! 7. Gumball PID 1 (`gumballd`) bootstrap + interactive Gumball Shell (`gsh`).
+//! 4. Pre-UI core subsystems: early RamFS (`fs::init`) and unified input event queue (`input`).
+//! 5. PMM + 4-level 4 KB VMM self-check.
+//! 6. Live hardware ABI trap verification (`svc #0x80` Darwin + `svc #0` Linux).
+//! 7. Genuine EL1 -> EL0 userspace transition probe.
+//! 8. Gumball PID 1 (`gumballd`) bootstrap + interactive Gumball Shell (`gsh`).
 
 #![no_std]
 #![no_main]
@@ -50,14 +50,13 @@ pub extern "C" fn _start() -> ! {
 }
 
 /// Architecture-independent kernel entry point.
-///
-/// # Parameters
-/// - `boot_arg`: On AArch64, the physical pointer to the Flattened Device Tree (DTB)
-///   passed in `x0` by QEMU or Qualcomm ABL. On x86_64, the bootloader info pointer.
 #[no_mangle]
 pub extern "C" fn kmain(boot_arg: usize) -> ! {
+    // Attach graphical framebuffer first so the boot banner renders on screen too.
+    gfx::init();
+
     kprintln!("==========================================");
-    kprintln!("  Lucid Kernel v0.5.0 ({})", arch::ARCH_NAME);
+    kprintln!("  Lucid Kernel v0.5.1 ({})", arch::ARCH_NAME);
     kprintln!("  ABI: Lucid | Linux (.so/.ko) | Darwin (.dylib/.kext)");
     kprintln!("==========================================");
 
@@ -67,15 +66,16 @@ pub extern "C" fn kmain(boot_arg: usize) -> ! {
     arch::init_arch();
     kernel::task::init();
 
-    // Bring up pre-UI foundational subsystems (VFS, Framebuffer HAL, Input Queue).
+    // Bring up pre-UI foundational subsystems (VFS, Input Queue).
     fs::init();
-    gfx::init_headless();
     input::push(input::InputEventKind::PointerMove { x: 0, y: 0 });
     let _ = input::pop();
+    let fb_drv = gfx::info().map(|f| f.driver_name).unwrap_or("none");
     kprintln!(
-        "[PASS] Pre-UI Subsystems : clock={} Hz | vfs={} nodes | fb=ready | input=ready",
+        "[PASS] Pre-UI Subsystems : clock={} Hz | vfs={} nodes | fb={} | input=ready",
         time::freq_hz(),
-        fs::node_count()
+        fs::node_count(),
+        fb_drv
     );
 
     // 1. Verify PMM frame allocation + 4-level 4 KB VMM page-table walk.
@@ -103,7 +103,7 @@ pub extern "C" fn kmain(boot_arg: usize) -> ! {
     // 4. Bring up Gumball PID 1 (`gumballd`), Mach bootstrap port, and `.ko`/`.kext` drivers.
     gumball::bootstrap_pid1();
 
-    // 5. Hand control to the interactive Gumball Shell (`gsh`) over serial UART.
+    // 5. Hand control to the interactive Gumball Shell (`gsh`) over serial + framebuffer.
     gumball::shell::run();
 }
 
