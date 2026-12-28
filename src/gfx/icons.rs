@@ -15,6 +15,10 @@ pub enum AppIcon {
     Modules,
     Settings,
     Trash,
+    Media,
+    Calculator,
+    Clock,
+    Notes,
 }
 
 pub struct IconData {
@@ -794,5 +798,9 @@ pub fn get(icon: AppIcon) -> IconData {
         AppIcon::Modules => IconData { palette: &PAL_MODULES, pixels: &PIX_MODULES },
         AppIcon::Settings => IconData { palette: &PAL_SETTINGS, pixels: &PIX_SETTINGS },
         AppIcon::Trash => IconData { palette: &PAL_TRASH, pixels: &PIX_TRASH },
+        AppIcon::Media => IconData { palette: &PAL_MODULES, pixels: &PIX_MODULES },
+        AppIcon::Calculator => IconData { palette: &PAL_SETTINGS, pixels: &PIX_SETTINGS },
+        AppIcon::Clock => IconData { palette: &PAL_MONITOR, pixels: &PIX_MONITOR },
+        AppIcon::Notes => IconData { palette: &PAL_FILES, pixels: &PIX_FILES },
     }
 }
