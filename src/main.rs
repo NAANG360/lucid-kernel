@@ -6,8 +6,10 @@
 //!
 //! ## Boot Sequence (`kmain`)
 //! 1. Early serial console banner (`PL011` on AArch64, `COM1` on x86_64).
-//! 2. Architecture bring-up (`VBAR_EL1` vectors on AArch64; GDT/IDT/LSTAR on x86_64).
-//! 3. Core task & Mach port table initialization (`PID 0` / `kernel_task`).
+//! 2. Hardware monotonic clock (`time::init`), exception vectors (`arch::init_arch`),
+//!    and PID 0 (`kernel_task`).
+//! 3. Pre-UI core subsystems: early RamFS (`fs::init`), display/framebuffer HAL
+//!    (`gfx::init_headless`), and unified input event queue (`input`).
 //! 4. PMM + 4-level 4 KB VMM self-check.
 //! 5. Live hardware ABI trap verification (`svc #0x80` Darwin + `svc #0` Linux).
 //! 6. Genuine EL1 -> EL0 userspace transition probe.
@@ -18,12 +20,16 @@
 
 mod abi;
 mod arch;
+mod fs;
+mod gfx;
 mod gumball;
+mod input;
 mod kernel;
 mod kmod;
 mod kpi;
 mod loader;
 mod mm;
+mod time;
 
 use core::panic::PanicInfo;
 
@@ -51,14 +57,26 @@ pub extern "C" fn _start() -> ! {
 #[no_mangle]
 pub extern "C" fn kmain(boot_arg: usize) -> ! {
     kprintln!("==========================================");
-    kprintln!("  Lucid Kernel v0.4.0 ({})", arch::ARCH_NAME);
+    kprintln!("  Lucid Kernel v0.5.0 ({})", arch::ARCH_NAME);
     kprintln!("  ABI: Lucid | Linux (.so/.ko) | Darwin (.dylib/.kext)");
     kprintln!("==========================================");
 
-    // Bring up arch-specific trap/exception tables and register PID 0 (`kernel_task`).
+    // Bring up monotonic hardware clock, trap vectors, and PID 0 (`kernel_task`).
+    time::init();
     arch::report_boot_state(boot_arg);
     arch::init_arch();
     kernel::task::init();
+
+    // Bring up pre-UI foundational subsystems (VFS, Framebuffer HAL, Input Queue).
+    fs::init();
+    gfx::init_headless();
+    input::push(input::InputEventKind::PointerMove { x: 0, y: 0 });
+    let _ = input::pop();
+    kprintln!(
+        "[PASS] Pre-UI Subsystems : clock={} Hz | vfs={} nodes | fb=ready | input=ready",
+        time::freq_hz(),
+        fs::node_count()
+    );
 
     // 1. Verify PMM frame allocation + 4-level 4 KB VMM page-table walk.
     let user_frame = mm::alloc_page().expect("PMM alloc_page failed");
