@@ -20,10 +20,7 @@ pub fn bootstrap_pid1() {
     let _sh_pid = task::spawn("gsh", Personality::Lucid).expect("failed to spawn gsh");
     let bootstrap_port = task::bootstrap_port();
 
-    crate::kprintln!("------------------------------------------");
-    crate::kprintln!("  Gumball PID 1 (gumballd) online [pid={}]", pid);
-    crate::kprintln!("  IPC bootstrap port  : {}", bootstrap_port);
-    crate::kprintln!("------------------------------------------");
+    crate::kprintln!("[init] gumballd online (pid={}, ipc_port={})", pid, bootstrap_port);
 
     // 1. Register Gumball root service on the IPC bootstrap port
     let mut reg_msg = ipc::IpcMessage::empty();

@@ -1,8 +1,8 @@
-//! # Display, Linear Framebuffer HAL & HD Truecolor Console (`gfx`)
+//! # Display, Linear Framebuffer HAL & Raw Hardware Console (`gfx`)
 //!
-//! Hardware-independent linear framebuffer abstraction and crisp 8x16 HD console
-//! with zero-allocation ANSI 24-bit SGR (`\x1b[38;2;R;G;Bm`) parsing so both
-//! serial terminals and the 1280x720 framebuffer render identical truecolor output.
+//! Full-bleed `fbcon`-style framebuffer console mapped 1:1 to `8x16` bitmap
+//! glyphs (158x44 cells at 1280x720) with pure `#000000` background, underline
+//! cursor, and 24-bit ANSI foreground + background SGR support.
 
 pub mod font;
 pub mod ramfb;
@@ -30,21 +30,17 @@ pub struct FramebufferInfo {
     pub driver_name: &'static str,
 }
 
-// Workstation Charcoal palette (see DESIGN.md)
-const COLOR_BG: u32 = 0x0014_1517;
-const COLOR_SURFACE: u32 = 0x001B_1D20;
-const COLOR_HAIRLINE: u32 = 0x002B_2E33;
-const COLOR_INK: u32 = 0x00E6_E6E2;
-const COLOR_MUTED: u32 = 0x008B_9098;
+// Pure hardware console colors (0x00RRGGBB)
+const COLOR_BG: u32 = 0x0000_0000;
+const COLOR_INK: u32 = 0x00CC_CCCC;
+const COLOR_BRIGHT: u32 = 0x00E6_E6E2;
 const COLOR_PASS: u32 = 0x0068_B97A;
 const COLOR_INFO: u32 = 0x006A_A1D6;
-const COLOR_PROMPT: u32 = 0x00D8_A24A;
 
-const HEADER_HEIGHT: u32 = 40;
-const MARGIN_X: u32 = 24;
-const MARGIN_Y: u32 = 16;
-const CELL_W: u32 = 9;   // 8px glyph + 1px horizontal tracking
-const CELL_H: u32 = 20;  // 16px glyph + 4px line leading
+const MARGIN_X: u32 = 8;
+const MARGIN_Y: u32 = 8;
+const CELL_W: u32 = 8;
+const CELL_H: u32 = 16;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum AnsiState {
@@ -58,11 +54,13 @@ struct FbConsoleState {
     row: u32,
     line_fg: u32,
     ansi_fg: Option<u32>,
+    ansi_bg: Option<u32>,
     ansi_state: AnsiState,
-    csi_buf: [u8; 32],
+    csi_buf: [u8; 48],
     csi_len: usize,
     line_prefix: [u8; 8],
     prefix_len: usize,
+    cursor_drawn: bool,
 }
 
 impl FbConsoleState {
@@ -72,18 +70,20 @@ impl FbConsoleState {
             row: 0,
             line_fg: COLOR_INK,
             ansi_fg: None,
+            ansi_bg: None,
             ansi_state: AnsiState::Normal,
-            csi_buf: [0; 32],
+            csi_buf: [0; 48],
             csi_len: 0,
             line_prefix: [0; 8],
             prefix_len: 0,
+            cursor_drawn: false,
         }
     }
 
     /// Apply a completed CSI SGR sequence (`params` ending in `'m'`).
-    /// Supports `0` (reset) and `38;2;R;G;B` (24-bit foreground color).
+    /// Supports `0` (reset), `1` (bright fg), `38;2;R;G;B` (fg), and `48;2;R;G;B` (bg).
     fn apply_sgr(&mut self) {
-        let mut nums = [0u32; 6];
+        let mut nums = [0u32; 12];
         let mut count = 0usize;
         let mut cur = 0u32;
         let mut has_digit = false;
@@ -107,13 +107,42 @@ impl FbConsoleState {
             count += 1;
         }
 
-        if count == 0 || nums[0] == 0 {
+        if count == 0 {
             self.ansi_fg = None;
-        } else if count >= 5 && nums[0] == 38 && nums[1] == 2 {
-            let r = nums[2].min(255);
-            let g = nums[3].min(255);
-            let b = nums[4].min(255);
-            self.ansi_fg = Some((r << 16) | (g << 8) | b);
+            self.ansi_bg = None;
+            return;
+        }
+
+        let mut i = 0usize;
+        while i < count {
+            match nums[i] {
+                0 => {
+                    self.ansi_fg = None;
+                    self.ansi_bg = None;
+                    i += 1;
+                }
+                1 => {
+                    self.ansi_fg = Some(COLOR_BRIGHT);
+                    i += 1;
+                }
+                38 if i + 4 < count && nums[i + 1] == 2 => {
+                    let r = nums[i + 2].min(255);
+                    let g = nums[i + 3].min(255);
+                    let b = nums[i + 4].min(255);
+                    self.ansi_fg = Some((r << 16) | (g << 8) | b);
+                    i += 5;
+                }
+                48 if i + 4 < count && nums[i + 1] == 2 => {
+                    let r = nums[i + 2].min(255);
+                    let g = nums[i + 3].min(255);
+                    let b = nums[i + 4].min(255);
+                    self.ansi_bg = Some((r << 16) | (g << 8) | b);
+                    i += 5;
+                }
+                _ => {
+                    i += 1;
+                }
+            }
         }
     }
 }
@@ -126,7 +155,7 @@ static FB_CON: SpinLock<FbConsoleState> = SpinLock::new(FbConsoleState::new());
 pub fn init() {
     if let Some(fb) = ramfb::try_init() {
         register(fb);
-        clear_and_draw_chrome();
+        clear_console();
     } else {
         register(FramebufferInfo {
             base_addr: 0,
@@ -185,7 +214,7 @@ pub fn fill_rect(x: u32, y: u32, w: u32, h: u32, argb: u32) {
 /// Draw a single 8x16 ASCII glyph at pixel coordinates `(px, py)`.
 pub fn draw_char(px: u32, py: u32, ch: u8, fg: u32, bg: u32) {
     let Some(fb) = info() else { return };
-    if fb.base_addr == 0 || px + 8 > fb.width || py + 16 > fb.height {
+    if fb.base_addr == 0 || px + CELL_W > fb.width || py + CELL_H > fb.height {
         return;
     }
     let bitmap = font::glyph(ch);
@@ -209,36 +238,42 @@ pub fn draw_str(mut px: u32, py: u32, s: &str, fg: u32, bg: u32) {
     }
 }
 
-/// Clear the framebuffer and draw a restrained workstation status strip.
-pub fn clear_and_draw_chrome() {
-    let Some(fb) = info() else { return };
-    if fb.base_addr == 0 {
+#[inline]
+fn draw_cursor(fb: &FramebufferInfo, col: u32, row: u32, color: u32) {
+    let px = MARGIN_X + col * CELL_W;
+    let py = MARGIN_Y + row * CELL_H + (CELL_H - 2);
+    if px + CELL_W > fb.width || py + 2 > fb.height {
         return;
     }
+    fill_rect(px, py, CELL_W, 2, color);
+}
+
+fn clear_locked(fb: &FramebufferInfo, con: &mut FbConsoleState) {
     fill_rect(0, 0, fb.width, fb.height, COLOR_BG);
-    fill_rect(0, 0, fb.width, HEADER_HEIGHT - 1, COLOR_SURFACE);
-    fill_rect(0, HEADER_HEIGHT - 1, fb.width, 1, COLOR_HAIRLINE);
-
-    draw_str(MARGIN_X, 12, "Lucid 0.7.0", COLOR_INK, COLOR_SURFACE);
-    draw_str(MARGIN_X + 12 * CELL_W, 12, "Gumball Console", COLOR_MUTED, COLOR_SURFACE);
-
-    let right_label = "1280x720  tty0";
-    let right_x = fb.width.saturating_sub(MARGIN_X + (right_label.len() as u32) * CELL_W);
-    draw_str(right_x, 12, right_label, COLOR_MUTED, COLOR_SURFACE);
-
-    let mut con = FB_CON.lock();
     con.col = 0;
     con.row = 0;
     con.line_fg = COLOR_INK;
     con.ansi_fg = None;
-    con.ansi_state = AnsiState::Normal;
-    con.csi_len = 0;
+    con.ansi_bg = None;
     con.prefix_len = 0;
+    con.cursor_drawn = false;
+}
+
+/// Clear the entire framebuffer console to pure black and reset cursor to `(0, 0)`.
+pub fn clear_console() {
+    let Some(fb) = info() else { return };
+    if fb.base_addr == 0 {
+        return;
+    }
+    let mut con = FB_CON.lock();
+    clear_locked(&fb, &mut con);
+    draw_cursor(&fb, 0, 0, COLOR_INK);
+    con.cursor_drawn = true;
 }
 
 /// Scroll the framebuffer console region up by one text row (in-place blit).
 fn scroll_up_one_row(fb: &FramebufferInfo) {
-    let top_y = (HEADER_HEIGHT + MARGIN_Y) as usize;
+    let top_y = MARGIN_Y as usize;
     let bot_y = (fb.height.saturating_sub(MARGIN_Y)) as usize;
     let shift = CELL_H as usize;
     if bot_y <= top_y + shift {
@@ -257,22 +292,21 @@ fn scroll_up_one_row(fb: &FramebufferInfo) {
     fill_rect(0, (bot_y - shift) as u32, fb.width, shift as u32, COLOR_BG);
 }
 
-/// Mirror a character from the serial console onto the HD graphical framebuffer
-/// with 24-bit ANSI SGR support and semantic tag coloring.
+/// Mirror a character from the serial console onto the raw `fbcon` framebuffer.
 pub fn console_putc(ch: u8) {
     let Some(fb) = info() else { return };
     if fb.base_addr == 0 {
         return;
     }
     let max_cols = (fb.width.saturating_sub(MARGIN_X * 2)) / CELL_W;
-    let max_rows = (fb.height.saturating_sub(HEADER_HEIGHT + MARGIN_Y * 2)) / CELL_H;
+    let max_rows = (fb.height.saturating_sub(MARGIN_Y * 2)) / CELL_H;
     if max_cols == 0 || max_rows == 0 {
         return;
     }
 
     let mut con = FB_CON.lock();
 
-    // Handle ANSI escape sequences cleanly
+    // Handle VT100 / ANSI CSI escape sequences cleanly
     match con.ansi_state {
         AnsiState::Esc => {
             if ch == b'[' {
@@ -285,8 +319,21 @@ pub fn console_putc(ch: u8) {
         }
         AnsiState::Csi => {
             if (0x40..=0x7e).contains(&ch) {
-                if ch == b'm' {
-                    con.apply_sgr();
+                match ch {
+                    b'm' => con.apply_sgr(),
+                    b'J' if con.csi_len == 1 && con.csi_buf[0] == b'2' => {
+                        clear_locked(&fb, &mut con);
+                    }
+                    b'H' if con.csi_len == 0 => {
+                        if con.cursor_drawn {
+                            draw_cursor(&fb, con.col, con.row, COLOR_BG);
+                            con.cursor_drawn = false;
+                        }
+                        con.col = 0;
+                        con.row = 0;
+                        con.prefix_len = 0;
+                    }
+                    _ => {}
                 }
                 con.ansi_state = AnsiState::Normal;
                 con.csi_len = 0;
@@ -305,6 +352,12 @@ pub fn console_putc(ch: u8) {
         }
     }
 
+    // Erase previous underline cursor before mutating the cell
+    if con.cursor_drawn {
+        draw_cursor(&fb, con.col, con.row, COLOR_BG);
+        con.cursor_drawn = false;
+    }
+
     match ch {
         b'\r' => {}
         b'\n' => {
@@ -321,37 +374,43 @@ pub fn console_putc(ch: u8) {
             if con.col > 0 {
                 con.col -= 1;
                 let px = MARGIN_X + con.col * CELL_W;
-                let py = HEADER_HEIGHT + MARGIN_Y + con.row * CELL_H;
+                let py = MARGIN_Y + con.row * CELL_H;
                 draw_char(px, py, b' ', COLOR_INK, COLOR_BG);
             }
         }
         0x20..=0x7e => {
-            if con.ansi_fg.is_none() && con.prefix_len < 8 {
+            if con.ansi_fg.is_none() && con.ansi_bg.is_none() && con.prefix_len < 8 {
                 let idx = con.prefix_len;
                 con.line_prefix[idx] = ch;
                 con.prefix_len += 1;
 
                 if con.prefix_len == 6 && &con.line_prefix[..6] == b"[PASS]" {
                     con.line_fg = COLOR_PASS;
-                    let py = HEADER_HEIGHT + MARGIN_Y + con.row * CELL_H;
+                    let py = MARGIN_Y + con.row * CELL_H;
                     draw_str(MARGIN_X, py, "[PASS]", COLOR_PASS, COLOR_BG);
                     con.col = 6;
+                    draw_cursor(&fb, con.col, con.row, COLOR_INK);
+                    con.cursor_drawn = true;
                     return;
                 } else if con.prefix_len == 8 && &con.line_prefix[..8] == b"gumball#" {
                     con.line_fg = COLOR_INK;
-                    let py = HEADER_HEIGHT + MARGIN_Y + con.row * CELL_H;
-                    draw_str(MARGIN_X, py, "gumball#", COLOR_PROMPT, COLOR_BG);
+                    let py = MARGIN_Y + con.row * CELL_H;
+                    draw_str(MARGIN_X, py, "gumball#", COLOR_BRIGHT, COLOR_BG);
                     con.col = 8;
+                    draw_cursor(&fb, con.col, con.row, COLOR_INK);
+                    con.cursor_drawn = true;
                     return;
                 } else if con.prefix_len == 6
                     && (&con.line_prefix[..6] == b"[boot]"
-                        || &con.line_prefix[..6] == b"[kmod]"
-                        || &con.line_prefix[..6] == b"[drv ]")
+                        || &con.line_prefix[..6] == b"[init]"
+                        || &con.line_prefix[..6] == b"[kmod]")
                 {
-                    let py = HEADER_HEIGHT + MARGIN_Y + con.row * CELL_H;
+                    let py = MARGIN_Y + con.row * CELL_H;
                     let tag = core::str::from_utf8(&con.line_prefix[..6]).unwrap_or("");
                     draw_str(MARGIN_X, py, tag, COLOR_INFO, COLOR_BG);
                     con.col = 6;
+                    draw_cursor(&fb, con.col, con.row, COLOR_INK);
+                    con.cursor_drawn = true;
                     return;
                 }
             }
@@ -363,9 +422,10 @@ pub fn console_putc(ch: u8) {
             } else {
                 con.line_fg
             };
+            let bg = con.ansi_bg.unwrap_or(COLOR_BG);
             let px = MARGIN_X + con.col * CELL_W;
-            let py = HEADER_HEIGHT + MARGIN_Y + con.row * CELL_H;
-            draw_char(px, py, ch, fg, COLOR_BG);
+            let py = MARGIN_Y + con.row * CELL_H;
+            draw_char(px, py, ch, fg, bg);
             con.col += 1;
             if con.col >= max_cols {
                 con.col = 0;
@@ -380,4 +440,7 @@ pub fn console_putc(ch: u8) {
         }
         _ => {}
     }
+
+    draw_cursor(&fb, con.col, con.row, COLOR_INK);
+    con.cursor_drawn = true;
 }

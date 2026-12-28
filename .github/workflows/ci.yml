@@ -33,7 +33,7 @@ jobs:
       - name: Build AArch64 raw Image
         run: cargo objcopy --release --target aarch64-unknown-none-softfloat -- -O binary target/lucid-aarch64-Image
 
-      - name: Boot Lucid Kernel v0.7.0 in QEMU (1280x720 ramfb) & capture screenshots
+      - name: Boot Lucid Kernel v0.7.1 in QEMU (1280x720 fbcon) & capture screenshots
         run: |
           mkfifo /tmp/qemu-in
           qemu-system-aarch64 \
@@ -52,8 +52,6 @@ jobs:
           exec 3>/tmp/qemu-in
 
           sleep 1.5
-          printf "clear\n" >&3
-          sleep 0.3
           printf "neofetch\ndate\n" >&3
           sleep 0.7
           printf "screendump qemu-boot-fetch.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
@@ -73,12 +71,13 @@ jobs:
           wait $QEMU_PID 2>/dev/null || true
 
           cat qemu.log
-          grep -q "Lucid Kernel 0.7.0 (AArch64)" qemu.log
+          grep -q "Lucid Kernel 0.7.1 (AArch64)" qemu.log
           grep -q "\[PASS\] Driver Stack" qemu.log
           grep -q "virtio-rng" qemu.log
           grep -q "virtio-input" qemu.log
           grep -q "RTC UTC:" qemu.log
-          grep -q "OS      :.*Lucid 0.7.0" qemu.log
+          grep -q "OS:.*Lucid 0.7.1" qemu.log
+          grep -q "\[init\] gumballd online" qemu.log
           grep -q "\[gsh\] Halting Lucid Kernel cleanly." qemu.log
 
           python3 -c "
@@ -109,5 +108,5 @@ jobs:
           git rm -rf . >/dev/null 2>&1 || true
           cp /tmp/shots/* .
           git add qemu-boot-fetch.png qemu-gsh-session.png qemu.log
-          git commit -m "ci: update 1280x720 QEMU ramfb screenshots for ${GITHUB_SHA::7}"
+          git commit -m "ci: update 1280x720 fbcon screenshots for ${GITHUB_SHA::7}"
           git push --force origin screenshots

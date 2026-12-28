@@ -2,9 +2,7 @@
 //!
 //! Dual-architecture (`AArch64` + `x86_64`) `no_std` hybrid kernel powering
 //! Lucid OS and Gumball PID 1. Native kernel extensions use `.lkx`, shared
-//! libraries use `.llib`, and executables use `.lbin`, with a unified hardware
-//! driver stack (`src/drivers`) covering buses, storage, networking, HID, USB,
-//! audio, display, power, and sensors.
+//! libraries use `.llib`, and executables use `.lbin`.
 
 #![no_std]
 #![no_main]
@@ -41,10 +39,10 @@ pub extern "C" fn _start() -> ! {
 /// Architecture-independent kernel entry point.
 #[no_mangle]
 pub extern "C" fn kmain(boot_arg: usize) -> ! {
-    // Attach graphical framebuffer first so the boot log renders on screen too.
+    // Attach graphical framebuffer first so the boot log renders straight on tty0.
     gfx::init();
 
-    kprintln!("Lucid Kernel 0.7.0 ({})", arch::ARCH_NAME);
+    kprintln!("Lucid Kernel 0.7.1 ({})", arch::ARCH_NAME);
 
     // Bring up monotonic hardware clock, trap vectors, and PID 0 (`kernel_task`).
     time::init();
@@ -52,7 +50,7 @@ pub extern "C" fn kmain(boot_arg: usize) -> ! {
     arch::init_arch();
     kernel::task::init();
 
-    // Bring up VFS, Input Queue, and the complete hardware driver stack.
+    // Bring up VFS, Input Queue, and hardware driver stack.
     fs::init();
     input::push(input::InputEventKind::PointerMove { x: 0, y: 0 });
     let _ = input::pop();
