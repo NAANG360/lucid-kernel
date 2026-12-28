@@ -1,0 +1,85 @@
+name: Lucid OS Full System Walkthrough
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'src/**'
+      - 'tools/run_walkthrough.py'
+      - '.github/workflows/walkthrough.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  walkthrough:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain & AArch64 bare-metal target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-none-softfloat
+          components: llvm-tools-preview
+
+      - name: Install cargo-binutils, QEMU, Pillow, and FFmpeg
+        run: |
+          cargo install cargo-binutils
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-arm python3-pil ffmpeg
+
+      - name: Build Lucid AArch64 kernel Image
+        run: cargo objcopy --release --target aarch64-unknown-none-softfloat -- -O binary target/lucid-aarch64-Image
+
+      - name: Run Full System Walkthrough & Record Video
+        run: |
+          python3 tools/run_walkthrough.py target/lucid-aarch64-Image walkthrough_out
+          ls -lh walkthrough_out/
+          grep -q "Halting Lucid Kernel cleanly." walkthrough_out/qemu.log
+
+      - name: Upload Walkthrough Screenshots Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lucid-walkthrough-screenshots
+          path: |
+            walkthrough_out/*.png
+            walkthrough_out/qemu.log
+
+      - name: Upload Walkthrough Video Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lucid-walkthrough-video
+          path: |
+            walkthrough_out/lucid-walkthrough.mp4
+            walkthrough_out/lucid-walkthrough-preview.gif
+
+      - name: Publish Gallery & Video to walkthrough branch
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p /tmp/walkthrough_pub
+          cp walkthrough_out/* /tmp/walkthrough_pub/
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan walkthrough
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/walkthrough_pub/* .
+          git add .
+          git commit -m "ci: Lucid OS full system walkthrough (${GITHUB_SHA::7})"
+          git push --force origin walkthrough
+
+      - name: Write GitHub Step Summary
+        run: |
+          {
+            echo "## Lucid OS Full System Walkthrough (${GITHUB_SHA::7})"
+            echo ""
+            echo "- **Live Gallery & Video Branch:** https://github.com/${GITHUB_REPOSITORY}/tree/walkthrough"
+            echo "- **Full 1280×720 MP4 Video:** https://github.com/${GITHUB_REPOSITORY}/raw/walkthrough/lucid-walkthrough.mp4"
+            echo "- **Artifacts attached to this run:** \`lucid-walkthrough-screenshots\` (16 PNGs + \`qemu.log\`) and \`lucid-walkthrough-video\` (MP4 + preview GIF)."
+            echo ""
+            echo "### Captured Milestones"
+            for f in walkthrough_out/*.png; do
+              echo "- \`$(basename "$f")\`"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
