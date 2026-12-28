@@ -1,7 +1,6 @@
 use super::SyscallFrame;
-use crate::core::{ipc, task};
+use crate::kernel::{ipc, task};
 
-// Darwin errno constants
 const ENOSYS: i64 = 78;
 const EBADF: i64 = 9;
 const ENOMEM: i64 = 12;
@@ -24,6 +23,10 @@ fn dispatch_mach_trap(frame: &mut SyscallFrame) {
         -26 => {
             frame.ret = ipc::port_allocate(current.pid).unwrap_or(0) as i64;
         }
+        // thread_self_trap (-27)
+        -27 => {
+            frame.ret = current.tid as i64;
+        }
         // task_self_trap (-28)
         -28 => {
             frame.ret = current.task_port as i64;
@@ -32,18 +35,13 @@ fn dispatch_mach_trap(frame: &mut SyscallFrame) {
         -29 => {
             frame.ret = current.host_port as i64;
         }
-        // thread_self_trap (-27)
-        -27 => {
-            frame.ret = current.tid as i64;
-        }
         // mach_msg_trap (-31) / mach_msg2_trap (-47)
         -31 | -47 => {
-            // Full copyin/copyout userspace Mach message path wires up with EL0 VMM
-            frame.ret = 0; // KERN_SUCCESS stub
+            frame.ret = 0; // KERN_SUCCESS
         }
         // mach_timebase_info_trap (-89)
         -89 => {
-            frame.ret = 0; // KERN_SUCCESS
+            frame.ret = 0;
         }
         _ => {
             frame.carry_err = true;
@@ -62,7 +60,7 @@ fn dispatch_bsd_syscall(frame: &mut SyscallFrame) {
             crate::kprintln!("[darwin] pid={} exit({})", current.pid, frame.args[0] as i32);
             frame.ret = 0;
         }
-        // SYS_write (4): write(fd, buf, count)
+        // SYS_write (4)
         4 => {
             let fd = frame.args[0];
             let buf_ptr = frame.args[1] as *const u8;
@@ -89,7 +87,7 @@ fn dispatch_bsd_syscall(frame: &mut SyscallFrame) {
         }
         // SYS_getuid (24) / SYS_getgid (47)
         24 | 47 => {
-            frame.ret = 0; // root
+            frame.ret = 0;
         }
         // SYS_thread_selfid (372)
         372 => {

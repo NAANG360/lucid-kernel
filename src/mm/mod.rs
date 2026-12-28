@@ -1,4 +1,6 @@
-use crate::core::sync::SpinLock;
+pub mod vmm;
+
+use crate::kernel::sync::SpinLock;
 
 pub const PAGE_SIZE: usize = 4096;
 /// Early static 1 MiB page pool (256 x 4KB pages) for zero-dependency bring-up.
@@ -34,8 +36,12 @@ impl FrameAllocator {
                         *word |= 1u64 << bit;
                         self.free_pages -= 1;
                         let page_idx = word_idx * 64 + bit;
-                        let base = core::ptr::addr_of!(EARLY_POOL.mem) as usize;
-                        return Some(base + page_idx * PAGE_SIZE);
+                        let base = unsafe { core::ptr::addr_of!(EARLY_POOL.mem) } as usize;
+                        let addr = base + page_idx * PAGE_SIZE;
+                        unsafe {
+                            core::ptr::write_bytes(addr as *mut u8, 0, PAGE_SIZE);
+                        }
+                        return Some(addr);
                     }
                 }
             }
@@ -44,7 +50,7 @@ impl FrameAllocator {
     }
 
     fn free_page(&mut self, addr: usize) -> bool {
-        let base = core::ptr::addr_of!(EARLY_POOL.mem) as usize;
+        let base = unsafe { core::ptr::addr_of!(EARLY_POOL.mem) } as usize;
         if addr < base || (addr - base) % PAGE_SIZE != 0 {
             return false;
         }

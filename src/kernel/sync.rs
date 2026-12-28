@@ -2,7 +2,7 @@ use core::cell::UnsafeCell;
 use core::ops::{Deref, DerefMut};
 use core::sync::atomic::{AtomicBool, Ordering};
 
-/// Minimal no_std spinlock for early kernel data structures.
+/// Minimal no_std spinlock for kernel data structures.
 pub struct SpinLock<T> {
     locked: AtomicBool,
     data: UnsafeCell<T>,

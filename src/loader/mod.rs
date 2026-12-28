@@ -7,6 +7,25 @@ pub const FAT_MAGIC: u32 = 0xcafe_babe;
 /// Standard ELF magic (`\x7fELF`).
 pub const ELF_MAGIC: [u8; 4] = [0x7f, b'E', b'L', b'F'];
 
+// Mach-O file types
+pub const MH_OBJECT: u32 = 0x1;
+pub const MH_EXECUTE: u32 = 0x2;
+pub const MH_DYLIB: u32 = 0x6;
+pub const MH_KEXT_BUNDLE: u32 = 0xb;
+
+// Mach-O load commands
+pub const LC_SEGMENT_64: u32 = 0x19;
+pub const LC_SYMTAB: u32 = 0x02;
+pub const LC_LOAD_DYLINKER: u32 = 0x0e;
+pub const LC_MAIN: u32 = 0x8000_0028;
+
+// ELF64 file & program header types (for executables + .so shared libraries)
+pub const ET_EXEC: u16 = 2;
+pub const ET_DYN: u16 = 3;
+pub const PT_LOAD: u32 = 1;
+pub const PT_DYNAMIC: u32 = 2;
+pub const PT_INTERP: u32 = 3;
+
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
 pub struct MachHeader64 {
@@ -20,16 +39,13 @@ pub struct MachHeader64 {
     pub reserved: u32,
 }
 
-#[repr(C)]
-#[derive(Debug, Clone, Copy)]
-pub struct LoadCommand {
-    pub cmd: u32,
-    pub cmdsize: u32,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UserspaceKind {
+    LinuxExecutable,
+    LinuxSharedObject,   // .so (ET_DYN)
+    DarwinExecutable,
+    DarwinDylib,         // .dylib (MH_DYLIB)
 }
-
-pub const LC_SEGMENT_64: u32 = 0x19;
-pub const LC_LOAD_DYLINKER: u32 = 0x0e;
-pub const LC_MAIN: u32 = 0x8000_0028;
 
 /// Inspect raw binary header bytes and select the process Execution Personality.
 pub fn detect_personality(image: &[u8]) -> Option<Personality> {
@@ -43,6 +59,26 @@ pub fn detect_personality(image: &[u8]) -> Option<Personality> {
     let magic_be = u32::from_be_bytes([image[0], image[1], image[2], image[3]]);
     if magic_le == MH_MAGIC_64 || magic_be == FAT_MAGIC {
         return Some(Personality::Darwin);
+    }
+    None
+}
+
+/// Classify a userspace binary (executable, `.so`, or `.dylib`).
+pub fn classify_userspace(image: &[u8]) -> Option<UserspaceKind> {
+    if image.len() >= 20 && image[0..4] == ELF_MAGIC {
+        let e_type = u16::from_le_bytes([image[16], image[17]]);
+        return match e_type {
+            ET_EXEC => Some(UserspaceKind::LinuxExecutable),
+            ET_DYN => Some(UserspaceKind::LinuxSharedObject),
+            _ => None,
+        };
+    }
+    if let Some(hdr) = parse_macho64(image) {
+        return match hdr.filetype {
+            MH_EXECUTE => Some(UserspaceKind::DarwinExecutable),
+            MH_DYLIB => Some(UserspaceKind::DarwinDylib),
+            _ => None,
+        };
     }
     None
 }

@@ -77,7 +77,6 @@ impl PortTable {
     }
 
     fn allocate(&mut self, owner_pid: u32) -> Option<PortName> {
-        // Port 0 is MACH_PORT_NULL; start allocating at 1
         for idx in 1..MAX_PORTS {
             if !self.ports[idx].active {
                 self.ports[idx] = PortSlot::empty();
@@ -105,7 +104,7 @@ impl PortTable {
         }
         let slot = &mut self.ports[idx];
         if slot.count >= MAX_MSG_QUEUE {
-            return Err(0x1000_0004); // MACH_SEND_TIMED_OUT / queue full
+            return Err(0x1000_0004);
         }
         slot.queue[slot.tail] = msg;
         slot.tail = (slot.tail + 1) % MAX_MSG_QUEUE;
@@ -116,11 +115,11 @@ impl PortTable {
     fn recv(&mut self, port: PortName) -> Result<IpcMessage, i32> {
         let idx = port as usize;
         if idx == 0 || idx >= MAX_PORTS || !self.ports[idx].active {
-            return Err(15); // KERN_INVALID_NAME
+            return Err(15);
         }
         let slot = &mut self.ports[idx];
         if slot.count == 0 {
-            return Err(0x1000_4003); // MACH_RCV_TIMED_OUT / empty
+            return Err(0x1000_4003);
         }
         let msg = slot.queue[slot.head];
         slot.head = (slot.head + 1) % MAX_MSG_QUEUE;

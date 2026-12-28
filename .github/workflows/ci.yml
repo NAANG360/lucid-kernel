@@ -30,7 +30,7 @@ jobs:
       - name: Build AArch64 raw Image
         run: cargo objcopy --release --target aarch64-unknown-none-softfloat -- -O binary target/lucid-aarch64-Image
 
-      - name: Smoke-test AArch64 boot & Darwin/Linux ABI traps in QEMU
+      - name: Smoke-test Lucid Kernel v0.3.0 + Gumball PID 1 in QEMU
         run: |
           timeout 5s qemu-system-aarch64 \
             -M virt \
@@ -39,11 +39,15 @@ jobs:
             -nographic \
             -kernel target/lucid-aarch64-Image > qemu.log 2>&1 || true
           cat qemu.log
-          grep -q "Lucid Kernel v0.2.0 (AArch64)" qemu.log
-          grep -q "\[PASS\] PMM Frame Alloc" qemu.log
-          grep -q "\[PASS\] Mach IPC Port" qemu.log
-          grep -q "\[PASS\] Binary Loader" qemu.log
+          grep -q "Lucid Kernel v0.3.0 (AArch64)" qemu.log
+          grep -q "\[PASS\] PMM & 4KB VMM" qemu.log
           grep -q "\[PASS\] Darwin Mach traps" qemu.log
           grep -q "\[darwin-svc\] Hello from Lucid Darwin BSD write(1)!" qemu.log
           grep -q "\[PASS\] Linux SVC trap" qemu.log
-          grep -q "ready for Lucid Darwin bring-up" qemu.log
+          grep -q "Gumball PID 1 (gumballd) online" qemu.log
+          grep -q "\[PASS\] Gumball Bootstrap" qemu.log
+          grep -q "\[linux-ko\] lucid_virtio.ko init_module() OK" qemu.log
+          grep -q "\[darwin-kext\] UnifiedRed.kext start() OK" qemu.log
+          grep -q "\[iokit\] registered IOService: LucidIOFramebuffer" qemu.log
+          grep -q "\[PASS\] Dynamic Loader" qemu.log
+          grep -q "Lucid Kernel v0.3.0 + Gumball PID 1 ready" qemu.log

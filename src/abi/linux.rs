@@ -1,5 +1,5 @@
 use super::SyscallFrame;
-use crate::core::task;
+use crate::kernel::task;
 
 const ENOSYS: i64 = -38;
 const EBADF: i64 = -9;
