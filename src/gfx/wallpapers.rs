@@ -1,19 +1,22 @@
-//! # Embedded Figma Wallpapers (`gfx::wallpapers`)
+//! # Embedded High-Res cosmosOS Figma Wallpapers (`gfx::wallpapers`)
 //!
-//! Real artwork from `NAANG360/Lucid-OS` (`cosmosOS` Figma `wallpaper 4` dusk
-//! and `wallpaper 1` alpine), stored as 320x180 little-endian RGB565 and
-//! bilinearly upscaled 4x to 1280x720 with integer fixed-point math (`no_std`).
+//! Real landscape desktop artwork from the user's `cosmosOS` Figma file:
+//! - `WallpaperKind::Violet`: `MacBook Pro 16" - 1` (node `298:246`, magenta-violet)
+//! - `WallpaperKind::Obsidian`: `MacBook Pro 14" - 1` (node `100:2`, dark obsidian)
+//!
+//! Stored as 640x360 little-endian RGB565 and bilinearly upscaled 2x to 1280x720
+//! using pure integer fixed-point math (`no_std`, zero floats).
 
-pub const WP_W: usize = 320;
-pub const WP_H: usize = 180;
+pub const WP_W: usize = 640;
+pub const WP_H: usize = 360;
 
-static DUSK_RGB565: &[u8] = include_bytes!("assets/dusk_320x180.rgb565");
-static ALPINE_RGB565: &[u8] = include_bytes!("assets/alpine_320x180.rgb565");
+static VIOLET_RGB565: &[u8] = include_bytes!("assets/violet_640x360.rgb565");
+static OBSIDIAN_RGB565: &[u8] = include_bytes!("assets/obsidian_640x360.rgb565");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WallpaperKind {
-    Dusk,
-    Alpine,
+    Violet,
+    Obsidian,
 }
 
 #[inline(always)]
@@ -26,26 +29,26 @@ fn sample_rgb(data: &[u8], x: usize, y: usize) -> (u32, u32, u32) {
     (r, g, b)
 }
 
-/// Bilinearly upscale a 320x180 RGB565 wallpaper 4x into a 1280x720 ARGB buffer.
+/// Bilinearly upscale a 640x360 RGB565 wallpaper 2x into a 1280x720 ARGB buffer.
 pub fn render_to_buffer(kind: WallpaperKind, dst: &mut [u32; 1280 * 720]) {
     let data = match kind {
-        WallpaperKind::Dusk => DUSK_RGB565,
-        WallpaperKind::Alpine => ALPINE_RGB565,
+        WallpaperKind::Violet => VIOLET_RGB565,
+        WallpaperKind::Obsidian => OBSIDIAN_RGB565,
     };
 
     for y in 0..720usize {
-        let sy = y >> 2;
-        let fy = (y & 3) as u32;
+        let sy = y >> 1;
+        let fy = (y & 1) as u32;
         let sy1 = if sy + 1 < WP_H { sy + 1 } else { sy };
-        let wy0 = 4 - fy;
+        let wy0 = 2 - fy;
         let wy1 = fy;
         let row_off = y * 1280;
 
         for x in 0..1280usize {
-            let sx = x >> 2;
-            let fx = (x & 3) as u32;
+            let sx = x >> 1;
+            let fx = (x & 1) as u32;
             let sx1 = if sx + 1 < WP_W { sx + 1 } else { sx };
-            let wx0 = 4 - fx;
+            let wx0 = 2 - fx;
             let wx1 = fx;
 
             let (r00, g00, b00) = sample_rgb(data, sx, sy);
@@ -53,9 +56,9 @@ pub fn render_to_buffer(kind: WallpaperKind, dst: &mut [u32; 1280 * 720]) {
             let (r01, g01, b01) = sample_rgb(data, sx, sy1);
             let (r11, g11, b11) = sample_rgb(data, sx1, sy1);
 
-            let r = ((r00 * wx0 + r10 * wx1) * wy0 + (r01 * wx0 + r11 * wx1) * wy1 + 8) >> 4;
-            let g = ((g00 * wx0 + g10 * wx1) * wy0 + (g01 * wx0 + g11 * wx1) * wy1 + 8) >> 4;
-            let b = ((b00 * wx0 + b10 * wx1) * wy0 + (b01 * wx0 + b11 * wx1) * wy1 + 8) >> 4;
+            let r = ((r00 * wx0 + r10 * wx1) * wy0 + (r01 * wx0 + r11 * wx1) * wy1 + 2) >> 2;
+            let g = ((g00 * wx0 + g10 * wx1) * wy0 + (g01 * wx0 + g11 * wx1) * wy1 + 2) >> 2;
+            let b = ((b00 * wx0 + b10 * wx1) * wy0 + (b01 * wx0 + b11 * wx1) * wy1 + 2) >> 2;
 
             dst[row_off + x] = (r << 16) | (g << 8) | b;
         }
