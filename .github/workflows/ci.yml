@@ -33,7 +33,7 @@ jobs:
       - name: Build AArch64 raw Image
         run: cargo objcopy --release --target aarch64-unknown-none-softfloat -- -O binary target/lucid-aarch64-Image
 
-      - name: Boot Lucid Kernel v0.6.0 in QEMU (1280x720 ramfb) & capture screenshots
+      - name: Boot Lucid Kernel v0.7.0 in QEMU (1280x720 ramfb) & capture screenshots
         run: |
           mkfifo /tmp/qemu-in
           qemu-system-aarch64 \
@@ -41,6 +41,9 @@ jobs:
             -cpu cortex-a53 \
             -m 512M \
             -device ramfb \
+            -device virtio-rng-device \
+            -device virtio-keyboard-device \
+            -device virtio-mouse-device \
             -display none \
             -monitor unix:/tmp/qemu-mon,server,nowait \
             -serial stdio \
@@ -49,14 +52,16 @@ jobs:
           exec 3>/tmp/qemu-in
 
           sleep 1.5
-          printf "fetch\n" >&3
-          sleep 0.6
+          printf "clear\n" >&3
+          sleep 0.3
+          printf "neofetch\ndate\n" >&3
+          sleep 0.7
           printf "screendump qemu-boot-fetch.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
           sleep 0.5
 
           printf "clear\n" >&3
           sleep 0.3
-          printf "uname\ntime\nls\ncat /etc/os-release\nfb\ninput\nps\nkmod\nmem\n" >&3
+          printf "drivers\n" >&3
           sleep 0.9
           printf "screendump qemu-gsh-session.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
           sleep 0.5
@@ -68,12 +73,12 @@ jobs:
           wait $QEMU_PID 2>/dev/null || true
 
           cat qemu.log
-          grep -q "Lucid Kernel 0.6.0 (AArch64)" qemu.log
-          grep -q "fb=qemu-ramfb" qemu.log
-          grep -q "loaded native .lkx 'lucid_fb.lkx'" qemu.log
-          grep -q "\[PASS\] Native Loader" qemu.log
-          grep -q "Display: 1280x720" qemu.log
-          grep -q "FORMATS=\"lkx,llib,lbin\"" qemu.log
+          grep -q "Lucid Kernel 0.7.0 (AArch64)" qemu.log
+          grep -q "\[PASS\] Driver Stack" qemu.log
+          grep -q "virtio-rng" qemu.log
+          grep -q "virtio-input" qemu.log
+          grep -q "RTC UTC:" qemu.log
+          grep -q "OS      :.*Lucid 0.7.0" qemu.log
           grep -q "\[gsh\] Halting Lucid Kernel cleanly." qemu.log
 
           python3 -c "

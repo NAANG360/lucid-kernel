@@ -1,8 +1,8 @@
-//! # Display, Linear Framebuffer HAL & HD Console (`gfx`)
+//! # Display, Linear Framebuffer HAL & HD Truecolor Console (`gfx`)
 //!
 //! Hardware-independent linear framebuffer abstraction and crisp 8x16 HD console
-//! following `DESIGN.md` (neutral workstation charcoal ground, semantic ink roles,
-//! generous margins, zero decorative slop).
+//! with zero-allocation ANSI 24-bit SGR (`\x1b[38;2;R;G;Bm`) parsing so both
+//! serial terminals and the 1280x720 framebuffer render identical truecolor output.
 
 pub mod font;
 pub mod ramfb;
@@ -46,10 +46,21 @@ const MARGIN_Y: u32 = 16;
 const CELL_W: u32 = 9;   // 8px glyph + 1px horizontal tracking
 const CELL_H: u32 = 20;  // 16px glyph + 4px line leading
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum AnsiState {
+    Normal,
+    Esc,
+    Csi,
+}
+
 struct FbConsoleState {
     col: u32,
     row: u32,
     line_fg: u32,
+    ansi_fg: Option<u32>,
+    ansi_state: AnsiState,
+    csi_buf: [u8; 32],
+    csi_len: usize,
     line_prefix: [u8; 8],
     prefix_len: usize,
 }
@@ -60,8 +71,49 @@ impl FbConsoleState {
             col: 0,
             row: 0,
             line_fg: COLOR_INK,
+            ansi_fg: None,
+            ansi_state: AnsiState::Normal,
+            csi_buf: [0; 32],
+            csi_len: 0,
             line_prefix: [0; 8],
             prefix_len: 0,
+        }
+    }
+
+    /// Apply a completed CSI SGR sequence (`params` ending in `'m'`).
+    /// Supports `0` (reset) and `38;2;R;G;B` (24-bit foreground color).
+    fn apply_sgr(&mut self) {
+        let mut nums = [0u32; 6];
+        let mut count = 0usize;
+        let mut cur = 0u32;
+        let mut has_digit = false;
+
+        for i in 0..self.csi_len {
+            let b = self.csi_buf[i];
+            if b.is_ascii_digit() {
+                cur = cur.saturating_mul(10).saturating_add((b - b'0') as u32);
+                has_digit = true;
+            } else if b == b';' {
+                if count < nums.len() {
+                    nums[count] = cur;
+                    count += 1;
+                }
+                cur = 0;
+                has_digit = false;
+            }
+        }
+        if has_digit && count < nums.len() {
+            nums[count] = cur;
+            count += 1;
+        }
+
+        if count == 0 || nums[0] == 0 {
+            self.ansi_fg = None;
+        } else if count >= 5 && nums[0] == 38 && nums[1] == 2 {
+            let r = nums[2].min(255);
+            let g = nums[3].min(255);
+            let b = nums[4].min(255);
+            self.ansi_fg = Some((r << 16) | (g << 8) | b);
         }
     }
 }
@@ -167,7 +219,7 @@ pub fn clear_and_draw_chrome() {
     fill_rect(0, 0, fb.width, HEADER_HEIGHT - 1, COLOR_SURFACE);
     fill_rect(0, HEADER_HEIGHT - 1, fb.width, 1, COLOR_HAIRLINE);
 
-    draw_str(MARGIN_X, 12, "Lucid 0.6.0", COLOR_INK, COLOR_SURFACE);
+    draw_str(MARGIN_X, 12, "Lucid 0.7.0", COLOR_INK, COLOR_SURFACE);
     draw_str(MARGIN_X + 12 * CELL_W, 12, "Gumball Console", COLOR_MUTED, COLOR_SURFACE);
 
     let right_label = "1280x720  tty0";
@@ -178,6 +230,9 @@ pub fn clear_and_draw_chrome() {
     con.col = 0;
     con.row = 0;
     con.line_fg = COLOR_INK;
+    con.ansi_fg = None;
+    con.ansi_state = AnsiState::Normal;
+    con.csi_len = 0;
     con.prefix_len = 0;
 }
 
@@ -203,7 +258,7 @@ fn scroll_up_one_row(fb: &FramebufferInfo) {
 }
 
 /// Mirror a character from the serial console onto the HD graphical framebuffer
-/// with subtle semantic coloring for `[PASS]`, subsystem tags, and `gumball#`.
+/// with 24-bit ANSI SGR support and semantic tag coloring.
 pub fn console_putc(ch: u8) {
     let Some(fb) = info() else { return };
     if fb.base_addr == 0 {
@@ -216,6 +271,40 @@ pub fn console_putc(ch: u8) {
     }
 
     let mut con = FB_CON.lock();
+
+    // Handle ANSI escape sequences cleanly
+    match con.ansi_state {
+        AnsiState::Esc => {
+            if ch == b'[' {
+                con.ansi_state = AnsiState::Csi;
+                con.csi_len = 0;
+            } else {
+                con.ansi_state = AnsiState::Normal;
+            }
+            return;
+        }
+        AnsiState::Csi => {
+            if (0x40..=0x7e).contains(&ch) {
+                if ch == b'm' {
+                    con.apply_sgr();
+                }
+                con.ansi_state = AnsiState::Normal;
+                con.csi_len = 0;
+            } else if con.csi_len < con.csi_buf.len() {
+                let idx = con.csi_len;
+                con.csi_buf[idx] = ch;
+                con.csi_len += 1;
+            }
+            return;
+        }
+        AnsiState::Normal => {
+            if ch == 0x1b {
+                con.ansi_state = AnsiState::Esc;
+                return;
+            }
+        }
+    }
+
     match ch {
         b'\r' => {}
         b'\n' => {
@@ -237,12 +326,11 @@ pub fn console_putc(ch: u8) {
             }
         }
         0x20..=0x7e => {
-            if con.prefix_len < 8 {
+            if con.ansi_fg.is_none() && con.prefix_len < 8 {
                 let idx = con.prefix_len;
                 con.line_prefix[idx] = ch;
                 con.prefix_len += 1;
 
-                // Classify semantic color once we recognize the line start
                 if con.prefix_len == 6 && &con.line_prefix[..6] == b"[PASS]" {
                     con.line_fg = COLOR_PASS;
                     let py = HEADER_HEIGHT + MARGIN_Y + con.row * CELL_H;
@@ -256,7 +344,9 @@ pub fn console_putc(ch: u8) {
                     con.col = 8;
                     return;
                 } else if con.prefix_len == 6
-                    && (&con.line_prefix[..6] == b"[boot]" || &con.line_prefix[..6] == b"[kmod]")
+                    && (&con.line_prefix[..6] == b"[boot]"
+                        || &con.line_prefix[..6] == b"[kmod]"
+                        || &con.line_prefix[..6] == b"[drv ]")
                 {
                     let py = HEADER_HEIGHT + MARGIN_Y + con.row * CELL_H;
                     let tag = core::str::from_utf8(&con.line_prefix[..6]).unwrap_or("");
@@ -266,7 +356,9 @@ pub fn console_putc(ch: u8) {
                 }
             }
 
-            let fg = if con.line_fg == COLOR_PASS && con.col >= 6 {
+            let fg = if let Some(c) = con.ansi_fg {
+                c
+            } else if con.line_fg == COLOR_PASS && con.col >= 6 {
                 COLOR_INK
             } else {
                 con.line_fg
