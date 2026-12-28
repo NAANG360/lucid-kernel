@@ -128,6 +128,24 @@ fn exec_cmd(cmd: &str) -> bool {
         "clear" => {
             crate::kprint!("\x1b[2J\x1b[H");
         }
+        // --- Hidden Easter Eggs (unlisted in `help`) ---
+        "whoami" | "naang" | "naang360" => {
+            crate::kprintln!("root@elmore (the one and only NAANG360)");
+            crate::kprintln!("Architect of Lucid Kernel & Gumball. Built from scratch in no_std Rust.");
+        }
+        "gumball" | "darwin" | "watterson" | "elmore" => {
+            crate::kprintln!("Gumball & Darwin online in Elmore.");
+            crate::kprintln!("Warning: running Darwin and Linux in the same kernel may bend reality.");
+        }
+        "gaster" | "entry17" | "fun66" => {
+            crate::kprintln!("ENTRY NUMBER SEVENTEEN");
+            crate::kprintln!("DARK DARKER YET DARKER");
+            crate::kprintln!("THE DARKNESS KEEPS GROWING");
+            crate::kprintln!("THE SHADOWS CUTTING DEEPER");
+            crate::kprintln!("PHOTON READINGS NEGATIVE");
+            crate::kprintln!("THIS NEXT EXPERIMENT SEEMS VERY VERY INTERESTING");
+            crate::kprintln!("... WHAT DO YOU TWO THINK?");
+        }
         "halt" | "exit" | "shutdown" => {
             return false;
         }
