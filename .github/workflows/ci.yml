@@ -30,7 +30,7 @@ jobs:
       - name: Build AArch64 raw Image
         run: cargo objcopy --release --target aarch64-unknown-none-softfloat -- -O binary target/lucid-aarch64-Image
 
-      - name: Smoke-test AArch64 boot in QEMU
+      - name: Smoke-test AArch64 boot & Darwin/Linux ABI traps in QEMU
         run: |
           timeout 5s qemu-system-aarch64 \
             -M virt \
@@ -39,5 +39,11 @@ jobs:
             -nographic \
             -kernel target/lucid-aarch64-Image > qemu.log 2>&1 || true
           cat qemu.log
-          grep -q "Lucid Kernel v0.1.0 (AArch64)" qemu.log
-          grep -q "Milestone 1 complete" qemu.log
+          grep -q "Lucid Kernel v0.2.0 (AArch64)" qemu.log
+          grep -q "\[PASS\] PMM Frame Alloc" qemu.log
+          grep -q "\[PASS\] Mach IPC Port" qemu.log
+          grep -q "\[PASS\] Binary Loader" qemu.log
+          grep -q "\[PASS\] Darwin Mach traps" qemu.log
+          grep -q "\[darwin-svc\] Hello from Lucid Darwin BSD write(1)!" qemu.log
+          grep -q "\[PASS\] Linux SVC trap" qemu.log
+          grep -q "ready for Lucid Darwin bring-up" qemu.log

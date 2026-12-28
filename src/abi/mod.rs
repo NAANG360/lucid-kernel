@@ -1,3 +1,6 @@
+pub mod darwin;
+pub mod linux;
+
 /// Execution personality assigned to each process by the binary loader.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Personality {
@@ -22,23 +25,11 @@ pub struct SyscallFrame {
 pub fn dispatch(personality: Personality, frame: &mut SyscallFrame) {
     match personality {
         Personality::Lucid => dispatch_lucid(frame),
-        Personality::Linux => dispatch_linux(frame),
-        Personality::Darwin => dispatch_darwin(frame),
+        Personality::Linux => linux::dispatch(frame),
+        Personality::Darwin => darwin::dispatch(frame),
     }
 }
 
 fn dispatch_lucid(frame: &mut SyscallFrame) {
-    // -ENOSYS placeholder until native capability syscalls are wired up
-    frame.ret = -38;
-}
-
-fn dispatch_linux(frame: &mut SyscallFrame) {
-    // Linux returns negative -errno in x0 / rax (-ENOSYS = -38)
-    frame.ret = -38;
-}
-
-fn dispatch_darwin(frame: &mut SyscallFrame) {
-    // Darwin signals error via Carry flag (PSTATE.C / RFLAGS.CF) + positive errno (ENOSYS = 78)
-    frame.carry_err = true;
-    frame.ret = 78;
+    frame.ret = -38; // -ENOSYS
 }
