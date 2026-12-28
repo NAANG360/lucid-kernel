@@ -5,6 +5,9 @@ global_asm!(include_str!("../../../arch/aarch64/vectors.S"));
 
 extern "C" {
     static exception_vectors: u8;
+    pub fn enter_el0_and_return(entry: usize, user_sp: usize) -> i32;
+    fn el1_return_from_el0(exit_code: i32) -> !;
+    pub fn el0_gumball_probe();
 }
 
 /// Saved register state pushed by `arch/aarch64/vectors.S`.
@@ -38,14 +41,24 @@ pub fn init_vectors() {
 pub extern "C" fn aarch64_sync_handler(frame: &mut TrapFrame) {
     let ec = (frame.esr >> 26) & 0x3f;
     let iss = frame.esr & 0x01ff_ffff;
+    let from_el0 = (frame.spsr & 0xf) == 0;
 
     if ec == EC_SVC_AARCH64 {
         let imm = (iss & 0xffff) as u16;
         match imm {
             // Linux AArch64 ABI: svc #0, syscall number in x8
             0x00 => {
+                let num = frame.x[8] as i64;
+                if from_el0 && (num == 93 || num == 94) {
+                    let code = frame.x[0] as i32;
+                    crate::kprintln!(
+                        "[PASS] EL0 -> EL1 Return : Linux exit({}) from EL0 (SPSR={:#x})",
+                        code, frame.spsr
+                    );
+                    unsafe { el1_return_from_el0(code) };
+                }
                 let mut sc = SyscallFrame {
-                    num: frame.x[8] as i64,
+                    num,
                     args: [
                         frame.x[0], frame.x[1], frame.x[2],
                         frame.x[3], frame.x[4], frame.x[5],
@@ -59,8 +72,17 @@ pub extern "C" fn aarch64_sync_handler(frame: &mut TrapFrame) {
             }
             // Darwin (macOS / iOS) AArch64 ABI: svc #0x80, x16 (>=0 BSD, <0 Mach)
             0x80 => {
+                let num = frame.x[16] as i64;
+                if from_el0 && num == 1 {
+                    let code = frame.x[0] as i32;
+                    crate::kprintln!(
+                        "[PASS] EL0 -> EL1 Return : Darwin exit({}) from EL0 (SPSR={:#x})",
+                        code, frame.spsr
+                    );
+                    unsafe { el1_return_from_el0(code) };
+                }
                 let mut sc = SyscallFrame {
-                    num: frame.x[16] as i64,
+                    num,
                     args: [
                         frame.x[0], frame.x[1], frame.x[2],
                         frame.x[3], frame.x[4], frame.x[5],
@@ -105,7 +127,7 @@ pub extern "C" fn aarch64_sync_handler(frame: &mut TrapFrame) {
 
 #[no_mangle]
 pub extern "C" fn aarch64_irq_handler(_frame: &mut TrapFrame) {
-    // GICv2/v3 dispatch will be wired in Milestone 4
+    // GICv2/v3 dispatch wires up in Milestone 5
 }
 
 #[no_mangle]

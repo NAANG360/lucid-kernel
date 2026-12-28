@@ -30,24 +30,23 @@ jobs:
       - name: Build AArch64 raw Image
         run: cargo objcopy --release --target aarch64-unknown-none-softfloat -- -O binary target/lucid-aarch64-Image
 
-      - name: Smoke-test Lucid Kernel v0.3.0 + Gumball PID 1 in QEMU
+      - name: Smoke-test EL0 transition & interactive Gumball shell (gsh) in QEMU
         run: |
-          timeout 5s qemu-system-aarch64 \
+          (sleep 1; printf "uname\nps\nkmod\nmem\nports\nhalt\n") | timeout 6s qemu-system-aarch64 \
             -M virt \
             -cpu cortex-a53 \
             -m 512M \
             -nographic \
             -kernel target/lucid-aarch64-Image > qemu.log 2>&1 || true
           cat qemu.log
-          grep -q "Lucid Kernel v0.3.0 (AArch64)" qemu.log
+          grep -q "Lucid Kernel v0.4.0 (AArch64)" qemu.log
           grep -q "\[PASS\] PMM & 4KB VMM" qemu.log
-          grep -q "\[PASS\] Darwin Mach traps" qemu.log
-          grep -q "\[darwin-svc\] Hello from Lucid Darwin BSD write(1)!" qemu.log
-          grep -q "\[PASS\] Linux SVC trap" qemu.log
-          grep -q "Gumball PID 1 (gumballd) online" qemu.log
-          grep -q "\[PASS\] Gumball Bootstrap" qemu.log
-          grep -q "\[linux-ko\] lucid_virtio.ko init_module() OK" qemu.log
-          grep -q "\[darwin-kext\] UnifiedRed.kext start() OK" qemu.log
-          grep -q "\[iokit\] registered IOService: LucidIOFramebuffer" qemu.log
-          grep -q "\[PASS\] Dynamic Loader" qemu.log
-          grep -q "Lucid Kernel v0.3.0 + Gumball PID 1 ready" qemu.log
+          grep -q "\[el0-darwin\] Hello from genuine EL0 userspace!" qemu.log
+          grep -q "\[PASS\] EL0 -> EL1 Return" qemu.log
+          grep -q "Welcome to Gumball Shell (gsh) v0.4.0" qemu.log
+          grep -q "Lucid-Gumball 0.4.0 AArch64 Hybrid" qemu.log
+          grep -q "gumballd" qemu.log
+          grep -q "UnifiedRed.kext" qemu.log
+          grep -q "lucid_virtio.ko" qemu.log
+          grep -q "PMM 4KB frames:" qemu.log
+          grep -q "\[gsh\] Halting Lucid Kernel cleanly." qemu.log

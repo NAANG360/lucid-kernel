@@ -3,12 +3,14 @@ pub mod exceptions;
 use core::arch::asm;
 use core::fmt;
 use core::ptr::{read_volatile, write_volatile};
+use crate::mm;
 
 pub const ARCH_NAME: &str = "AArch64";
 
 const PL011_BASE: usize = 0x0900_0000;
 const UART_DR: usize = PL011_BASE + 0x00;
 const UART_FR: usize = PL011_BASE + 0x18;
+const FR_RXFE: u32 = 1 << 4;
 const FR_TXFF: u32 = 1 << 5;
 
 pub struct EarlyConsole;
@@ -20,6 +22,27 @@ impl EarlyConsole {
                 core::hint::spin_loop();
             }
             write_volatile(UART_DR as *mut u32, byte as u32);
+        }
+    }
+
+    /// Non-blocking PL011 UART receive.
+    pub fn try_getc(&self) -> Option<u8> {
+        unsafe {
+            if (read_volatile(UART_FR as *const u32) & FR_RXFE) == 0 {
+                Some((read_volatile(UART_DR as *const u32) & 0xff) as u8)
+            } else {
+                None
+            }
+        }
+    }
+
+    /// Blocking PL011 UART receive.
+    pub fn getc(&self) -> u8 {
+        loop {
+            if let Some(b) = self.try_getc() {
+                return b;
+            }
+            core::hint::spin_loop();
         }
     }
 }
@@ -62,7 +85,6 @@ pub fn report_boot_state(dtb_ptr: usize) {
 
 /// Live hardware self-test executing real `svc #0x80` (Darwin) and `svc #0` (Linux) traps.
 pub fn run_abi_selftest() {
-    // 1. Darwin Mach trap: task_self_trap (-28)
     let task_port: u64;
     unsafe {
         asm!(
@@ -72,7 +94,6 @@ pub fn run_abi_selftest() {
         );
     }
 
-    // 2. Darwin Mach trap: mach_reply_port (-26)
     let reply_port: u64;
     unsafe {
         asm!(
@@ -82,7 +103,6 @@ pub fn run_abi_selftest() {
         );
     }
 
-    // 3. Darwin BSD syscall: getpid (20)
     let darwin_pid: u64;
     unsafe {
         asm!(
@@ -92,7 +112,6 @@ pub fn run_abi_selftest() {
         );
     }
 
-    // 4. Darwin BSD syscall: write (4) -> stdout
     let msg = b"[darwin-svc] Hello from Lucid Darwin BSD write(1)!\n";
     let written: u64;
     unsafe {
@@ -106,7 +125,6 @@ pub fn run_abi_selftest() {
         );
     }
 
-    // 5. Linux AArch64 syscall: getpid (172)
     let linux_pid: u64;
     unsafe {
         asm!(
@@ -128,6 +146,18 @@ pub fn run_abi_selftest() {
         "[PASS] Linux SVC trap    : getpid={}",
         linux_pid
     );
+}
+
+/// Drop from EL1 -> EL0, run `el0_gumball_probe` in unprivileged userspace, and return cleanly.
+pub fn run_el0_selftest() {
+    let user_stack_base = mm::alloc_page().expect("failed to alloc EL0 stack");
+    let user_sp = user_stack_base + mm::PAGE_SIZE;
+    let entry = exceptions::el0_gumball_probe as usize;
+
+    let exit_code = unsafe { exceptions::enter_el0_and_return(entry, user_sp) };
+    let _ = mm::free_page(user_stack_base);
+
+    assert_eq!(exit_code, 0);
 }
 
 pub fn halt_forever() -> ! {

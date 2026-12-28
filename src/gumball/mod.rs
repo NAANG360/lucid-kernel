@@ -1,3 +1,5 @@
+pub mod shell;
+
 use crate::abi::Personality;
 use crate::kernel::{ipc, task};
 use crate::kmod::{self, ModuleFormat};
@@ -6,7 +8,8 @@ use crate::loader::{self, UserspaceKind, ET_DYN, MH_DYLIB, MH_KEXT_BUNDLE, MH_MA
 
 /// Gumball PID 1 (`gumballd`) — Lucid's hybrid Darwin + Linux supervisor & init.
 pub fn bootstrap_pid1() {
-    let pid = task::spawn(Personality::Darwin).expect("failed to spawn gumballd PID 1");
+    let pid = task::spawn("gumballd", Personality::Darwin).expect("failed to spawn gumballd PID 1");
+    let _sh_pid = task::spawn("gsh", Personality::Linux).expect("failed to spawn gsh");
     let bootstrap_port = task::bootstrap_port();
 
     crate::kprintln!("------------------------------------------");
@@ -16,7 +19,7 @@ pub fn bootstrap_pid1() {
 
     // 1. Register Gumball root service on the Mach bootstrap port
     let mut reg_msg = ipc::IpcMessage::empty();
-    reg_msg.header.msgh_id = 0x4742_0001; // 'GB' v1
+    reg_msg.header.msgh_id = 0x4742_0001;
     let svc_name = b"com.lucid.gumball.bootstrap";
     reg_msg.payload_len = svc_name.len();
     reg_msg.payload[..svc_name.len()].copy_from_slice(svc_name);
@@ -27,13 +30,13 @@ pub fn bootstrap_pid1() {
         core::str::from_utf8(&rx.payload[..rx.payload_len]).unwrap_or("?")
     );
 
-    // 2. Test loading a Linux .ko module via Lucid's Linux KPI shim
+    // 2. Load Linux .ko driver via Lucid's Linux KPI shim
     let mut fake_ko = [0u8; 64];
     fake_ko[0..4].copy_from_slice(&[0x7f, b'E', b'L', b'F']);
-    fake_ko[4] = 2; // ELFCLASS64
-    fake_ko[16..18].copy_from_slice(&1u16.to_le_bytes()); // ET_REL
-    fake_ko[18..20].copy_from_slice(&183u16.to_le_bytes()); // EM_AARCH64
-    fake_ko[60..62].copy_from_slice(&4u16.to_le_bytes()); // 4 sections
+    fake_ko[4] = 2;
+    fake_ko[16..18].copy_from_slice(&1u16.to_le_bytes());
+    fake_ko[18..20].copy_from_slice(&183u16.to_le_bytes());
+    fake_ko[60..62].copy_from_slice(&4u16.to_le_bytes());
     let ko_fmt = kmod::load_module("lucid_virtio.ko", &fake_ko, &["printk", "kmalloc", "kfree"])
         .expect("failed to load .ko");
     assert_eq!(ko_fmt, ModuleFormat::LinuxKo);
@@ -41,10 +44,10 @@ pub fn bootstrap_pid1() {
         kpi::linux::printk(b"lucid_virtio.ko init_module() OK\0".as_ptr());
     }
 
-    // 3. Test loading a Darwin .kext bundle via Lucid's Darwin/IOKit KPI shim
+    // 3. Load Darwin .kext bundle via Lucid's Darwin/IOKit KPI shim
     let mut fake_kext = [0u8; 32];
     fake_kext[0..4].copy_from_slice(&MH_MAGIC_64.to_le_bytes());
-    fake_kext[4..8].copy_from_slice(&0x0100_000cu32.to_le_bytes()); // CPU_TYPE_ARM64
+    fake_kext[4..8].copy_from_slice(&0x0100_000cu32.to_le_bytes());
     fake_kext[12..16].copy_from_slice(&MH_KEXT_BUNDLE.to_le_bytes());
     let kext_fmt = kmod::load_module(
         "UnifiedRed.kext",

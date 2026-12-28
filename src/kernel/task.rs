@@ -16,6 +16,7 @@ pub enum TaskState {
 pub struct Task {
     pub pid: u32,
     pub tid: u32,
+    pub name: &'static str,
     pub personality: Personality,
     pub task_port: PortName,
     pub host_port: PortName,
@@ -28,6 +29,7 @@ impl Task {
         Self {
             pid: 0,
             tid: 0,
+            name: "",
             personality: Personality::Lucid,
             task_port: 0,
             host_port: 0,
@@ -71,6 +73,7 @@ pub fn init() {
     mgr.tasks[0] = Task {
         pid: 0,
         tid: 1,
+        name: "kernel_task",
         personality: Personality::Lucid,
         task_port: kernel_task_port,
         host_port,
@@ -80,7 +83,7 @@ pub fn init() {
     mgr.current = 0;
 }
 
-pub fn spawn(personality: Personality) -> Option<u32> {
+pub fn spawn(name: &'static str, personality: Personality) -> Option<u32> {
     let mut mgr = TASK_MGR.lock();
     let pid = mgr.next_pid;
     let host_port = mgr.host_port;
@@ -92,6 +95,7 @@ pub fn spawn(personality: Personality) -> Option<u32> {
             *slot = Task {
                 pid,
                 tid: pid * 10 + 1,
+                name,
                 personality,
                 task_port,
                 host_port,
@@ -112,4 +116,8 @@ pub fn current() -> Task {
 
 pub fn bootstrap_port() -> PortName {
     TASK_MGR.lock().bootstrap_port
+}
+
+pub fn snapshot_tasks() -> [Task; MAX_TASKS] {
+    TASK_MGR.lock().tasks
 }

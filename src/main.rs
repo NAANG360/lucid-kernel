@@ -25,7 +25,7 @@ pub extern "C" fn _start() -> ! {
 #[no_mangle]
 pub extern "C" fn kmain(boot_arg: usize) -> ! {
     kprintln!("==========================================");
-    kprintln!("  Lucid Kernel v0.3.0 ({})", arch::ARCH_NAME);
+    kprintln!("  Lucid Kernel v0.4.0 ({})", arch::ARCH_NAME);
     kprintln!("  ABI: Lucid | Linux (.so/.ko) | Darwin (.dylib/.kext)");
     kprintln!("==========================================");
 
@@ -52,11 +52,14 @@ pub extern "C" fn kmain(boot_arg: usize) -> ! {
     // 2. Execute live hardware ABI traps (Darwin svc #0x80 + Linux svc #0)
     arch::run_abi_selftest();
 
-    // 3. Boot Gumball PID 1 (Mach bootstrap, .ko + .kext driver loading, .so + .dylib ready)
+    // 3. Execute genuine EL1 -> EL0 userspace transition & Darwin syscall return
+    arch::run_el0_selftest();
+
+    // 4. Boot Gumball PID 1 (Mach bootstrap, .ko + .kext driver loading)
     gumball::bootstrap_pid1();
 
-    kprintln!("[boot] Lucid Kernel v0.3.0 + Gumball PID 1 ready. Halting CPU0.");
-    arch::halt_forever()
+    // 5. Launch interactive Gumball Shell (gsh) over PL011 / COM1 UART
+    gumball::shell::run();
 }
 
 #[panic_handler]

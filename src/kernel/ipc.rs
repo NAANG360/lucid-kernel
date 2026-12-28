@@ -100,7 +100,7 @@ impl PortTable {
     fn send(&mut self, port: PortName, msg: IpcMessage) -> Result<(), i32> {
         let idx = port as usize;
         if idx == 0 || idx >= MAX_PORTS || !self.ports[idx].active {
-            return Err(15); // KERN_INVALID_NAME
+            return Err(15);
         }
         let slot = &mut self.ports[idx];
         if slot.count >= MAX_MSG_QUEUE {
@@ -126,6 +126,10 @@ impl PortTable {
         slot.count -= 1;
         Ok(msg)
     }
+
+    fn active_count(&self) -> usize {
+        self.ports.iter().filter(|p| p.active).count()
+    }
 }
 
 static PORT_TABLE: SpinLock<PortTable> = SpinLock::new(PortTable::new());
@@ -144,4 +148,8 @@ pub fn msg_send(port: PortName, msg: IpcMessage) -> Result<(), i32> {
 
 pub fn msg_recv(port: PortName) -> Result<IpcMessage, i32> {
     PORT_TABLE.lock().recv(port)
+}
+
+pub fn active_port_count() -> usize {
+    PORT_TABLE.lock().active_count()
 }

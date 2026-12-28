@@ -127,3 +127,77 @@ exception_vectors:
     mov     x0, sp
     bl      aarch64_unhandled_trap
     RESTORE_TRAP_FRAME
+
+// =============================================================================
+// EL1 -> EL0 userspace transition & clean exit trampoline
+// extern "C" fn enter_el0_and_return(entry: usize, user_sp: usize) -> i32
+// =============================================================================
+.section .text, "ax"
+.balign 4
+.global enter_el0_and_return
+enter_el0_and_return:
+    sub     sp, sp, #96
+    stp     x19, x20, [sp, #0]
+    stp     x21, x22, [sp, #16]
+    stp     x23, x24, [sp, #32]
+    stp     x25, x26, [sp, #48]
+    stp     x27, x28, [sp, #64]
+    stp     x29, x30, [sp, #80]
+
+    adrp    x2, el1_return_sp
+    add     x2, x2, :lo12:el1_return_sp
+    mov     x3, sp
+    str     x3, [x2]
+
+    msr     sp_el0, x1
+    msr     elr_el1, x0
+    mov     x2, #0x3c0              // EL0t (bits [3:0]=0), AArch64, DAIF masked
+    msr     spsr_el1, x2
+    isb
+    eret
+
+.global el1_return_from_el0
+el1_return_from_el0:
+    adrp    x2, el1_return_sp
+    add     x2, x2, :lo12:el1_return_sp
+    ldr     x3, [x2]
+    mov     sp, x3
+
+    ldp     x19, x20, [sp, #0]
+    ldp     x21, x22, [sp, #16]
+    ldp     x23, x24, [sp, #32]
+    ldp     x25, x26, [sp, #48]
+    ldp     x27, x28, [sp, #64]
+    ldp     x29, x30, [sp, #80]
+    add     sp, sp, #96
+    ret
+
+// =============================================================================
+// Minimal EL0 Darwin userspace payload (executes in unprivileged EL0t)
+// =============================================================================
+.balign 4
+.global el0_gumball_probe
+el0_gumball_probe:
+    // 1. Darwin BSD SYS_write (4): write(1, msg, len)
+    mov     x16, #4
+    mov     x0, #1
+    adr     x1, .Lel0_msg
+    mov     x2, #(.Lel0_msg_end - .Lel0_msg)
+    svc     #0x80
+
+    // 2. Darwin BSD SYS_exit (1): exit(0)
+    mov     x16, #1
+    mov     x0, #0
+    svc     #0x80
+
+.Lel0_hang:
+    b       .Lel0_hang
+
+.Lel0_msg:
+    .ascii  "[el0-darwin] Hello from genuine EL0 userspace!\n"
+.Lel0_msg_end:
+
+.section .bss
+.balign 8
+el1_return_sp:
+    .quad   0

@@ -71,6 +71,27 @@ impl EarlyConsole {
             outb(COM1_PORT, byte);
         }
     }
+
+    /// Non-blocking COM1 UART receive.
+    pub fn try_getc(&self) -> Option<u8> {
+        unsafe {
+            if (inb(COM1_PORT + 5) & 0x01) != 0 {
+                Some(inb(COM1_PORT))
+            } else {
+                None
+            }
+        }
+    }
+
+    /// Blocking COM1 UART receive.
+    pub fn getc(&self) -> u8 {
+        loop {
+            if let Some(b) = self.try_getc() {
+                return b;
+            }
+            core::hint::spin_loop();
+        }
+    }
 }
 
 impl fmt::Write for EarlyConsole {
@@ -93,11 +114,15 @@ pub fn report_boot_state(boot_info_ptr: usize) {
 pub fn run_abi_selftest() {
     let (task_port, _) = dispatch_x86_64_syscall((SYSCALL_CLASS_MACH << 24) | 28, [0; 6]);
     let (darwin_pid, _) = dispatch_x86_64_syscall((SYSCALL_CLASS_UNIX << 24) | 20, [0; 6]);
-    let (linux_pid, _) = dispatch_x86_64_syscall(39, [0; 6]); // x86_64 Linux getpid = 39
+    let (linux_pid, _) = dispatch_x86_64_syscall(39, [0; 6]);
     crate::kprintln!(
         "[PASS] x86_64 ABI router : task_port={} darwin_pid={} linux_pid={}",
         task_port, darwin_pid, linux_pid
     );
+}
+
+pub fn run_el0_selftest() {
+    crate::kprintln!("[info] x86_64 Ring 3 transition awaits Limine GDT/TSS stage.");
 }
 
 pub fn halt_forever() -> ! {
