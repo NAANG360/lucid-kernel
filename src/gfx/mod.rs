@@ -6,6 +6,7 @@ pub mod icons;
 pub mod moon_sprite;
 pub mod ramfb;
 pub mod ui_font;
+pub mod wallpapers;
 
 use crate::kernel::sync::SpinLock;
 

@@ -1,10 +1,12 @@
 # Lucid OS & cosmosOS Design Contract (`DESIGN.md`)
 
-Grounded in the user's `cosmosOS` Figma file and `avoid-ai-design` rules:
-- **Palette (`cosmosOS`):** Neutral dark charcoal surfaces (`#101010`, `#161616`, `#1E1E1E`, `#2A2A2A`, `#343434`, `#393939`) with `#FFFFFF` / `#CFCFCF` ink and restrained `#3B82F6` active focus. Zero purple gradients, zero AI-template card grids.
-- **Brand Mark:** Real Figma `Moonwhite 1` crescent sprite (tilted along the bottom-right), rasterized at 4-bit alpha (`MOON_TOPBAR`, `MOON_DOCK`).
-- **Chrome:**
-  - **Top Bar (`24 px`):** Left shows only the Moon mark + active app name (no extra menus out of the box on desktop). Right holds the system tray (signal, volume, power) and live UTC clock.
-  - **Bottom Taskbar (`44 px`):** Clean centered dock/bar with Moon Launchpad button and pinned apps. No bottom-left dot-and-dash pill, no bottom-right tray duplicate.
-  - **Launchpad (`start` / `launchpad`):** Full-screen frosted-glass overlay with 10 real apps in a 5×2 grid (`Files`, `Prism`, `Terminal`, `Monitor`, `Modules`, `Settings`, `Media`, `Calculator`, `Clock`, `Notes`).
-  - **Custom Apps:** `Media`, `Calculator`, `Clock`, and `Notes` (VFS-backed `/home/lucid/notes.md`).
+Grounded in the user's `cosmosOS` Figma file, `NAANG360/Lucid-OS` assets, and `avoid-ai-design` ("the brief wins" for authentic brand colors):
+- **Palette (Lucid Violet Dusk):** Neutral obsidian charcoal surfaces (`#111116`, `#15151C`, `#1D1D27`, `#272733`, `#3A384A`) with `#FFFFFF` / `#D8D6E6` AA-compliant ink, Lucid Violet Dusk (`#7657FF`) primary focus, Soft Lavender (`#A78BFA`) highlights, and Lucid Cyan (`#76D9EB`) orbital tertiary accents. Zero low-contrast purple-on-grey slop (`C3`/`C9`), zero AI blur blobs (`C11`), zero template card grids (`L2`/`K4`).
+- **Real Wallpapers (`src/gfx/wallpapers.rs`):** Embedded from `NAANG360/Lucid-OS/theme/assets/`:
+  - `lucid-wallpaper-dusk.jpg` (Figma `wallpaper 4`, default)
+  - `lucid-wallpaper-alpine.jpg` (Figma `wallpaper 1`, selectable in Settings or `wallpaper alpine`)
+- **Brand Mark:** Real Figma `Moonwhite 1` crescent sprite (`MOON_TOPBAR`, `MOON_DOCK`, and 2× scaled for boot & OOBE).
+- **Icons (`src/gfx/icons.rs`):** 11 distinct supersampled 48×48 squircle icons—zero duplicates across all 10 Launchpad apps + Trash.
+- **Boot Animation & OOBE:**
+  - `bootanim`: Real dusk wallpaper scrim + orbital lavender ring + sweeping cyan arc + orbiting violet dot + `Moonwhite 1` mark + `LUCID OS` wordmark.
+  - `oobe`: Native setup flow adapted from `com.cosmos.setup/MainActivity.java` with real local wallpaper/corner choices and offline status.

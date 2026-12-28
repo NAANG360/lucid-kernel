@@ -3,7 +3,7 @@
 use crate::arch::{self, EarlyConsole};
 use crate::drivers::{self, DriverState};
 use crate::fs::{self, NodeKind};
-use crate::gfx::{self, compositor::CornerStyle};
+use crate::gfx::{self, compositor::CornerStyle, wallpapers::WallpaperKind};
 use crate::input::{self, InputEventKind};
 use crate::kernel::{ipc, task};
 use crate::kmod::{self, ModuleFormat};
@@ -16,19 +16,19 @@ const MAX_CMD_LEN: usize = 128;
 const C_RESET: &str = "\x1b[0m";
 const C_MOON_1: &str = "\x1b[38;2;240;244;248m";
 const C_MOON_2: &str = "\x1b[38;2;200;220;244m";
-const C_MOON_3: &str = "\x1b[38;2;138;184;248m";
-const C_MOON_4: &str = "\x1b[38;2;59;130;246m";
-const C_LABEL: &str = "\x1b[38;2;96;165;250m";
+const C_MOON_3: &str = "\x1b[38;2;167;139;250m";
+const C_MOON_4: &str = "\x1b[38;2;118;87;255m";
+const C_LABEL: &str = "\x1b[38;2;167;139;250m";
 const C_VALUE: &str = "\x1b[38;2;244;245;247m";
 
-const SW_1: &str = "\x1b[48;2;59;130;246m   \x1b[0m";
-const SW_2: &str = "\x1b[48;2;96;165;250m   \x1b[0m";
-const SW_3: &str = "\x1b[48;2;200;220;244m   \x1b[0m";
+const SW_1: &str = "\x1b[48;2;118;87;255m   \x1b[0m";
+const SW_2: &str = "\x1b[48;2;167;139;250m   \x1b[0m";
+const SW_3: &str = "\x1b[48;2;118;217;235m   \x1b[0m";
 const SW_4: &str = "\x1b[48;2;240;244;248m   \x1b[0m";
 const SW_5: &str = "\x1b[48;2;92;184;120m   \x1b[0m";
 
 pub fn run() -> ! {
-    crate::kprintln!("\nGumball Shell (gsh) 0.9.3 - type 'help' for commands.");
+    crate::kprintln!("\nGumball Shell (gsh) 0.9.4 - type 'help' for commands.");
     let mut buf = [0u8; MAX_CMD_LEN];
 
     loop {
@@ -71,8 +71,8 @@ fn print_moon_fetch() {
     crate::kprintln!();
     crate::kprintln!("                     {}lucid{}@{}gumball{}", C_LABEL, C_VALUE, C_LABEL, C_RESET);
     crate::kprintln!(r#"  {}      _.._      {}   {}-------------{}"#, C_MOON_1, C_RESET, C_MOON_4, C_RESET);
-    crate::kprintln!(r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.9.3 {}"#, C_MOON_1, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME);
-    crate::kprintln!(r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.9.3"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE);
+    crate::kprintln!(r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.9.4 {}"#, C_MOON_1, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME);
+    crate::kprintln!(r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.9.4"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE);
     crate::kprintln!(r#"  {}   |  |         {}   {}Uptime:{} {}.{:03}s ({}.{} MHz)"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE, ms / 1000, ms % 1000, mhz_w, mhz_t);
     crate::kprintln!(r#"  {}   \  '.___.;   {}   {}Formats:{} .lkx / .llib / .lbin"#, C_MOON_3, C_RESET, C_LABEL, C_VALUE);
     crate::kprintln!(r#"  {}    '._  _.'    {}   {}Drivers:{} {} ({} live)"#, C_MOON_3, C_RESET, C_LABEL, C_VALUE, total_drv, live_drv);
@@ -102,9 +102,13 @@ fn exec_cmd(cmd: &str) -> bool {
 
     match cmd {
         "help" => {
-            crate::kprintln!("gui | launchpad | files | settings | media | calc | clock | notes | corners sharp|rounded | tty | fetch | ps | kmod | mem | halt");
+            crate::kprintln!("bootanim | oobe | gui | launchpad | files | settings | media | calc | clock | notes | wallpaper dusk|alpine | corners sharp|rounded | tty | fetch | ps | kmod | mem | halt");
         }
-        "gui" | "desktop" | "compositor" => { gfx::set_compositor_active(true); gfx::compositor::launch_desktop(); crate::kprintln!("[desktop] Lucid 0.9.3 desktop active."); }
+        "bootanim" | "boot" | "splash" => { gfx::set_compositor_active(true); gfx::compositor::launch_boot_animation(); crate::kprintln!("[desktop] Boot animation complete."); }
+        "oobe" | "setup" | "welcome" => { gfx::set_compositor_active(true); gfx::compositor::launch_oobe(); crate::kprintln!("[desktop] Lucid OOBE active."); }
+        "wallpaper dusk" => { gfx::compositor::set_wallpaper(WallpaperKind::Dusk); crate::kprintln!("[settings] Wallpaper set to Violet Dusk."); }
+        "wallpaper alpine" => { gfx::compositor::set_wallpaper(WallpaperKind::Alpine); crate::kprintln!("[settings] Wallpaper set to Alpine."); }
+        "gui" | "desktop" | "compositor" => { gfx::set_compositor_active(true); gfx::compositor::launch_desktop(); crate::kprintln!("[desktop] Lucid 0.9.4 desktop active."); }
         "launchpad" | "start" | "apps" => { gfx::set_compositor_active(true); gfx::compositor::launch_launchpad(); crate::kprintln!("[desktop] Launchpad (10 apps) active."); }
         "files" | "prism" | "finder" => { gfx::set_compositor_active(true); gfx::compositor::launch_files_and_prism(); crate::kprintln!("[desktop] Files & Prism active."); }
         "settings" => { gfx::set_compositor_active(true); gfx::compositor::launch_settings(); crate::kprintln!("[desktop] Settings active."); }
@@ -115,7 +119,7 @@ fn exec_cmd(cmd: &str) -> bool {
         "corners sharp" => { gfx::compositor::set_corners(CornerStyle::Sharp); crate::kprintln!("[settings] Window corners set to Sharp."); }
         "corners rounded" => { gfx::compositor::set_corners(CornerStyle::Rounded); crate::kprintln!("[settings] Window corners set to Rounded."); }
         "tty" | "console" => { gfx::set_compositor_active(false); gfx::clear_console(); crate::kprintln!("[tty0] Returned to raw framebuffer console."); }
-        "uname" => crate::kprintln!("Lucid 0.9.3 {} (Gumball PID 1)", arch::ARCH_NAME),
+        "uname" => crate::kprintln!("Lucid 0.9.4 {} (Gumball PID 1)", arch::ARCH_NAME),
         "fetch" | "neofetch" => print_moon_fetch(),
         "drivers" | "lsdev" | "lspci" => {
             let (live, total) = drivers::counts();

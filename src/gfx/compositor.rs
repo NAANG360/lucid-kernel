@@ -9,6 +9,7 @@ use crate::gfx::{
     icons::{self, AppIcon, ICON_SIZE},
     moon_sprite::{MOON_DOCK, MOON_DOCK_H, MOON_DOCK_W, MOON_TOPBAR, MOON_TOPBAR_H, MOON_TOPBAR_W},
     ui_font::{self, Style},
+    wallpapers::{self, WallpaperKind},
 };
 use crate::kernel::sync::SpinLock;
 use crate::time;
@@ -17,30 +18,32 @@ const MAX_W: usize = 1280;
 const MAX_H: usize = 720;
 const BACKBUF_PIXELS: usize = MAX_W * MAX_H;
 
-// cosmosOS neutral dark charcoal tokens (0x00RRGGBB)
-const COL_GLASS_BAR: u32 = 0x0010_1010;
-const COL_GLASS_SIDEBAR: u32 = 0x0016_1616;
-const COL_GLASS_PILL: u32 = 0x002A_2A2A;
-const COL_GLASS_BORDER: u32 = 0x0039_3939;
-const COL_SPECULAR: u32 = 0x006A_6A6A;
+// Lucid OS Violet Dusk + neutral obsidian charcoal tokens (0x00RRGGBB)
+// Grounded in cosmosOS Figma & Lucid-OS theme/profiles.json (#7657FF violet, #8F84E8 lavender, #76D9EB cyan)
+const COL_GLASS_BAR: u32 = 0x0011_1116;
+const COL_GLASS_SIDEBAR: u32 = 0x0016_161E;
+const COL_GLASS_PILL: u32 = 0x0027_2733;
+const COL_GLASS_BORDER: u32 = 0x003A_384A;
+const COL_SPECULAR: u32 = 0x007E_7899;
 
-const COL_WIN_BODY: u32 = 0x0016_1616;
-const COL_WIN_TITLE: u32 = 0x001E_1E1E;
-const COL_WIN_BORDER: u32 = 0x0044_4444;
-const COL_ROW_ALT: u32 = 0x001E_1E1E;
-const COL_ROW_SEL: u32 = 0x0026_3347;
+const COL_WIN_BODY: u32 = 0x0015_151C;
+const COL_WIN_TITLE: u32 = 0x001D_1D27;
+const COL_WIN_BORDER: u32 = 0x004E_4A66;
+const COL_ROW_ALT: u32 = 0x001C_1C26;
+const COL_ROW_SEL: u32 = 0x002D_254A;
 
-const COL_ACCENT: u32 = 0x003B_82F6;
-const COL_ACCENT_SOFT: u32 = 0x0060_A5FA;
-const COL_ACCENT_PILL: u32 = 0x0022_2F42;
-const COL_SWITCH_OFF: u32 = 0x0034_3434;
+const COL_ACCENT: u32 = 0x0076_57FF;      // Lucid Violet Dusk primary
+const COL_ACCENT_SOFT: u32 = 0x00A7_8BFA; // Soft Lavender highlight
+const COL_ACCENT_CYAN: u32 = 0x0076_D9EB; // Lucid Cyan tertiary (boot orbital arc)
+const COL_ACCENT_PILL: u32 = 0x002B_234A; // Tinted violet active surface
+const COL_SWITCH_OFF: u32 = 0x0034_3440;
 
 const COL_INK: u32 = 0x00FF_FFFF;
-const COL_MENU_INK: u32 = 0x00CF_CFCF;
-const COL_SECONDARY: u32 = 0x00B2_BBB5;
-const COL_META: u32 = 0x008A_8E94;
-const COL_FOLDER_ICON: u32 = 0x0060_A5FA;
-const COL_FILE_ICON: u32 = 0x00CF_CFCF;
+const COL_MENU_INK: u32 = 0x00D8_D6E6;
+const COL_SECONDARY: u32 = 0x00B8_B4CA;
+const COL_META: u32 = 0x0092_8FA6;
+const COL_FOLDER_ICON: u32 = 0x00A7_8BFA;
+const COL_FILE_ICON: u32 = 0x00D8_D6E6;
 const COL_LIVE: u32 = 0x005C_B878;
 
 const TOPBAR_H: i32 = 24;
@@ -61,18 +64,28 @@ pub enum CornerStyle {
 #[derive(Debug, Clone, Copy)]
 pub struct DesktopConfig {
     pub corners: CornerStyle,
+    pub wallpaper: WallpaperKind,
     pub animations: bool,
     pub blur_enabled: bool,
 }
 
 static DESKTOP_CFG: SpinLock<DesktopConfig> = SpinLock::new(DesktopConfig {
     corners: CornerStyle::Rounded,
+    wallpaper: WallpaperKind::Dusk,
     animations: true,
     blur_enabled: true,
 });
 
 pub fn set_corners(style: CornerStyle) {
     DESKTOP_CFG.lock().corners = style;
+}
+
+pub fn set_wallpaper(kind: WallpaperKind) {
+    let mut cfg = DESKTOP_CFG.lock();
+    if cfg.wallpaper != kind {
+        cfg.wallpaper = kind;
+        unsafe { WALLPAPER_READY = false; }
+    }
 }
 
 pub fn corners() -> CornerStyle {
@@ -123,172 +136,13 @@ impl<const N: usize> Write for StackBuf<N> {
 }
 
 #[inline]
-fn hash1d(i: u32, seed: u32) -> i32 {
-    let mut x = i.wrapping_mul(374_761_393).wrapping_add(seed.wrapping_mul(668_265_263));
-    x = (x ^ (x >> 13)).wrapping_mul(1_274_126_177);
-    ((x ^ (x >> 16)) & 0xff) as i32
-}
-
-#[inline]
-fn noise1d(x: u32, period: u32, seed: u32) -> i32 {
-    let xi = x / period;
-    let xf = x % period;
-    let t = ((xf * 256) / period) as i32;
-    let s = (t * t * (768 - 2 * t)) >> 16;
-    let a = hash1d(xi, seed);
-    let b = hash1d(xi + 1, seed);
-    a + (((b - a) * s) >> 8)
-}
-
-#[inline]
-fn hash2d(ix: u32, iy: u32, seed: u32) -> i32 {
-    let mut x = ix
-        .wrapping_mul(374_761_393)
-        .wrapping_add(iy.wrapping_mul(668_265_263))
-        .wrapping_add(seed.wrapping_mul(1_442_695_041));
-    x = (x ^ (x >> 13)).wrapping_mul(1_274_126_177);
-    ((x ^ (x >> 16)) & 0xff) as i32
-}
-
-#[inline]
-fn noise2d(x: u32, y: u32, px: u32, py: u32, seed: u32) -> i32 {
-    let xi = x / px;
-    let xf = x % px;
-    let yi = y / py;
-    let yf = y % py;
-    let tx = ((xf * 256) / px) as i32;
-    let ty = ((yf * 256) / py) as i32;
-    let sx = (tx * tx * (768 - 2 * tx)) >> 16;
-    let sy = (ty * ty * (768 - 2 * ty)) >> 16;
-    let v00 = hash2d(xi, yi, seed);
-    let v10 = hash2d(xi + 1, yi, seed);
-    let v01 = hash2d(xi, yi + 1, seed);
-    let v11 = hash2d(xi + 1, yi + 1, seed);
-    let a = v00 + (((v10 - v00) * sx) >> 8);
-    let b = v01 + (((v11 - v01) * sx) >> 8);
-    a + (((b - a) * sy) >> 8)
-}
-
-fn fbm_ridge(x: u32, base_y: i32, amp: i32, seed: u32, octaves: u32) -> i32 {
-    let mut h = 0i32;
-    let mut w = 128i32;
-    let mut period = 360u32;
-    for o in 0..octaves {
-        let n = noise1d(x + seed * 97, period, seed + o * 17);
-        let mut r = 255 - (n * 2 - 255).abs();
-        r = (r * r) >> 8;
-        h += (r * w) >> 8;
-        period = (period / 2).max(18);
-        w /= 2;
-    }
-    base_y - ((h * amp) >> 8)
-}
-
 fn ensure_wallpaper_cached() {
+    let kind = config().wallpaper;
     unsafe {
         if WALLPAPER_READY {
             return;
         }
-    }
-    let mut ridges = [[0i32; MAX_W]; 5];
-    let params: [(i32, i32, u32, u32); 5] = [
-        (455, 195, 11, 5),
-        (495, 185, 29, 5),
-        (545, 165, 53, 5),
-        (600, 135, 81, 4),
-        (650, 95, 109, 4),
-    ];
-    for l in 0..5 {
-        let (by, amp, seed, oct) = params[l];
-        for x in 0..MAX_W {
-            ridges[l][x] = fbm_ridge(x as u32, by, amp, seed, oct);
-        }
-    }
-    let palettes: [([i32; 3], [i32; 3], [i32; 3]); 5] = [
-        ([72, 86, 108], [44, 54, 72], [120, 134, 156]),
-        ([54, 66, 84], [32, 40, 54], [96, 110, 130]),
-        ([40, 48, 62], [22, 27, 36], [72, 84, 102]),
-        ([28, 33, 42], [15, 18, 24], [54, 62, 74]),
-        ([20, 23, 29], [10, 12, 16], [36, 42, 50]),
-    ];
-    unsafe {
-        for y in 0..MAX_H {
-            let yi = y as i32;
-            let t = if yi < 480 { (yi * 255) / 480 } else { 255 };
-            let (sr, sg, sb) = if t < 160 {
-                let u = (t * 255) / 160;
-                (10 + ((u * 18) >> 8), 15 + ((u * 26) >> 8), 26 + ((u * 38) >> 8))
-            } else {
-                let u = ((t - 160) * 255) / 95;
-                (28 + ((u * 56) >> 8), 41 + ((u * 48) >> 8), 64 + ((u * 42) >> 8))
-            };
-            let off = y * MAX_W;
-            for x in 0..MAX_W {
-                let xi = x as i32;
-                let dx = (xi - 860) / 2;
-                let dy = yi - 395;
-                let d2 = dx * dx + dy * dy * 2;
-                let glow = if d2 < 140_000 { (140_000 - d2) / 5500 } else { 0 };
-                let mut r = (sr + glow).min(255);
-                let mut g = (sg + (glow * 3) / 4).min(255);
-                let mut b = (sb + glow / 2).min(255);
-                if yi < 380 {
-                    let c1 = noise2d((x + y / 3) as u32, (y * 2) as u32, 220, 72, 7);
-                    let c2 = noise2d(x as u32, (y * 2) as u32, 110, 36, 19);
-                    let cloud = (c1 * 160 + c2 * 96) >> 8;
-                    if cloud > 125 {
-                        let cw = ((cloud - 125) * (380 - yi)) >> 11;
-                        r = (r + cw).min(255);
-                        g = (g + cw + (cw >> 3)).min(255);
-                        b = (b + cw + (cw >> 2)).min(255);
-                    }
-                }
-                if yi < 270 {
-                    let st = hash2d(x as u32, y as u32, 313);
-                    if st == 255 && hash2d((x + 7) as u32, (y + 3) as u32, 99) > 228 {
-                        let fade = ((270 - yi) * 90) / 270;
-                        r = (r + fade).min(255);
-                        g = (g + fade).min(255);
-                        b = (b + fade + 10).min(255);
-                    }
-                }
-                for l in 0..5 {
-                    let ry = ridges[l][x];
-                    if yi >= ry {
-                        let depth = yi - ry;
-                        let slope = if x >= 2 && x + 2 < MAX_W {
-                            ridges[l][x - 2] - ridges[l][x + 2]
-                        } else {
-                            0
-                        };
-                        let shade = (slope * 2).clamp(-14, 20);
-                        let (fog, base, rim) = palettes[l];
-                        let m_t = ((depth * 255) / 135).min(255);
-                        let mr = (base[0] * m_t + fog[0] * (255 - m_t)) >> 8;
-                        let mg = (base[1] * m_t + fog[1] * (255 - m_t)) >> 8;
-                        let mb = (base[2] * m_t + fog[2] * (255 - m_t)) >> 8;
-                        r = (mr + shade).clamp(0, 255);
-                        g = (mg + shade).clamp(0, 255);
-                        b = (mb + shade + (shade >> 2)).clamp(0, 255);
-                        if depth < 2 && slope >= -2 {
-                            let bl = if depth == 0 { 140 } else { 65 };
-                            r = (r * (255 - bl) + rim[0] * bl) >> 8;
-                            g = (g * (255 - bl) + rim[1] * bl) >> 8;
-                            b = (b * (255 - bl) + rim[2] * bl) >> 8;
-                        }
-                        let tex = (noise2d(x as u32, y as u32, 28, 18, 41) - 128) >> 5;
-                        r = (r + tex).clamp(0, 255);
-                        g = (g + tex).clamp(0, 255);
-                        b = (b + tex).clamp(0, 255);
-                    }
-                }
-                let gn = (((x * 37) ^ (y * 17)) & 3) as i32 - 1;
-                let ru = (r + gn).clamp(0, 255) as u32;
-                let gu = (g + gn).clamp(0, 255) as u32;
-                let bu = (b + gn).clamp(0, 255) as u32;
-                WALLPAPER_CACHE[off + x] = (ru << 16) | (gu << 8) | bu;
-            }
-        }
+        wallpapers::render_to_buffer(kind, &mut WALLPAPER_CACHE);
         WALLPAPER_READY = true;
     }
 }
@@ -1036,6 +890,16 @@ fn draw_settings_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused
     cv.draw_ui(x + side_w + 18, y + 10, "Appearance", COL_INK, Style::Bold);
     cv.draw_win_controls(x + w, y + 3, focused);
 
+    // Populate Settings sidebar cleanly
+    for (idx, nav) in ["Appearance", "Wallpaper", "Display", "Input", "System"].iter().enumerate() {
+        let ny = y + 48 + (idx as i32) * 30;
+        if idx == 0 {
+            cv.fill_round_rect_alpha(x + 8, ny - 4, side_w - 16, 24, COL_ACCENT_PILL, 230);
+            cv.stroke_window_border(x + 8, ny - 4, side_w - 16, 24, COL_ACCENT);
+        }
+        cv.draw_ui(x + 18, ny + 1, nav, if idx == 0 { COL_INK } else { COL_SECONDARY }, if idx == 0 { Style::Bold } else { Style::Regular });
+    }
+
     let cfg = config();
     let cx = x + side_w + 20;
     let cw = w - side_w - 40;
@@ -1051,7 +915,18 @@ fn draw_settings_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused
     cv.stroke_rect(sx, cy + 2, 76, 26, if !is_round { COL_ACCENT } else { COL_GLASS_BORDER });
     cv.draw_ui(sx + 21, cy + 8, "Sharp", COL_INK, Style::Bold);
 
-    cy += 48;
+    cy += 44;
+    cv.draw_ui(cx, cy, "Wallpaper", COL_INK, Style::Bold);
+    cv.draw_ui(cx, cy + 16, "Figma cosmosOS Dusk or Alpine", COL_SECONDARY, Style::Regular);
+    let is_dusk = cfg.wallpaper == WallpaperKind::Dusk;
+    cv.fill_round_rect_alpha(seg_x, cy + 4, 76, 26, if is_dusk { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
+    cv.stroke_window_border(seg_x, cy + 4, 76, 26, if is_dusk { COL_ACCENT } else { COL_GLASS_BORDER });
+    cv.draw_ui(seg_x + 22, cy + 10, "Dusk", COL_INK, Style::Bold);
+    cv.fill_round_rect_alpha(sx, cy + 4, 76, 26, if !is_dusk { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
+    cv.stroke_window_border(sx, cy + 4, 76, 26, if !is_dusk { COL_ACCENT } else { COL_GLASS_BORDER });
+    cv.draw_ui(sx + 18, cy + 10, "Alpine", COL_INK, Style::Bold);
+
+    cy += 50;
     for (title, sub, val) in [
         ("Frosted Glass Blur", "Real-time translucent blur on bars", cfg.blur_enabled),
         ("Motion & Animations", "Smooth cubic ease-out transitions", cfg.animations),
@@ -1088,11 +963,18 @@ fn draw_media_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     // Transport buttons
     let ty = y + 190;
     for (idx, lbl) in ["Prev", "Play / Pause", "Next", "Queue"].iter().enumerate() {
-        let bx = x + 20 + (idx as i32) * 96;
+        let bw = if idx == 1 { 112 } else { 86 };
+        let bx = x + 20 + match idx {
+            0 => 0,
+            1 => 96,
+            2 => 218,
+            _ => 314,
+        };
         let bg = if idx == 1 { COL_ACCENT_PILL } else { COL_GLASS_PILL };
-        cv.fill_round_rect_alpha(bx, ty, 86, 28, bg, 235);
-        cv.stroke_window_border(bx, ty, 86, 28, if idx == 1 { COL_ACCENT } else { COL_GLASS_BORDER });
-        cv.draw_ui(bx + 12, ty + 8, lbl, COL_INK, Style::Bold);
+        cv.fill_round_rect_alpha(bx, ty, bw, 28, bg, 235);
+        cv.stroke_window_border(bx, ty, bw, 28, if idx == 1 { COL_ACCENT } else { COL_GLASS_BORDER });
+        let lw = ui_font::measure(lbl, Style::Bold);
+        cv.draw_ui(bx + (bw - lw) / 2, ty + 8, lbl, COL_INK, Style::Bold);
     }
 }
 
@@ -1110,11 +992,12 @@ fn draw_calculator_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     cv.draw_ui(x + 24, y + 50, "HEX / DEC  |  4096 * 16", COL_META, Style::SmallBold);
     cv.draw_ui(x + 24, y + 70, "65536", COL_INK, Style::LargeBold);
 
-    const KEYS: [&str; 16] = [
+    const KEYS: [&str; 20] = [
         "C", "+/-", "%", "/",
         "7", "8", "9", "*",
         "4", "5", "6", "-",
         "1", "2", "3", "+",
+        "0", ".", "0x", "=",
     ];
     let kw = (w - 28 - 18) / 4;
     let kh = 38;
@@ -1123,10 +1006,14 @@ fn draw_calculator_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
         let c = (i as i32) % 4;
         let bx = x + 14 + c * (kw + 6);
         let by = y + 110 + r * (kh + 6);
-        let is_op = c == 3;
-        cv.fill_round_rect_alpha(bx, by, kw, kh, if is_op { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 235);
-        cv.stroke_window_border(bx, by, kw, kh, if is_op { COL_ACCENT } else { COL_GLASS_BORDER });
-        cv.draw_ui(bx + kw / 2 - 4, by + 12, k, COL_INK, Style::Bold);
+        let is_eq = i == 19;
+        let is_op = c == 3 && !is_eq;
+        let bg = if is_eq { COL_ACCENT } else if is_op { COL_ACCENT_PILL } else { COL_GLASS_PILL };
+        let bd = if is_eq { COL_ACCENT_SOFT } else if is_op { COL_ACCENT } else { COL_GLASS_BORDER };
+        cv.fill_round_rect_alpha(bx, by, kw, kh, bg, 240);
+        cv.stroke_window_border(bx, by, kw, kh, bd);
+        let lw = ui_font::measure(k, Style::Bold);
+        cv.draw_ui(bx + (kw - lw) / 2, by + 12, k, COL_INK, Style::Bold);
     }
 }
 
@@ -1144,7 +1031,7 @@ fn draw_clock_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     let mut now_buf = StackBuf::<32>::new();
     let _ = write!(now_buf, "{:02}:{:02}:{:02} UTC", hh, mm, ss);
     cv.draw_ui(x + 22, y + 50, now_buf.as_str(), COL_INK, Style::LargeBold);
-    let mut date_buf = StackBuf::<32>::new();
+    let mut date_buf = StackBuf::<64>::new();
     let _ = write!(date_buf, "{:04}-{:02}-{:02}  |  Timer  |  Stopwatch  |  Alarms", yr, mo, dy);
     cv.draw_ui(x + 22, y + 78, date_buf.as_str(), COL_SECONDARY, Style::Regular);
 
@@ -1245,7 +1132,7 @@ pub fn launch_settings() {
     let cfg = config();
     let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
     cv.draw_alpine_wallpaper();
-    draw_settings_window(&mut cv, 286, 134, 708, 392, true);
+    draw_settings_window(&mut cv, 286, 120, 708, 424, true);
     draw_topbar(&mut cv, "Settings", &["View", "Window", "Help"], 0);
     draw_taskbar(&mut cv, Some(AppIcon::Settings), false, 0);
     cv.draw_cursor(640, 360);
@@ -1270,7 +1157,7 @@ pub fn launch_calculator() {
     let cfg = config();
     let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
     cv.draw_alpine_wallpaper();
-    draw_calculator_window(&mut cv, 460, 118, 360, 386);
+    draw_calculator_window(&mut cv, 460, 108, 360, 344 + 88);
     draw_topbar(&mut cv, "Calculator", &["Mode", "Edit", "View"], 0);
     draw_taskbar(&mut cv, Some(AppIcon::Calculator), false, 0);
     present_frame();
@@ -1297,5 +1184,223 @@ pub fn launch_notes() {
     draw_notes_window(&mut cv, 260, 128, 760, 412);
     draw_topbar(&mut cv, "Notes", &["File", "Edit", "Format", "View"], 0);
     draw_taskbar(&mut cv, Some(AppIcon::Notes), false, 0);
+    present_frame();
+}
+
+// 64-step integer cosine table (cos(2*pi*i/64) * 256) for no_std orbital animation
+const COS64: [i32; 64] = [
+    256, 255, 251, 245, 237, 226, 213, 198,
+    181, 162, 142, 121,  98,  74,  50,  25,
+      0, -25, -50, -74, -98,-121,-142,-162,
+   -181,-198,-213,-226,-237,-245,-251,-255,
+   -256,-255,-251,-245,-237,-226,-213,-198,
+   -181,-162,-142,-121, -98, -74, -50, -25,
+      0,  25,  50,  74,  98, 121, 142, 162,
+    181, 198, 213, 226, 237, 245, 251, 255,
+];
+
+fn draw_moon_2x(cv: &mut Canvas, x: i32, y: i32, col: u32) {
+    for row in 0..MOON_DOCK_H {
+        for col_i in 0..MOON_DOCK_W {
+            let a = MOON_DOCK[row * MOON_DOCK_W + col_i];
+            if a != 0 {
+                let px = x + (col_i as i32) * 2;
+                let py = y + (row as i32) * 2;
+                cv.blend_px4(px, py, col, a);
+                cv.blend_px4(px + 1, py, col, a);
+                cv.blend_px4(px, py + 1, col, a);
+                cv.blend_px4(px + 1, py + 1, col, a);
+            }
+        }
+    }
+}
+
+fn draw_ring_px(cv: &mut Canvas, cx: i32, cy: i32, r: i32, thickness: i32, col: u32, alpha: u32) {
+    let r_out = r + thickness;
+    let r_in2 = r * r;
+    let r_out2 = r_out * r_out;
+    for dy in -r_out..=r_out {
+        for dx in -r_out..=r_out {
+            let d2 = dx * dx + dy * dy;
+            if d2 >= r_in2 && d2 <= r_out2 {
+                cv.blend_px(cx + dx, cy + dy, col, alpha);
+            }
+        }
+    }
+}
+
+fn draw_filled_disc(cv: &mut Canvas, cx: i32, cy: i32, r: i32, col: u32, alpha: u32) {
+    let r2 = r * r;
+    for dy in -r..=r {
+        for dx in -r..=r {
+            if dx * dx + dy * dy <= r2 {
+                cv.blend_px(cx + dx, cy + dy, col, alpha);
+            }
+        }
+    }
+}
+
+/// Native Lucid OS boot animation modeled on `Lucid-OS/tools/generate_bootanimation.py`
+/// and the `cosmosOS` Figma Boot Animation frames (dusk wallpaper + orbital crescent + wordmark).
+pub fn launch_boot_animation() {
+    let Some(fb) = gfx::info() else { return };
+    if fb.base_addr == 0 { return; }
+    let cfg = config();
+    let frames = if cfg.animations { 12u32 } else { 1u32 };
+
+    for step in 1..=frames {
+        let t = ease_out_cubic(step, frames);
+        let mut cv = Canvas {
+            w: (fb.width as i32).min(MAX_W as i32),
+            h: (fb.height as i32).min(MAX_H as i32),
+            corners: cfg.corners,
+        };
+        cv.draw_alpine_wallpaper();
+        // Twilight scrim matching generate_bootanimation.py (INK #0D0C1F)
+        cv.darken_rect(0, 0, cv.w, cv.h, 138);
+
+        let cx = cv.w / 2;
+        let cy = cv.h / 2 - 34;
+
+        // Quiet lavender orbital ring (#8F84E8)
+        draw_ring_px(&mut cv, cx, cy, 46, 2, COL_ACCENT_SOFT, (220 * t) >> 8);
+
+        // Sweeping cyan orbital arc (#76D9EB)
+        let start_idx = ((step * 3) as usize) & 63;
+        for k in 0..18usize {
+            let idx = (start_idx + k) & 63;
+            let cos_v = COS64[idx];
+            let sin_v = COS64[(idx + 48) & 63];
+            let px = cx + (56 * cos_v) / 256;
+            let py = cy + (56 * sin_v) / 256;
+            draw_filled_disc(&mut cv, px, py, 2, COL_ACCENT_CYAN, (240 * t) >> 8);
+        }
+
+        // Orbiting Lucid Violet dot (#7657FF)
+        let dot_idx = (start_idx + 18) & 63;
+        let dot_x = cx + (56 * COS64[dot_idx]) / 256;
+        let dot_y = cy + (56 * COS64[(dot_idx + 48) & 63]) / 256;
+        draw_filled_disc(&mut cv, dot_x, dot_y, 5, COL_ACCENT, (255 * t) >> 8);
+
+        // Centered Figma Moonwhite 1 crescent mark (2x)
+        let mw = (MOON_DOCK_W as i32) * 2;
+        let mh = (MOON_DOCK_H as i32) * 2;
+        draw_moon_2x(&mut cv, cx - mw / 2, cy - mh / 2, COL_INK);
+
+        // Wordmark & calm subtitle
+        let title = "LUCID OS";
+        let tw = ui_font::measure(title, Style::LargeBold);
+        cv.draw_ui(cx - tw / 2, cy + 74, title, COL_INK, Style::LargeBold);
+
+        let sub = "Lucid Kernel 0.9.4  |  Gumball Compositor";
+        let sw = ui_font::measure(sub, Style::Regular);
+        cv.draw_ui(cx - sw / 2, cy + 102, sub, COL_SECONDARY, Style::Regular);
+
+        // Clean boot progress bar
+        let bar_w = 220;
+        let bx = cx - bar_w / 2;
+        let by = cy + 134;
+        cv.fill_round_rect_alpha(bx, by, bar_w, 5, COL_GLASS_PILL, 210);
+        let fill_w = (((bar_w as u32) * t) >> 8).max(16) as i32;
+        cv.fill_round_rect_alpha(bx, by, fill_w, 5, COL_ACCENT, 255);
+
+        present_frame();
+        if step < frames { pace_frame(28); }
+    }
+}
+
+/// Native Lucid OS Out-of-Box Experience (OOBE) adapted from `com.cosmos.setup`
+/// (`Lucid-OS/setup-app/src/com/cosmos/setup/MainActivity.java`) and Figma `Welcome!`.
+pub fn launch_oobe() {
+    let Some(fb) = gfx::info() else { return };
+    if fb.base_addr == 0 { return; }
+    let cfg = config();
+    let mut cv = Canvas {
+        w: (fb.width as i32).min(MAX_W as i32),
+        h: (fb.height as i32).min(MAX_H as i32),
+        corners: cfg.corners,
+    };
+    cv.draw_alpine_wallpaper();
+    cv.frosted_glass_rect(0, 0, cv.w, cv.h, COL_GLASS_BAR, 118, 12);
+
+    // Centered OOBE card
+    let cw = 660;
+    let ch = 468;
+    let cx = (cv.w - cw) / 2;
+    let cy = (cv.h - ch) / 2;
+
+    cv.draw_soft_shadow(cx, cy, cw, ch, true);
+    cv.fill_round_rect_alpha(cx, cy, cw, ch, COL_WIN_BODY, 246);
+    cv.stroke_window_border(cx, cy, cw, ch, COL_WIN_BORDER);
+
+    // Top step bar (1 Welcome · 2 Appearance · 3 System · 4 Ready)
+    cv.fill_rect(cx + 1, cy + 1, cw - 2, 42, COL_WIN_TITLE);
+    cv.fill_rect(cx + 1, cy + 43, cw - 2, 1, COL_GLASS_BORDER);
+    draw_moon_2x(&mut cv, cx + 18, cy + 5, COL_INK);
+    cv.draw_ui(cx + 64, cy + 14, "Lucid Setup", COL_INK, Style::Bold);
+
+    let steps = ["1 Welcome", "2 Appearance", "3 System", "4 Ready"];
+    let mut sx = cx + cw - 336;
+    for (idx, st) in steps.iter().enumerate() {
+        let active = idx == 0;
+        let col = if active { COL_ACCENT_SOFT } else { COL_META };
+        cv.draw_ui(sx, cy + 15, st, col, if active { Style::Bold } else { Style::Regular });
+        sx += ui_font::measure(st, Style::Bold) + 18;
+    }
+
+    // Main header (direct copy from com.cosmos.setup/MainActivity.java)
+    let px = cx + 36;
+    let pw = cw - 72;
+    cv.draw_ui(px, cy + 68, "Let's set up your device", COL_INK, Style::LargeBold);
+    cv.draw_ui(px, cy + 98, "Running Lucid OS 0.9.4 (AArch64)  -  Your desktop. Your pace.", COL_SECONDARY, Style::Regular);
+
+    // Real configurable choices (no fake cloud sign-in or marketing fluff)
+    let r1y = cy + 144;
+    cv.fill_round_rect_alpha(px, r1y, pw, 62, COL_ROW_ALT, 235);
+    cv.stroke_window_border(px, r1y, pw, 62, COL_GLASS_BORDER);
+    cv.draw_ui(px + 18, r1y + 13, "Wallpaper & Theme", COL_INK, Style::Bold);
+    cv.draw_ui(px + 18, r1y + 34, "Violet Dusk (Figma wallpaper 4) or Alpine Peak", COL_SECONDARY, Style::Regular);
+    let is_dusk = cfg.wallpaper == WallpaperKind::Dusk;
+    cv.fill_round_rect_alpha(px + pw - 176, r1y + 18, 76, 26, if is_dusk { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
+    cv.stroke_window_border(px + pw - 176, r1y + 18, 76, 26, if is_dusk { COL_ACCENT } else { COL_GLASS_BORDER });
+    cv.draw_ui(px + pw - 154, r1y + 24, "Dusk", COL_INK, Style::Bold);
+    cv.fill_round_rect_alpha(px + pw - 92, r1y + 18, 76, 26, if !is_dusk { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
+    cv.stroke_window_border(px + pw - 92, r1y + 18, 76, 26, if !is_dusk { COL_ACCENT } else { COL_GLASS_BORDER });
+    cv.draw_ui(px + pw - 74, r1y + 24, "Alpine", COL_INK, Style::Bold);
+
+    let r2y = r1y + 74;
+    cv.fill_round_rect_alpha(px, r2y, pw, 62, COL_ROW_ALT, 235);
+    cv.stroke_window_border(px, r2y, pw, 62, COL_GLASS_BORDER);
+    cv.draw_ui(px + 18, r2y + 13, "Window Geometry", COL_INK, Style::Bold);
+    cv.draw_ui(px + 18, r2y + 34, "Choose rounded macOS/GNOME corners or sharp edges", COL_SECONDARY, Style::Regular);
+    let is_round = cfg.corners == CornerStyle::Rounded;
+    cv.fill_round_rect_alpha(px + pw - 176, r2y + 18, 76, 26, if is_round { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
+    cv.stroke_window_border(px + pw - 176, r2y + 18, 76, 26, if is_round { COL_ACCENT } else { COL_GLASS_BORDER });
+    cv.draw_ui(px + pw - 162, r2y + 24, "Rounded", COL_INK, Style::Bold);
+    cv.fill_round_rect_alpha(px + pw - 92, r2y + 18, 76, 26, if !is_round { COL_ACCENT_PILL } else { COL_GLASS_PILL }, 240);
+    cv.stroke_window_border(px + pw - 92, r2y + 18, 76, 26, if !is_round { COL_ACCENT } else { COL_GLASS_BORDER });
+    cv.draw_ui(px + pw - 71, r2y + 24, "Sharp", COL_INK, Style::Bold);
+
+    let r3y = r2y + 74;
+    cv.fill_round_rect_alpha(px, r3y, pw, 62, COL_ROW_ALT, 235);
+    cv.stroke_window_border(px, r3y, pw, 62, COL_GLASS_BORDER);
+    cv.draw_ui(px + 18, r3y + 13, "Local Account & Network", COL_INK, Style::Bold);
+    cv.draw_ui(px + 18, r3y + 34, "lucid@gumball  |  Set up offline (VirtIO-Net standby)", COL_SECONDARY, Style::Regular);
+    cv.draw_ui(px + pw - 74, r3y + 24, "Ready", COL_LIVE, Style::Bold);
+
+    // Bottom action footer
+    let fy = cy + ch - 66;
+    cv.fill_rect(cx + 1, fy - 12, cw - 2, 1, COL_GLASS_BORDER);
+    cv.draw_ui(px, fy + 10, "All settings stay local on this device.", COL_META, Style::Regular);
+
+    let btn_w = 136;
+    let btn_x = cx + cw - 36 - btn_w;
+    cv.fill_round_rect_alpha(btn_x, fy + 2, btn_w, 36, COL_ACCENT, 255);
+    cv.stroke_window_border(btn_x, fy + 2, btn_w, 36, COL_ACCENT_SOFT);
+    let cta = "Let's start!";
+    let cta_w = ui_font::measure(cta, Style::Bold);
+    cv.draw_ui(btn_x + (btn_w - cta_w) / 2, fy + 12, cta, COL_INK, Style::Bold);
+
+    cv.draw_cursor(btn_x + btn_w / 2, fy + 20);
     present_frame();
 }
