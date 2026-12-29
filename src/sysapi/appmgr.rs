@@ -289,7 +289,7 @@ pub fn install_lpk(query: &str) -> Result<LapBundle, &'static str> {
         _ => "/Applications/PulseIDE.lap",
     };
     let _ = fs::register_node(vfs_bundle, NodeKind::RegularFile, b"LAP:LUCD-PROPRIETARY-SIGNED");
-    notify::post("AppMgr", "Installed .lap Bundle", pkg.bundle_file, notify::Urgency::Normal);
+    notify::push("AppMgr", "Installed .lap Bundle", pkg.bundle_file, notify::Urgency::Normal);
     Ok(bundle)
 }
 
