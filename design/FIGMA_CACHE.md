@@ -1,0 +1,168 @@
+# cosmosOS Figma Cache (`design/cosmosOS.fig`)
+
+Parsed locally from Git LFS (`8059` total nodes across `4` pages).
+
+## Page: LucidOS (124 top-level frames)
+
+- **`140:145` iPhone 14 - Account** (390×843, bg=GRADIENT_LINEAR(#2673B1->#150F20->#5E477B), r=30) — Login to your Lucid Account | miles.stock@lucidmail.com | Continue | Continue with Apple | Continue with Google | If you are creating a new account, Terms & Conditions and Pr | Use New Login Screen | 12:30
+- **`125:1123` iPhone 14 - Boot Animation** (390×843, bg=#000000, r=30) — Flashlight | Recorder | Airplane Mode | Settings | Voice Record | Air Share | Auto Rotate | Ring | Chaty`s W... | Connected
+- **`125:1422` iPhone 14 - Setupwifi** (390×843, bg=#C7B9FF, r=30) — Swipe Up for more options | Flashlight | Recorder | Airplane Mode | Settings | Voice Record | Air Share | Auto Rotate | Ring | Chaty`s W...
+- **`125:1252` iPhone 14 - Setupstart** (390×843, bg=#C7B9FF, r=30) — Swipe Up for more options | Flashlight | Recorder | Airplane Mode | Settings | Voice Record | Air Share | Auto Rotate | Ring | Chaty`s W...
+- **`152:2` iPhone 14 - Settings** (390×844, bg=#C1C1C1, r=30) — Settings | Connectivity | Wi-Fi, Bluetooth, NFC
+- **`125:1555` iPhone 14 - Activation** (390×843, bg=#C7B9FF, r=30) — Swipe Up for more options | Flashlight | Recorder | Airplane Mode | Settings | Voice Record | Air Share | Auto Rotate | Ring | Chaty`s W...
+- **`389:5` iPhone 13 & 14 - 14** (390×842, bg=IMAGE, r=30) — 85% | 16:48 | July 16, Wednesday | Search here... | Music | Weather | H: 31 L: 25 | London | 37 C | Very Sunny
+- **`389:66` iPhone 13 & 14 - 15** (390×842, bg=IMAGE, r=30) — 85% | 16:48 | July 16, Wednesday | Search here... | Music | Weather | H: 31 L: 25 | London | 37 C | Very Sunny
+- **`389:128` iPhone 13 & 14 - 16** (390×842, bg=IMAGE, r=30) — 85% | 16:48 | July 16, Wednesday | Search here... | Music | Weather | H: 31 L: 25 | London | 37 C | Very Sunny
+- **`389:190` iPhone 13 & 14 - 17** (390×842, bg=IMAGE, r=30) — 85% | 16:48 | July 16, Wednesday | Search here... | Music | Weather | H: 31 L: 25 | London | 37 C | Very Sunny
+- **`81:75` Group 38475375** (116×12, bg=none, r=0) — 
+- **`512:9` Group 45876** (222×292, bg=none, r=0) — 16 | 48
+- **`515:31` Group 45878** (222×292, bg=none, r=0) — 16 | 48
+- **`515:15` Group 45877** (222×292, bg=none, r=0) — 16 | 48
+- **`531:6` iPhone 14 & 15 Pro Max - 1** (430×932, bg=#000000, r=30) — 2 | Lucid | 2 | 2 | 2 | 2
+- **`531:7` iPhone 14 & 15 Pro Max - 2** (430×932, bg=#000000, r=30) — LucidOS
+- **`531:85` iPhone 14 - 128** (390×844, bg=none, r=30) — Share to | 1.3 MB | PopDock_LucidMods_Official | You’re visible as Jake’s Lucid Phone (1)
+- **`595:48` Leia AI** (1000×1000, bg=GRADIENT_LINEAR(#AF83EB->#AE82EA), r=150) — 
+- **`611:34` Lucid OS 1 Logo** (2000×2000, bg=none, r=0) — LOS 1
+- **`531:169` iPhone 14 & 15 Pro Max - 3** (430×932, bg=#000000, r=30) — 2 | Lucid | 2 | 2 | 2 | 2
+- **`531:187` iPhone 14 & 15 Pro Max - 5** (430×932, bg=#000000, r=30) — LucidOS
+- **`28:915` Group 20000142** (304×82, bg=none, r=0) — Themes | Widgets | Font
+- **`28:470` Group 20000141** (304×82, bg=none, r=0) — Themes | Widgets | Font
+- **`28:648` iPhone 13 & 14 - 23** (390×844, bg=IMAGE, r=32) — 55% | 5G | Themes | Widgets | Font | 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12
+- **`28:492` iPhone 13 & 14 - 24** (390×844, bg=IMAGE, r=32) — 55% | 5G | 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12 | Bejing | 15° | 6
+- **`28:937` iPhone 13 & 14 - 28** (390×844, bg=IMAGE, r=32) — 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12 | Bejing | 15° | 55% | 5G
+- **`28:743` iPhone 13 & 14 - 26** (390×844, bg=IMAGE, r=32) — 55% | 5G | 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12 | Bejing | 15° | 6
+- **`28:1007` iPhone 13 & 14 - 29** (390×844, bg=IMAGE, r=32) — 55% | 5G | 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12 | Bejing | 15° | Themes
+- **`28:1201` iPhone 13 & 14 - 30** (390×844, bg=IMAGE, r=32) — 55% | 5G | 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12 | Bejing | 15° | 6
+- **`28:1358` iPhone 13 & 14 - 31** (390×844, bg=IMAGE, r=32) — 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12 | Bejing | 15° | 55% | 5G
+- **`28:1427` iPhone 13 & 14 - 32** (390×844, bg=IMAGE, r=32) — 55% | 5G | 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12 | Bejing | 15° | Themes
+- **`28:1621` iPhone 13 & 14 - 33** (390×844, bg=IMAGE, r=32) — 55% | 5G | 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12 | Bejing | 15° | 6
+- **`28:1793` Group 20000143** (304×82, bg=none, r=0) — Themes | Widgets | Font
+- **`28:1815` iPhone 13 & 14 - 34** (390×844, bg=IMAGE, r=32) — 55% | 5G | 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12 | Bejing | 15° | 6
+- **`28:1971` iPhone 13 & 14 - 35** (390×844, bg=IMAGE, r=32) — 55% | 5G | Themes | Widgets | Font | 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12
+- **`28:2066` iPhone 13 & 14 - 36** (390×844, bg=IMAGE, r=32) — 55% | 5G | 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12 | Bejing | 15° | 6
+- **`28:2238` Group 20000144** (304×82, bg=none, r=0) — Themes | Widgets | Font
+- **`28:2260` iPhone 13 & 14 - 37** (390×844, bg=IMAGE, r=32) — 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12 | Bejing | 15° | 55% | 5G
+- **`28:2329` iPhone 13 & 14 - 38** (390×844, bg=IMAGE, r=32) — 55% | 5G | 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12 | Bejing | 15° | Themes
+- **`28:2523` iPhone 13 & 14 - 39** (390×844, bg=IMAGE, r=32) — 55% | 5G | 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12 | Bejing | 15° | 6
+- **`657:44` Group 45894** (1502×768, bg=none, r=0) — Avery | @realaveryy
+- **`657:54` Frame 121075629** (6712×3080, bg=#FFFFFF, r=0) — (Tap with hand) | Start | Welcome to SpatialUI! | Let’s setup your new EyePort Pro.
+- **`657:61` Frame 121075630** (6712×3080, bg=#FFFFFF, r=0) — Continue | Navigation tutorial | It’s easy! | Just tap the things in your space. | Moving cursor
+- **`4:34` iPhone 13 & 14 - 18** (390×844, bg=IMAGE, r=45) — Notes | Reminders | MetaMask | Threads | Search | Spotify | Pinterest | TikTok | Instagram | Robinhood
+- **`26:35` new logo** (1000×1000, bg=#000000, r=0) — 
+- **`28:35` iPhone 13 & 14 - 27** (390×844, bg=IMAGE, r=32) — 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12 | Bejing | 15° | 55% | 5G
+- **`28:104` iPhone 13 & 14 - 22** (390×844, bg=IMAGE, r=32) — 55% | 5G | 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12 | Bejing | 15° | Themes
+- **`28:298` iPhone 13 & 14 - 25** (390×844, bg=IMAGE, r=32) — 55% | 5G | 10:00-11:30AM | Prop run-trough | Art Studio | 08:26 | Sunday, January 12 | Bejing | 15° | 6
+- **`531:178` iPhone 14 & 15 Pro Max - 4** (430×932, bg=#000000, r=30) — 2 | Lucid | 2 | 2 | 2 | 2
+- **`589:50` Android Large - 12** (360×800, bg=IMAGE, r=0) — 16:45 | Sunday, March 16 | UberX | In 3 Mins | 1KM
+- **`589:62` Android Large - 13** (360×800, bg=IMAGE, r=0) — 16:45 | Sunday, March 16 | UberX | In 3 Mins | 1KM
+- **`589:74` Android Large - 14** (360×800, bg=IMAGE, r=0) — 16:45 | Sunday, March 16 | UberX | In 3 Mins | 1KM
+- **`589:86` Android Large - 15** (360×800, bg=IMAGE, r=0) — 16:45 | Sunday, March 16 | UberX | In 3 Mins | 1KM
+- **`589:98` Android Large - 16** (360×800, bg=IMAGE, r=0) — 16:45 | Sunday, March 16 | UberX | In 3 Mins | 1KM
+- **`589:110` Android Large - 17** (360×800, bg=IMAGE, r=0) — 16:45 | Sunday, March 16 | UberX | In 3 Mins | 1KM
+- **`70:156` DynaPunch Pro** (421×858, bg=none, r=0) — 75° | 85% | 12:00 | Meeting In 30 min | 12:30 - 1:00 PM | UberX | 3 min | 1KM away | ashtonnnn.eth sent you 75 STAR
+- **`56:34` Control center** (400×850, bg=IMAGE, r=30) — 
+- **`66:100` rounded logo 2 (slay)** (1000×1000, bg=#000000, r=1000) — 
+- **`66:96` rounded logo (slay)** (1000×1000, bg=#000000, r=1000) — 
+- **`71:195` DynaPunch Mini** (421×858, bg=none, r=0) — 75° | 85% | 12:00 | Meeting In 30 min | 12:30 - 1:00 PM
+- **`68:44` No Punch** (421×858, bg=none, r=0) — 75° | 85% | 12:00 | Meeting In 30 min | 12:30 - 1:00 PM
+- **`71:234` DynaPunch** (421×858, bg=none, r=0) — 75° | 85% | 12:00 | Meeting In 30 min | 12:30 - 1:00 PM | UberX | 3 min | 1KM away
+- **`77:65` delta wallapaper** (1728×1117, bg=IMAGE, r=0) — 75° | 85% | 12:00 | Meeting In 30 min | 12:30 - 1:00 PM | Version 2 Delta 1. | cosmosOS | by cosmos tech. | Part OF THE | SERIES
+- **`78:61` DynaPunch** (421×858, bg=none, r=0) — 75° | 85% | 12:00 | Meeting In 30 min | 12:30 - 1:00 PM | 3.8 KM
+- **`78:97` DynaPunch Pro** (421×858, bg=none, r=0) — 75° | 85% | 12:00 | ISS Locator
+- **`81:79` Group 38475376** (20×191, bg=none, r=0) — 
+- **`81:68` Android Large - 20** (400×850, bg=#3A3A3A, r=30) — 
+- **`81:80` Android Large - 21** (400×850, bg=#111111, r=30) — 
+- **`86:67` cosmos gather logo** (1000×300, bg=none, r=0) — cosmos.
+- **`104:67` Frame 121075631** (2500×2500, bg=GRADIENT_LINEAR(#8E64C7->#454CED->#595ECE), r=0) — cosmos. | The android experience, reimagined. | by cosmos tech
+- **`104:68` Frame 121075632** (2500×2500, bg=#FFFFFF, r=0) — 
+- **`44:77` Group 20000148** (347×93, bg=none, r=0) — 
+- **`46:138` Frame 20000168** (108×108, bg=none, r=0) — 
+- **`46:142` Frame 20000211** (267×267, bg=#FFFFFF, r=0) — 
+- **`51:34` Android Large - 18** (360×800, bg=IMAGE, r=0) — 19 | 47
+- **`51:49` Android Large - 19** (360×800, bg=IMAGE, r=0) — 
+- **`53:229` Control center** (400×850, bg=IMAGE, r=30) — Record Screen |  | 12:00 AM | Battery Saver | 100% | Wi-fi | Auto Rotate | 100% | Mobile Data | Low Data Mode
+- **`152:46` iPhone 14 - 240** (390×843, bg=GRADIENT_LINEAR(#6D6EC1->#C16DB1->#6C6CC0->#E5C1CB), r=30) — 4G | 55%
+- **`152:192` Files home screen green** (390×845, bg=#FFFFFF, r=30) — Audio | 72MB / 128GB | 2.1GB / 128GB | Photos | 117MB / 128GB | Downloads | Videos | 1.8GB / 128GB | Recommended | Photos
+- **`152:274` Files Photos green** (390×845, bg=#FFFFFF, r=30) — Photos | Photos | LucidOS Control Center.png | 1 October 2023 - 11:20 | LucidOS Homescreen.png | 1 October 2023 - 11:20 | LucidOS Weather.png | 1 October 2023 - 11:20 | LucidOS Music Home Screen.png | 1 October 2023 - 11:20
+- **`186:75` iPhone 14 - Login 2.0** (390×844, bg=IMAGE, r=30) — 12:30 | Login or sign up | Please select your preferred method to continue setting up y | Continue with Email | Continue with Phone | If you are creating a new account, Terms & Conditions and Pr
+- **`186:1251` iPhone 13 & 14 - 2** (390×844, bg=#FFFFFF, r=30) — 12:30 | Enter code | Your temporary login code was sent to some@email.com | 4 | Didn’t receive a code? | Send again | 1 | 2 | 7 | .
+- **`186:1252` iPhone 13 & 14 - 3** (390×844, bg=#FFFFFF, r=30) — 12:30 | Your phone number | It’s helpful to provide a good reason for why the phone numb | (555) 123-4567 | Continue | 1 | 2 | 7 | . | 6
+- **`186:1253` iPhone 13 & 14 - 4** (390×844, bg=#FFFFFF, r=30) — 12:30 | Enter code | Your temporary login code was sent to (555) 867-5309 | 4 | Didn’t receive a code? | Send again | 1 | 2 | 7 | .
+- **`252:2` iPhone 13 & 14 - 5** (390×844, bg=GRADIENT_LINEAR(#5E8665->#7C7C7C->#D2C585), r=30) — Welcome back, Jake! | 2.648.44$ | Crypto | 3.496.78$ | 3.5 ETH | Savings • 6.884.68$ | Home | Travel | 496$ | 49%
+- **`252:3` iPhone 13 & 14 - 6** (390×844, bg=GRADIENT_LINEAR(#000000->#930000), r=30) — Lucid Music | Discover | Library | Kanye West | Liked | Odetari | DJ FKU | Playlists | phonk | HYPNOTIC DATA
+- **`252:4` iPhone 13 & 14 - 7** (390×844, bg=#FFFFFF, r=30) — 
+- **`63:2` Control Center** (390×843, bg=GRADIENT_LINEAR(#9091F4->#6D6EC1->#6C6CC0->#E5C1CB), r=30) — Mail | Files | Weather | Music | Swipe Up for more options | Google | Weather | H: 31 L: 25 | Tavernola | 37 C
+- **`270:4` iPhone 13 & 14 - 8** (390×844, bg=#171717, r=30) — Lucidcare Safety Alerts | See a demo | Safety alerts will only work if your country has some sort o | In the event of an national emergency (When the EAS system i
+- **`61:306` Welcome!** (390×844, bg=#FFFFFF, r=30) — 16:48 | Done. Welcome to LucidOS! | Let’s Go!
+- **`271:34` iPhone 13 & 14 - 9** (390×844, bg=#EE3333, r=30) — 10 | SECONDS | CLOSE DEMO ALERT | LUCIDCARE ALERT NOTIFICATION | 3 MILES AWAY | 8.5 MAGNITUDE | EARTHQUAKE ALERT
+- **`79:4` iPhone 14 - AOD** (390×843, bg=#000000, r=30) — Swipe Up for more options | Flashlight | Recorder | Airplane Mode | Settings | Voice Record | Air Share | Auto Rotate | Ring | Chaty`s W...
+- **`272:53` iPhone 13 & 14 - 10** (390×842, bg=GRADIENT_LINEAR(#B93EE4->#1A17B1), r=30) — 85% | 16:48 | July 16, Wednesday | Search here... | Music | Weather | H: 31 L: 25 | London | 37 C | Very Sunny
+- **`291:61` iPhone 13 & 14 - 11** (390×842, bg=IMAGE, r=30) — 85% | 16:48 | July 16, Wednesday | Search here... | Music | Weather | H: 31 L: 25 | London | 37 C | Very Sunny
+- **`291:121` iPhone 13 & 14 - 12** (390×842, bg=IMAGE, r=30) — 85% | 16:48 | July 16, Wednesday | Search here... | Music | Weather | H: 31 L: 25 | London | 37 C | Very Sunny
+- **`125:274` iPhone 14 - Boot Animation** (390×843, bg=#000000, r=30) — Swipe Up for more options | Flashlight | Recorder | Airplane Mode | Settings | Voice Record | Air Share | Auto Rotate | Ring | Chaty`s W...
+- **`291:181` iPhone 13 & 14 - 13** (390×842, bg=IMAGE, r=30) — 85% | 16:48 | July 16, Wednesday | Search here... | Music | Weather | H: 31 L: 25 | London | 37 C | Very Sunny
+- **`125:395` iPhone 14 - Boot Animation** (390×843, bg=#000000, r=30) — Swipe Up for more options | Flashlight | Recorder | Airplane Mode | Settings | Voice Record | Air Share | Auto Rotate | Ring | Chaty`s W...
+- **`125:514` iPhone 14 - Textstart** (390×843, bg=#000000, r=30) — Flashlight | Recorder | Airplane Mode | Settings | Voice Record | Air Share | Auto Rotate | Ring | Chaty`s W... | Connected
+- **`322:6` Kiwi - Setup 1** (400×850, bg=GRADIENT_LINEAR(#4200FF->#BD00FF), r=30) — 
+- **`125:760` iPhone 14 - Boot Animation** (390×843, bg=#000000, r=30) — Flashlight | Recorder | Airplane Mode | Settings | Voice Record | Air Share | Auto Rotate | Ring | Chaty`s W... | Connected
+- **`330:90` Lockscreen** (400×850, bg=#FFFFFF, r=30) —  | 100% | Swipe up to unlock | 12:00 | AM | Jan, 1, 2024
+- **`553:144` Standby mode** (400×850, bg=#FFFFFF, r=30) — 100% |  | 12:00 | AM | Jan, 1, 2024
+- **`476:86` Passcode** (400×850, bg=#FFFFFF, r=30) — 100% |  | 1 | Emergency | 12:00 AM | 2 | ABC | 3 | DEF | 2
+- **`330:111` Homescreen** (400×850, bg=#FFFFFF, r=30) — 12:00 | AM | Jan, 1, 2024 |  | 100%
+- **`7:154` Camera app** (400×850, bg=#FFFFFF, r=30) —  | 100%
+- **`2:262` Customize-Homescreen** (400×850, bg=#000000, r=30) — Customize
+- **`2:458` Customize-Lockscreen** (400×850, bg=#000000, r=30) — Customize | 12:00 | AM | Jan, 1, 2024
+- **`476:181` Notification** (400×850, bg=#FFFFFF, r=30) —  | 12:00 AM | 100% | 2937120391 | Your package has arrived!
+- **`2:65` Notification** (400×850, bg=#FFFFFF, r=30) —  | 2937120391 | 100% | Your package has arrived!
+- **`551:34` wallpaper 1** (400×850, bg=#FFFFFF, r=30) — 
+- **`551:119` wallpaper 2** (400×850, bg=#FFFFFF, r=30) — 
+- **`553:124` wallpaper 4** (400×850, bg=#FFFFFF, r=30) — 
+- **`551:122` wallpaper 3** (400×850, bg=#FFFFFF, r=30) — 
+- **`476:154` Control center** (400×850, bg=#FFFFFF, r=30) — Record Screen |  | 12:00 AM | Battery Saver | 100% | Wi-fi | Auto Rotate | 100% | Mobile Data | Low Data Mode
+- **`322:10` Kiwi - Setup 2** (400×850, bg=GRADIENT_LINEAR(#4200FF->#BD00FF), r=30) — Mcdonalds wifi | Connect | Connect to the internet | Jane’s Hotspot | MoAP | LucidAP.NET |  |  |  | 
+- **`125:881` iPhone 14 - Boot Animation** (390×843, bg=#000000, r=30) — Flashlight | Recorder | Airplane Mode | Settings | Voice Record | Air Share | Auto Rotate | Ring | Chaty`s W... | Connected
+- **`527:27` Standby mode** (400×850, bg=#000000, r=30) — 100%
+- **`527:7` Lockscreen** (400×850, bg=#FFFFFF, r=30) — 100% | Swipe up to unlock
+- **`330:4` Kiwi - Setup 3** (400×850, bg=GRADIENT_LINEAR(#4200FF->#BD00FF), r=30) — Log into your account | Continue | Password | Username
+- **`125:1002` iPhone 14 - Boot Animation** (390×843, bg=#000000, r=30) — Flashlight | Recorder | Airplane Mode | Settings | Voice Record | Air Share | Auto Rotate | Ring | Chaty`s W... | Connected
+- **`71:415` DynaPunch Banner - cosmosOS 2 Delta 1 - ame originals** (3124×1135, bg=IMAGE, r=0) — DynaPunch. | Part OF THE | SERIES | ORIGINAL | cosmosOS | by cosmos tech. | 75° | 85% | 12:00 | Meeting In 30 min
+- **`2:5` Lucid Tech Logo** (1000×1000, bg=GRADIENT_LINEAR(#AF83EB->#AE82EA), r=150) — 
+- **`40:243` iPhone 14 - Locked** (390×843, bg=IMAGE, r=30) — Swipe Up for more options | Flashlight | Recorder | Airplane Mode | Settings | Voice Record | Air Share | Auto Rotate | Ring | Chaty`s W...
+
+## Page: Internal Only Canvas (3 top-level frames)
+
+- **`531:12` Frame 2** (120×226, bg=none, r=30) — Your laptop | Your laptop
+- **`531:35` Frame 3** (120×226, bg=none, r=30) — Your tablet | Your tablet
+- **`531:58` Frame 4** (119×260, bg=none, r=30) — Google Pixel 7 | Google Pixel 7
+
+## Page: Assets (25 top-level frames)
+
+- **`411:441` iPhone 13 & 14 - 12** (390×842, bg=IMAGE, r=30) — 85% | 16:48 | July 16, Wednesday | Search here... | Music | Weather | H: 31 L: 25 | London | 37 C | Very Sunny
+- **`411:381` iPhone 13 & 14 - 11** (390×842, bg=IMAGE, r=30) — 85% | 16:48 | July 16, Wednesday | Search here... | Music | Weather | H: 31 L: 25 | London | 37 C | Very Sunny
+- **`96:7` iPhone 13 & 14 - 1** (390×844, bg=GRADIENT_LINEAR(#7263FF->#FF66C4), r=30) — 
+- **`281:56` iPhone 13 & 14 - 2** (390×844, bg=GRADIENT_RADIAL(#B98CE8->#494949), r=30) — 
+- **`291:241` iPhone 13 & 14 - 3** (390×844, bg=GRADIENT_DIAMOND(#39F3DC->#6B6B6B), r=30) — 
+- **`298:246` MacBook Pro 16" - 1** (1728×1117, bg=#000000, r=0) — 
+- **`392:259` lpon preview** (390×842, bg=IMAGE, r=30) — 85% | 16:48 | July 16, Wednesday | Search here... | Music | Weather | H: 31 L: 25 | London | 37 C | Very Sunny
+- **`616:40` Frame 1** (2636×616, bg=GRADIENT_LINEAR(#B518FF->#FF7A00), r=100) — Lucid Core
+- **`639:34` iPhone 14 & 15 Pro - 1** (393×852, bg=none, r=30) — 
+- **`60:18` Frame 4** (379×235, bg=#000000, r=0) — Yooo!
+- **`60:19` Frame 5** (389×206, bg=#000000, r=0) — Yo!
+- **`60:20` Frame 6** (1189×205, bg=#000000, r=0) — Did you hear about that one new project?
+- **`60:21` Frame 7** (356×209, bg=#000000, r=0) — No?
+- **`60:22` Frame 8** (1118×248, bg=#000000, r=0) — No way dawg just take a look at this 💀
+- **`60:23` Android Large - 1** (390×844, bg=IMAGE, r=0) — 27 | Partly Cloudy - 30°C
+- **`61:115` Android Large - 2** (390×844, bg=IMAGE, r=0) — 27 | Partly Cloudy - 30°C | adam :3 | HSDSIDHBIGDBFGNSDVHBSDCVSUHVFBSDFNBSDUHFB SDBSDFBSDHBSDDFHBS | shut up adam 😭 | Tap to reply (Powered by aries)
+- **`63:189` Android Large - 3** (390×844, bg=IMAGE, r=0) — 27 | Partly Cloudy - 30°C
+- **`89:67` Android Large - 4** (360×800, bg=GRADIENT_RADIAL(#E8B8FF->#FFFFFF), r=0) — cosmos.
+- **`89:68` Android Large - 5** (360×800, bg=IMAGE, r=0) — 
+- **`91:92` Android Large - 6** (360×800, bg=GRADIENT_RADIAL(#E8B8FF->#FFFFFF), r=0) — cosmos. | cosmos. | cosmos. | cosmos. | cosmos. | cosmos. | cosmos. | cosmos. | cosmos. | cosmos.
+- **`45:128` Group 20000148** (347×93, bg=none, r=0) — 
+- **`92:177` orbit pfp** (500×500, bg=IMAGE, r=0) — 
+- **`100:2` MacBook Pro 14" - 1** (2393×1075, bg=IMAGE, r=0) — 
+- **`45:135` Frame 2** (1500×1500, bg=IMAGE, r=0) — Voidspace: Your post got 100 likes! woohoo! | What do YOU prefer? (cosmos phone design)
+- **`45:137` Frame 3** (1500×1500, bg=#FFFFFF, r=0) — 
+
+## Page: Introduction (1 top-level frames)
+
+- **`553:189` LucidOS** (3840×2160, bg=#FFFFFF, r=0) — LucidOS | 12:00 | AM | Jan, 1, 2024 | 100% | Swipe up to unlock | 60°F | 100% | 12:00 | 100%

@@ -1,0 +1,3056 @@
+{
+  "total_nodes": 8059,
+  "frames": [
+    {
+      "id": "140:145",
+      "page": "LucidOS",
+      "name": "iPhone 14 - Account",
+      "w": 390,
+      "h": 843,
+      "r": 30,
+      "fills": [
+        "GRADIENT_LINEAR(#2673B1->#150F20->#5E477B)"
+      ],
+      "texts": [
+        "Login to your Lucid Account",
+        "miles.stock@lucidmail.com",
+        "Continue",
+        "Continue with Apple",
+        "Continue with Google",
+        "If you are creating a new account, Terms & Conditions and Pr",
+        "Use New Login Screen",
+        "12:30"
+      ]
+    },
+    {
+      "id": "125:1123",
+      "page": "LucidOS",
+      "name": "iPhone 14 - Boot Animation",
+      "w": 390,
+      "h": 843,
+      "r": 30,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "Flashlight",
+        "Recorder",
+        "Airplane Mode",
+        "Settings",
+        "Voice Record",
+        "Air Share",
+        "Auto Rotate",
+        "Ring",
+        "Chaty`s W...",
+        "Connected",
+        "Bluetooth",
+        "Off",
+        "My Devices",
+        "No available Devices"
+      ]
+    },
+    {
+      "id": "125:1422",
+      "page": "LucidOS",
+      "name": "iPhone 14 - Setupwifi",
+      "w": 390,
+      "h": 843,
+      "r": 30,
+      "fills": [
+        "#C7B9FF"
+      ],
+      "texts": [
+        "Swipe Up for more options",
+        "Flashlight",
+        "Recorder",
+        "Airplane Mode",
+        "Settings",
+        "Voice Record",
+        "Air Share",
+        "Auto Rotate",
+        "Ring",
+        "Chaty`s W...",
+        "Connected",
+        "Bluetooth",
+        "Off",
+        "My Devices",
+        "No available Devices",
+        "LucidWi-Fi",
+        "Connect to Wi-Fi"
+      ]
+    },
+    {
+      "id": "125:1252",
+      "page": "LucidOS",
+      "name": "iPhone 14 - Setupstart",
+      "w": 390,
+      "h": 843,
+      "r": 30,
+      "fills": [
+        "#C7B9FF"
+      ],
+      "texts": [
+        "Swipe Up for more options",
+        "Flashlight",
+        "Recorder",
+        "Airplane Mode",
+        "Settings",
+        "Voice Record",
+        "Air Share",
+        "Auto Rotate",
+        "Ring",
+        "Chaty`s W...",
+        "Connected",
+        "Bluetooth",
+        "Off",
+        "My Devices",
+        "No available Devices",
+        "Let’s start!",
+        "Let’s setup your Lucid Device",
+        "Running LucidOS"
+      ]
+    },
+    {
+      "id": "152:2",
+      "page": "LucidOS",
+      "name": "iPhone 14 - Settings",
+      "w": 390,
+      "h": 844,
+      "r": 30,
+      "fills": [
+        "#C1C1C1"
+      ],
+      "texts": [
+        "Settings",
+        "Connectivity",
+        "Wi-Fi, Bluetooth, NFC"
+      ]
+    },
+    {
+      "id": "125:1555",
+      "page": "LucidOS",
+      "name": "iPhone 14 - Activation",
+      "w": 390,
+      "h": 843,
+      "r": 30,
+      "fills": [
+        "#C7B9FF"
+      ],
+      "texts": [
+        "Swipe Up for more options",
+        "Flashlight",
+        "Recorder",
+        "Airplane Mode",
+        "Settings",
+        "Voice Record",
+        "Air Share",
+        "Auto Rotate",
+        "Ring",
+        "Chaty`s W...",
+        "Connected",
+        "Bluetooth",
+        "Off",
+        "My Devices",
+        "No available Devices",
+        "Verifying and activating device..."
+      ]
+    },
+    {
+      "id": "389:5",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 14",
+      "w": 390,
+      "h": 842,
+      "r": 30,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "85%",
+        "16:48",
+        "July 16, Wednesday",
+        "Search here...",
+        "Music",
+        "Weather",
+        "H: 31 L: 25",
+        "London",
+        "37 C",
+        "Very Sunny",
+        "Contacts",
+        "Mail",
+        "Weather",
+        "Calendar",
+        "$LCASH",
+        "Voice recorder",
+        "Radio"
+      ]
+    },
+    {
+      "id": "389:66",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 15",
+      "w": 390,
+      "h": 842,
+      "r": 30,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "85%",
+        "16:48",
+        "July 16, Wednesday",
+        "Search here...",
+        "Music",
+        "Weather",
+        "H: 31 L: 25",
+        "London",
+        "37 C",
+        "Very Sunny",
+        "Contacts",
+        "Mail",
+        "Weather",
+        "Calendar",
+        "$LCASH",
+        "Voice recorder",
+        "Radio"
+      ]
+    },
+    {
+      "id": "389:128",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 16",
+      "w": 390,
+      "h": 842,
+      "r": 30,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "85%",
+        "16:48",
+        "July 16, Wednesday",
+        "Search here...",
+        "Music",
+        "Weather",
+        "H: 31 L: 25",
+        "London",
+        "37 C",
+        "Very Sunny",
+        "Contacts",
+        "Mail",
+        "Weather",
+        "Calendar",
+        "$LCASH",
+        "Voice recorder",
+        "Radio"
+      ]
+    },
+    {
+      "id": "389:190",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 17",
+      "w": 390,
+      "h": 842,
+      "r": 30,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "85%",
+        "16:48",
+        "July 16, Wednesday",
+        "Search here...",
+        "Music",
+        "Weather",
+        "H: 31 L: 25",
+        "London",
+        "37 C",
+        "Very Sunny",
+        "Contacts",
+        "Mail",
+        "Weather",
+        "Calendar",
+        "$LCASH",
+        "Voice recorder",
+        "Radio"
+      ]
+    },
+    {
+      "id": "81:75",
+      "page": "LucidOS",
+      "name": "Group 38475375",
+      "w": 116,
+      "h": 12,
+      "r": 0,
+      "fills": [],
+      "texts": []
+    },
+    {
+      "id": "512:9",
+      "page": "LucidOS",
+      "name": "Group 45876",
+      "w": 222,
+      "h": 292,
+      "r": 0,
+      "fills": [],
+      "texts": [
+        "16",
+        "48"
+      ]
+    },
+    {
+      "id": "515:31",
+      "page": "LucidOS",
+      "name": "Group 45878",
+      "w": 222,
+      "h": 292,
+      "r": 0,
+      "fills": [],
+      "texts": [
+        "16",
+        "48"
+      ]
+    },
+    {
+      "id": "515:15",
+      "page": "LucidOS",
+      "name": "Group 45877",
+      "w": 222,
+      "h": 292,
+      "r": 0,
+      "fills": [],
+      "texts": [
+        "16",
+        "48"
+      ]
+    },
+    {
+      "id": "531:6",
+      "page": "LucidOS",
+      "name": "iPhone 14 & 15 Pro Max - 1",
+      "w": 430,
+      "h": 932,
+      "r": 30,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "2",
+        "Lucid",
+        "2",
+        "2",
+        "2",
+        "2"
+      ]
+    },
+    {
+      "id": "531:7",
+      "page": "LucidOS",
+      "name": "iPhone 14 & 15 Pro Max - 2",
+      "w": 430,
+      "h": 932,
+      "r": 30,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "LucidOS"
+      ]
+    },
+    {
+      "id": "531:85",
+      "page": "LucidOS",
+      "name": "iPhone 14 - 128",
+      "w": 390,
+      "h": 844,
+      "r": 30,
+      "fills": [],
+      "texts": [
+        "Share to",
+        "1.3 MB",
+        "PopDock_LucidMods_Official",
+        "You’re visible as Jake’s Lucid Phone (1)"
+      ]
+    },
+    {
+      "id": "595:48",
+      "page": "LucidOS",
+      "name": "Leia AI",
+      "w": 1000,
+      "h": 1000,
+      "r": 150,
+      "fills": [
+        "GRADIENT_LINEAR(#AF83EB->#AE82EA)"
+      ],
+      "texts": []
+    },
+    {
+      "id": "611:34",
+      "page": "LucidOS",
+      "name": "Lucid OS 1 Logo",
+      "w": 2000,
+      "h": 2000,
+      "r": 0,
+      "fills": [],
+      "texts": [
+        "LOS 1"
+      ]
+    },
+    {
+      "id": "531:169",
+      "page": "LucidOS",
+      "name": "iPhone 14 & 15 Pro Max - 3",
+      "w": 430,
+      "h": 932,
+      "r": 30,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "2",
+        "Lucid",
+        "2",
+        "2",
+        "2",
+        "2"
+      ]
+    },
+    {
+      "id": "531:187",
+      "page": "LucidOS",
+      "name": "iPhone 14 & 15 Pro Max - 5",
+      "w": 430,
+      "h": 932,
+      "r": 30,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "LucidOS"
+      ]
+    },
+    {
+      "id": "28:915",
+      "page": "LucidOS",
+      "name": "Group 20000142",
+      "w": 304,
+      "h": 82,
+      "r": 0,
+      "fills": [],
+      "texts": [
+        "Themes",
+        "Widgets",
+        "Font"
+      ]
+    },
+    {
+      "id": "28:470",
+      "page": "LucidOS",
+      "name": "Group 20000141",
+      "w": 304,
+      "h": 82,
+      "r": 0,
+      "fills": [],
+      "texts": [
+        "Themes",
+        "Widgets",
+        "Font"
+      ]
+    },
+    {
+      "id": "28:648",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 23",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "55%",
+        "5G",
+        "Themes",
+        "Widgets",
+        "Font",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°"
+      ]
+    },
+    {
+      "id": "28:492",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 24",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "55%",
+        "5G",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°",
+        "6",
+        "W",
+        "MPH",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "15°",
+        "Sunny",
+        "H: 75° L: 57°",
+        "Cupertino",
+        "15:04 PM"
+      ]
+    },
+    {
+      "id": "28:937",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 28",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°",
+        "55%",
+        "5G"
+      ]
+    },
+    {
+      "id": "28:743",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 26",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "55%",
+        "5G",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°",
+        "6",
+        "W",
+        "MPH",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "15°",
+        "Sunny",
+        "H: 75° L: 57°",
+        "Cupertino",
+        "15:04 PM"
+      ]
+    },
+    {
+      "id": "28:1007",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 29",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "55%",
+        "5G",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°",
+        "Themes",
+        "Widgets",
+        "Font",
+        "Baloo Bhaijaan 2 (19:45)",
+        "Urbanist (19:45)",
+        "Modak (19:45)",
+        "6",
+        "W",
+        "MPH",
+        "10:00-11:30AM",
+        "Prop run-trough"
+      ]
+    },
+    {
+      "id": "28:1201",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 30",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "55%",
+        "5G",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°",
+        "6",
+        "W",
+        "MPH",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "15°",
+        "Sunny",
+        "H: 75° L: 57°",
+        "Cupertino",
+        "15:04 PM"
+      ]
+    },
+    {
+      "id": "28:1358",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 31",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°",
+        "55%",
+        "5G"
+      ]
+    },
+    {
+      "id": "28:1427",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 32",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "55%",
+        "5G",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°",
+        "Themes",
+        "Widgets",
+        "Font",
+        "Baloo Bhaijaan 2 (19:45)",
+        "Urbanist (19:45)",
+        "Modak (19:45)",
+        "6",
+        "W",
+        "MPH",
+        "10:00-11:30AM",
+        "Prop run-trough"
+      ]
+    },
+    {
+      "id": "28:1621",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 33",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "55%",
+        "5G",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°",
+        "6",
+        "W",
+        "MPH",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "15°",
+        "Sunny",
+        "H: 75° L: 57°",
+        "Cupertino",
+        "15:04 PM"
+      ]
+    },
+    {
+      "id": "28:1793",
+      "page": "LucidOS",
+      "name": "Group 20000143",
+      "w": 304,
+      "h": 82,
+      "r": 0,
+      "fills": [],
+      "texts": [
+        "Themes",
+        "Widgets",
+        "Font"
+      ]
+    },
+    {
+      "id": "28:1815",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 34",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "55%",
+        "5G",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°",
+        "6",
+        "W",
+        "MPH",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "15°",
+        "Sunny",
+        "H: 75° L: 57°",
+        "Cupertino",
+        "15:04 PM"
+      ]
+    },
+    {
+      "id": "28:1971",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 35",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "55%",
+        "5G",
+        "Themes",
+        "Widgets",
+        "Font",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°"
+      ]
+    },
+    {
+      "id": "28:2066",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 36",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "55%",
+        "5G",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°",
+        "6",
+        "W",
+        "MPH",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "15°",
+        "Sunny",
+        "H: 75° L: 57°",
+        "Cupertino",
+        "15:04 PM"
+      ]
+    },
+    {
+      "id": "28:2238",
+      "page": "LucidOS",
+      "name": "Group 20000144",
+      "w": 304,
+      "h": 82,
+      "r": 0,
+      "fills": [],
+      "texts": [
+        "Themes",
+        "Widgets",
+        "Font"
+      ]
+    },
+    {
+      "id": "28:2260",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 37",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°",
+        "55%",
+        "5G"
+      ]
+    },
+    {
+      "id": "28:2329",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 38",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "55%",
+        "5G",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°",
+        "Themes",
+        "Widgets",
+        "Font",
+        "Baloo Bhaijaan 2 (19:45)",
+        "Urbanist (19:45)",
+        "Modak (19:45)",
+        "6",
+        "W",
+        "MPH",
+        "10:00-11:30AM",
+        "Prop run-trough"
+      ]
+    },
+    {
+      "id": "28:2523",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 39",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "55%",
+        "5G",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°",
+        "6",
+        "W",
+        "MPH",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "15°",
+        "Sunny",
+        "H: 75° L: 57°",
+        "Cupertino",
+        "15:04 PM"
+      ]
+    },
+    {
+      "id": "657:44",
+      "page": "LucidOS",
+      "name": "Group 45894",
+      "w": 1502,
+      "h": 768,
+      "r": 0,
+      "fills": [],
+      "texts": [
+        "Avery",
+        "@realaveryy"
+      ]
+    },
+    {
+      "id": "657:54",
+      "page": "LucidOS",
+      "name": "Frame 121075629",
+      "w": 6712,
+      "h": 3080,
+      "r": 0,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "(Tap with hand)",
+        "Start",
+        "Welcome to SpatialUI!",
+        "Let’s setup your new EyePort Pro."
+      ]
+    },
+    {
+      "id": "657:61",
+      "page": "LucidOS",
+      "name": "Frame 121075630",
+      "w": 6712,
+      "h": 3080,
+      "r": 0,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "Continue",
+        "Navigation tutorial",
+        "It’s easy!",
+        "Just tap the things in your space.",
+        "Moving cursor"
+      ]
+    },
+    {
+      "id": "4:34",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 18",
+      "w": 390,
+      "h": 844,
+      "r": 45,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "Notes",
+        "Reminders",
+        "MetaMask",
+        "Threads",
+        "Search",
+        "Spotify",
+        "Pinterest",
+        "TikTok",
+        "Instagram",
+        "Robinhood",
+        "Telegram",
+        "Amazon Alexa"
+      ]
+    },
+    {
+      "id": "26:35",
+      "page": "LucidOS",
+      "name": "new logo",
+      "w": 1000,
+      "h": 1000,
+      "r": 0,
+      "fills": [
+        "#000000"
+      ],
+      "texts": []
+    },
+    {
+      "id": "28:35",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 27",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°",
+        "55%",
+        "5G"
+      ]
+    },
+    {
+      "id": "28:104",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 22",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "55%",
+        "5G",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°",
+        "Themes",
+        "Widgets",
+        "Font",
+        "Baloo Bhaijaan 2 (19:45)",
+        "Urbanist (19:45)",
+        "Modak (19:45)",
+        "6",
+        "W",
+        "MPH",
+        "10:00-11:30AM",
+        "Prop run-trough"
+      ]
+    },
+    {
+      "id": "28:298",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 25",
+      "w": 390,
+      "h": 844,
+      "r": 32,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "55%",
+        "5G",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "08:26",
+        "Sunday, January 12",
+        "Bejing",
+        "15°",
+        "6",
+        "W",
+        "MPH",
+        "10:00-11:30AM",
+        "Prop run-trough",
+        "Art Studio",
+        "15°",
+        "Sunny",
+        "H: 75° L: 57°",
+        "Cupertino",
+        "15:04 PM"
+      ]
+    },
+    {
+      "id": "531:178",
+      "page": "LucidOS",
+      "name": "iPhone 14 & 15 Pro Max - 4",
+      "w": 430,
+      "h": 932,
+      "r": 30,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "2",
+        "Lucid",
+        "2",
+        "2",
+        "2",
+        "2"
+      ]
+    },
+    {
+      "id": "589:50",
+      "page": "LucidOS",
+      "name": "Android Large - 12",
+      "w": 360,
+      "h": 800,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "16:45",
+        "Sunday, March 16",
+        "UberX",
+        "In 3 Mins | 1KM"
+      ]
+    },
+    {
+      "id": "589:62",
+      "page": "LucidOS",
+      "name": "Android Large - 13",
+      "w": 360,
+      "h": 800,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "16:45",
+        "Sunday, March 16",
+        "UberX",
+        "In 3 Mins | 1KM"
+      ]
+    },
+    {
+      "id": "589:74",
+      "page": "LucidOS",
+      "name": "Android Large - 14",
+      "w": 360,
+      "h": 800,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "16:45",
+        "Sunday, March 16",
+        "UberX",
+        "In 3 Mins | 1KM"
+      ]
+    },
+    {
+      "id": "589:86",
+      "page": "LucidOS",
+      "name": "Android Large - 15",
+      "w": 360,
+      "h": 800,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "16:45",
+        "Sunday, March 16",
+        "UberX",
+        "In 3 Mins | 1KM"
+      ]
+    },
+    {
+      "id": "589:98",
+      "page": "LucidOS",
+      "name": "Android Large - 16",
+      "w": 360,
+      "h": 800,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "16:45",
+        "Sunday, March 16",
+        "UberX",
+        "In 3 Mins | 1KM"
+      ]
+    },
+    {
+      "id": "589:110",
+      "page": "LucidOS",
+      "name": "Android Large - 17",
+      "w": 360,
+      "h": 800,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "16:45",
+        "Sunday, March 16",
+        "UberX",
+        "In 3 Mins | 1KM"
+      ]
+    },
+    {
+      "id": "70:156",
+      "page": "LucidOS",
+      "name": "DynaPunch Pro",
+      "w": 421,
+      "h": 858,
+      "r": 0,
+      "fills": [],
+      "texts": [
+        "75°",
+        "85%",
+        "12:00",
+        "Meeting In 30 min",
+        "12:30 - 1:00 PM",
+        "UberX | 3 min | 1KM away",
+        "ashtonnnn.eth sent you 75 STAR"
+      ]
+    },
+    {
+      "id": "56:34",
+      "page": "LucidOS",
+      "name": "Control center",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": []
+    },
+    {
+      "id": "66:100",
+      "page": "LucidOS",
+      "name": "rounded logo 2 (slay)",
+      "w": 1000,
+      "h": 1000,
+      "r": 1000,
+      "fills": [
+        "#000000"
+      ],
+      "texts": []
+    },
+    {
+      "id": "66:96",
+      "page": "LucidOS",
+      "name": "rounded logo (slay)",
+      "w": 1000,
+      "h": 1000,
+      "r": 1000,
+      "fills": [
+        "#000000"
+      ],
+      "texts": []
+    },
+    {
+      "id": "71:195",
+      "page": "LucidOS",
+      "name": "DynaPunch Mini",
+      "w": 421,
+      "h": 858,
+      "r": 0,
+      "fills": [],
+      "texts": [
+        "75°",
+        "85%",
+        "12:00",
+        "Meeting In 30 min",
+        "12:30 - 1:00 PM"
+      ]
+    },
+    {
+      "id": "68:44",
+      "page": "LucidOS",
+      "name": "No Punch",
+      "w": 421,
+      "h": 858,
+      "r": 0,
+      "fills": [],
+      "texts": [
+        "75°",
+        "85%",
+        "12:00",
+        "Meeting In 30 min",
+        "12:30 - 1:00 PM"
+      ]
+    },
+    {
+      "id": "71:234",
+      "page": "LucidOS",
+      "name": "DynaPunch",
+      "w": 421,
+      "h": 858,
+      "r": 0,
+      "fills": [],
+      "texts": [
+        "75°",
+        "85%",
+        "12:00",
+        "Meeting In 30 min",
+        "12:30 - 1:00 PM",
+        "UberX | 3 min | 1KM away"
+      ]
+    },
+    {
+      "id": "77:65",
+      "page": "LucidOS",
+      "name": "delta wallapaper",
+      "w": 1728,
+      "h": 1117,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "75°",
+        "85%",
+        "12:00",
+        "Meeting In 30 min",
+        "12:30 - 1:00 PM",
+        "Version 2 Delta 1.",
+        "cosmosOS",
+        "by cosmos tech.",
+        "Part OF THE",
+        "SERIES",
+        "ORIGINAL"
+      ]
+    },
+    {
+      "id": "78:61",
+      "page": "LucidOS",
+      "name": "DynaPunch",
+      "w": 421,
+      "h": 858,
+      "r": 0,
+      "fills": [],
+      "texts": [
+        "75°",
+        "85%",
+        "12:00",
+        "Meeting In 30 min",
+        "12:30 - 1:00 PM",
+        "3.8 KM"
+      ]
+    },
+    {
+      "id": "78:97",
+      "page": "LucidOS",
+      "name": "DynaPunch Pro",
+      "w": 421,
+      "h": 858,
+      "r": 0,
+      "fills": [],
+      "texts": [
+        "75°",
+        "85%",
+        "12:00",
+        "ISS Locator"
+      ]
+    },
+    {
+      "id": "81:79",
+      "page": "LucidOS",
+      "name": "Group 38475376",
+      "w": 20,
+      "h": 191,
+      "r": 0,
+      "fills": [],
+      "texts": []
+    },
+    {
+      "id": "81:68",
+      "page": "LucidOS",
+      "name": "Android Large - 20",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#3A3A3A"
+      ],
+      "texts": []
+    },
+    {
+      "id": "81:80",
+      "page": "LucidOS",
+      "name": "Android Large - 21",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#111111"
+      ],
+      "texts": []
+    },
+    {
+      "id": "86:67",
+      "page": "LucidOS",
+      "name": "cosmos gather logo",
+      "w": 1000,
+      "h": 300,
+      "r": 0,
+      "fills": [],
+      "texts": [
+        "cosmos."
+      ]
+    },
+    {
+      "id": "104:67",
+      "page": "LucidOS",
+      "name": "Frame 121075631",
+      "w": 2500,
+      "h": 2500,
+      "r": 0,
+      "fills": [
+        "GRADIENT_LINEAR(#8E64C7->#454CED->#595ECE)"
+      ],
+      "texts": [
+        "cosmos.",
+        "The android experience, reimagined.",
+        "by cosmos tech"
+      ]
+    },
+    {
+      "id": "104:68",
+      "page": "LucidOS",
+      "name": "Frame 121075632",
+      "w": 2500,
+      "h": 2500,
+      "r": 0,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": []
+    },
+    {
+      "id": "44:77",
+      "page": "LucidOS",
+      "name": "Group 20000148",
+      "w": 347,
+      "h": 93,
+      "r": 0,
+      "fills": [],
+      "texts": []
+    },
+    {
+      "id": "46:138",
+      "page": "LucidOS",
+      "name": "Frame 20000168",
+      "w": 108,
+      "h": 108,
+      "r": 0,
+      "fills": [],
+      "texts": []
+    },
+    {
+      "id": "46:142",
+      "page": "LucidOS",
+      "name": "Frame 20000211",
+      "w": 267,
+      "h": 267,
+      "r": 0,
+      "fills": [
+        "#FFFFFF",
+        "IMAGE"
+      ],
+      "texts": []
+    },
+    {
+      "id": "51:34",
+      "page": "LucidOS",
+      "name": "Android Large - 18",
+      "w": 360,
+      "h": 800,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "19",
+        "47"
+      ]
+    },
+    {
+      "id": "51:49",
+      "page": "LucidOS",
+      "name": "Android Large - 19",
+      "w": 360,
+      "h": 800,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": []
+    },
+    {
+      "id": "53:229",
+      "page": "LucidOS",
+      "name": "Control center",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "Record Screen",
+        "",
+        "12:00 AM",
+        "Battery Saver",
+        "100%",
+        "Wi-fi",
+        "Auto Rotate",
+        "100%",
+        "Mobile Data",
+        "Low Data Mode"
+      ]
+    },
+    {
+      "id": "152:46",
+      "page": "LucidOS",
+      "name": "iPhone 14 - 240",
+      "w": 390,
+      "h": 843,
+      "r": 30,
+      "fills": [
+        "GRADIENT_LINEAR(#6D6EC1->#C16DB1->#6C6CC0->#E5C1CB)"
+      ],
+      "texts": [
+        "4G",
+        "55%"
+      ]
+    },
+    {
+      "id": "152:192",
+      "page": "LucidOS",
+      "name": "Files home screen green",
+      "w": 390,
+      "h": 845,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "Audio",
+        "72MB / 128GB",
+        "2.1GB / 128GB",
+        "Photos",
+        "117MB / 128GB",
+        "Downloads",
+        "Videos",
+        "1.8GB / 128GB",
+        "Recommended",
+        "Photos",
+        "All your photos, in one place",
+        "Downloads",
+        "Where all your downloaded files are",
+        "Audio",
+        "Listen to your audio files",
+        "Videos",
+        "Relive your old memories",
+        "Files",
+        "4G",
+        "55%"
+      ]
+    },
+    {
+      "id": "152:274",
+      "page": "LucidOS",
+      "name": "Files Photos green",
+      "w": 390,
+      "h": 845,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "Photos",
+        "Photos",
+        "LucidOS Control Center.png",
+        "1 October 2023 - 11:20",
+        "LucidOS Homescreen.png",
+        "1 October 2023 - 11:20",
+        "LucidOS Weather.png",
+        "1 October 2023 - 11:20",
+        "LucidOS Music Home Screen.png",
+        "1 October 2023 - 11:20",
+        "LucidOS Themes.png",
+        "1 October 2023 - 11:20",
+        "LucidOS Camera.png",
+        "1 October 2023 - 11:20",
+        "LucidOS Clock.png",
+        "1 October 2023 - 11:20",
+        "4G",
+        "55%"
+      ]
+    },
+    {
+      "id": "186:75",
+      "page": "LucidOS",
+      "name": "iPhone 14 - Login 2.0",
+      "w": 390,
+      "h": 844,
+      "r": 30,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "12:30",
+        "Login or sign up",
+        "Please select your preferred method to continue setting up y",
+        "Continue with Email",
+        "Continue with Phone",
+        "If you are creating a new account, Terms & Conditions and Pr"
+      ]
+    },
+    {
+      "id": "186:1251",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 2",
+      "w": 390,
+      "h": 844,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "12:30",
+        "Enter code",
+        "Your temporary login code was sent to some@email.com",
+        "4",
+        "Didn’t receive a code?",
+        "Send again",
+        "1",
+        "2",
+        "7",
+        ".",
+        "6",
+        "5",
+        "4",
+        "8",
+        "0",
+        "9",
+        "3",
+        ","
+      ]
+    },
+    {
+      "id": "186:1252",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 3",
+      "w": 390,
+      "h": 844,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "12:30",
+        "Your phone number",
+        "It’s helpful to provide a good reason for why the phone numb",
+        "(555) 123-4567",
+        "Continue",
+        "1",
+        "2",
+        "7",
+        ".",
+        "6",
+        "5",
+        "4",
+        "8",
+        "0",
+        "9",
+        "3",
+        ","
+      ]
+    },
+    {
+      "id": "186:1253",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 4",
+      "w": 390,
+      "h": 844,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "12:30",
+        "Enter code",
+        "Your temporary login code was sent to (555) 867-5309",
+        "4",
+        "Didn’t receive a code?",
+        "Send again",
+        "1",
+        "2",
+        "7",
+        ".",
+        "6",
+        "5",
+        "4",
+        "8",
+        "0",
+        "9",
+        "3",
+        ","
+      ]
+    },
+    {
+      "id": "252:2",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 5",
+      "w": 390,
+      "h": 844,
+      "r": 30,
+      "fills": [
+        "GRADIENT_LINEAR(#5E8665->#7C7C7C->#D2C585)"
+      ],
+      "texts": [
+        "Welcome back, Jake!",
+        "2.648.44$",
+        "Crypto",
+        "3.496.78$",
+        "3.5 ETH",
+        "Savings • 6.884.68$",
+        "Home",
+        "Travel",
+        "496$",
+        "49%",
+        "Miles (Junior)",
+        "237$"
+      ]
+    },
+    {
+      "id": "252:3",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 6",
+      "w": 390,
+      "h": 844,
+      "r": 30,
+      "fills": [
+        "GRADIENT_LINEAR(#000000->#930000)"
+      ],
+      "texts": [
+        "Lucid Music",
+        "Discover",
+        "Library",
+        "Kanye West",
+        "Liked",
+        "Odetari",
+        "DJ FKU",
+        "Playlists",
+        "phonk",
+        "HYPNOTIC DATA",
+        "Odetari"
+      ]
+    },
+    {
+      "id": "252:4",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 7",
+      "w": 390,
+      "h": 844,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": []
+    },
+    {
+      "id": "63:2",
+      "page": "LucidOS",
+      "name": "Control Center",
+      "w": 390,
+      "h": 843,
+      "r": 30,
+      "fills": [
+        "GRADIENT_LINEAR(#9091F4->#6D6EC1->#6C6CC0->#E5C1CB)"
+      ],
+      "texts": [
+        "Mail",
+        "Files",
+        "Weather",
+        "Music",
+        "Swipe Up for more options",
+        "Google",
+        "Weather",
+        "H: 31 L: 25",
+        "Tavernola",
+        "37 C",
+        "Very Sunny",
+        "Recorder",
+        "Record",
+        "Settings",
+        "Google",
+        "eSIM By Lucid",
+        "Off",
+        "Bluetooth",
+        "Connected",
+        "LucidWi-Fi"
+      ]
+    },
+    {
+      "id": "270:4",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 8",
+      "w": 390,
+      "h": 844,
+      "r": 30,
+      "fills": [
+        "#171717"
+      ],
+      "texts": [
+        "Lucidcare Safety Alerts",
+        "See a demo",
+        "Safety alerts will only work if your country has some sort o",
+        "In the event of an national emergency (When the EAS system i"
+      ]
+    },
+    {
+      "id": "61:306",
+      "page": "LucidOS",
+      "name": "Welcome!",
+      "w": 390,
+      "h": 844,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "16:48",
+        "Done. Welcome to LucidOS!",
+        "Let’s Go!"
+      ]
+    },
+    {
+      "id": "271:34",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 9",
+      "w": 390,
+      "h": 844,
+      "r": 30,
+      "fills": [
+        "#EE3333"
+      ],
+      "texts": [
+        "10",
+        "SECONDS",
+        "CLOSE DEMO ALERT",
+        "LUCIDCARE ALERT NOTIFICATION",
+        "3 MILES AWAY",
+        "8.5 MAGNITUDE",
+        "EARTHQUAKE ALERT"
+      ]
+    },
+    {
+      "id": "79:4",
+      "page": "LucidOS",
+      "name": "iPhone 14 - AOD",
+      "w": 390,
+      "h": 843,
+      "r": 30,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "Swipe Up for more options",
+        "Flashlight",
+        "Recorder",
+        "Airplane Mode",
+        "Settings",
+        "Voice Record",
+        "Air Share",
+        "Auto Rotate",
+        "Ring",
+        "Chaty`s W...",
+        "Connected",
+        "Bluetooth",
+        "Off",
+        "My Devices",
+        "No available Devices",
+        "55%"
+      ]
+    },
+    {
+      "id": "272:53",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 10",
+      "w": 390,
+      "h": 842,
+      "r": 30,
+      "fills": [
+        "GRADIENT_LINEAR(#B93EE4->#1A17B1)"
+      ],
+      "texts": [
+        "85%",
+        "16:48",
+        "July 16, Wednesday",
+        "Search here...",
+        "Music",
+        "Weather",
+        "H: 31 L: 25",
+        "London",
+        "37 C",
+        "Very Sunny",
+        "Contacts",
+        "Mail",
+        "Weather",
+        "Calendar",
+        "$LCASH",
+        "Voice recorder",
+        "Radio"
+      ]
+    },
+    {
+      "id": "291:61",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 11",
+      "w": 390,
+      "h": 842,
+      "r": 30,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "85%",
+        "16:48",
+        "July 16, Wednesday",
+        "Search here...",
+        "Music",
+        "Weather",
+        "H: 31 L: 25",
+        "London",
+        "37 C",
+        "Very Sunny",
+        "Contacts",
+        "Mail",
+        "Weather",
+        "Calendar",
+        "$LCASH",
+        "Voice recorder",
+        "Radio"
+      ]
+    },
+    {
+      "id": "291:121",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 12",
+      "w": 390,
+      "h": 842,
+      "r": 30,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "85%",
+        "16:48",
+        "July 16, Wednesday",
+        "Search here...",
+        "Music",
+        "Weather",
+        "H: 31 L: 25",
+        "London",
+        "37 C",
+        "Very Sunny",
+        "Contacts",
+        "Mail",
+        "Weather",
+        "Calendar",
+        "$LCASH",
+        "Voice recorder",
+        "Radio"
+      ]
+    },
+    {
+      "id": "125:274",
+      "page": "LucidOS",
+      "name": "iPhone 14 - Boot Animation",
+      "w": 390,
+      "h": 843,
+      "r": 30,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "Swipe Up for more options",
+        "Flashlight",
+        "Recorder",
+        "Airplane Mode",
+        "Settings",
+        "Voice Record",
+        "Air Share",
+        "Auto Rotate",
+        "Ring",
+        "Chaty`s W...",
+        "Connected",
+        "Bluetooth",
+        "Off",
+        "My Devices",
+        "No available Devices"
+      ]
+    },
+    {
+      "id": "291:181",
+      "page": "LucidOS",
+      "name": "iPhone 13 & 14 - 13",
+      "w": 390,
+      "h": 842,
+      "r": 30,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "85%",
+        "16:48",
+        "July 16, Wednesday",
+        "Search here...",
+        "Music",
+        "Weather",
+        "H: 31 L: 25",
+        "London",
+        "37 C",
+        "Very Sunny",
+        "Contacts",
+        "Mail",
+        "Weather",
+        "Calendar",
+        "$LCASH",
+        "Voice recorder",
+        "Radio"
+      ]
+    },
+    {
+      "id": "125:395",
+      "page": "LucidOS",
+      "name": "iPhone 14 - Boot Animation",
+      "w": 390,
+      "h": 843,
+      "r": 30,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "Swipe Up for more options",
+        "Flashlight",
+        "Recorder",
+        "Airplane Mode",
+        "Settings",
+        "Voice Record",
+        "Air Share",
+        "Auto Rotate",
+        "Ring",
+        "Chaty`s W...",
+        "Connected",
+        "Bluetooth",
+        "Off",
+        "My Devices",
+        "No available Devices"
+      ]
+    },
+    {
+      "id": "125:514",
+      "page": "LucidOS",
+      "name": "iPhone 14 - Textstart",
+      "w": 390,
+      "h": 843,
+      "r": 30,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "Flashlight",
+        "Recorder",
+        "Airplane Mode",
+        "Settings",
+        "Voice Record",
+        "Air Share",
+        "Auto Rotate",
+        "Ring",
+        "Chaty`s W...",
+        "Connected",
+        "Bluetooth",
+        "Off",
+        "My Devices",
+        "No available Devices",
+        "LucidOS"
+      ]
+    },
+    {
+      "id": "322:6",
+      "page": "LucidOS",
+      "name": "Kiwi - Setup 1",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "GRADIENT_LINEAR(#4200FF->#BD00FF)"
+      ],
+      "texts": []
+    },
+    {
+      "id": "125:760",
+      "page": "LucidOS",
+      "name": "iPhone 14 - Boot Animation",
+      "w": 390,
+      "h": 843,
+      "r": 30,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "Flashlight",
+        "Recorder",
+        "Airplane Mode",
+        "Settings",
+        "Voice Record",
+        "Air Share",
+        "Auto Rotate",
+        "Ring",
+        "Chaty`s W...",
+        "Connected",
+        "Bluetooth",
+        "Off",
+        "My Devices",
+        "No available Devices"
+      ]
+    },
+    {
+      "id": "330:90",
+      "page": "LucidOS",
+      "name": "Lockscreen",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "",
+        "100%",
+        "Swipe up to unlock",
+        "12:00",
+        "AM",
+        "Jan, 1, 2024"
+      ]
+    },
+    {
+      "id": "553:144",
+      "page": "LucidOS",
+      "name": "Standby mode",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "100%",
+        "",
+        "12:00",
+        "AM",
+        "Jan, 1, 2024"
+      ]
+    },
+    {
+      "id": "476:86",
+      "page": "LucidOS",
+      "name": "Passcode",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "100%",
+        "",
+        "1",
+        "Emergency",
+        "12:00 AM",
+        "2",
+        "ABC",
+        "3",
+        "DEF",
+        "2",
+        "JKL",
+        "4",
+        "GHI",
+        "3",
+        "MNO",
+        "2",
+        "TUV",
+        "0",
+        "4",
+        "PQRS"
+      ]
+    },
+    {
+      "id": "330:111",
+      "page": "LucidOS",
+      "name": "Homescreen",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "12:00",
+        "AM",
+        "Jan, 1, 2024",
+        "",
+        "100%"
+      ]
+    },
+    {
+      "id": "7:154",
+      "page": "LucidOS",
+      "name": "Camera app",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "",
+        "100%"
+      ]
+    },
+    {
+      "id": "2:262",
+      "page": "LucidOS",
+      "name": "Customize-Homescreen",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "Customize"
+      ]
+    },
+    {
+      "id": "2:458",
+      "page": "LucidOS",
+      "name": "Customize-Lockscreen",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "Customize",
+        "12:00",
+        "AM",
+        "Jan, 1, 2024"
+      ]
+    },
+    {
+      "id": "476:181",
+      "page": "LucidOS",
+      "name": "Notification",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "",
+        "12:00 AM",
+        "100%",
+        "2937120391",
+        "Your package has arrived!"
+      ]
+    },
+    {
+      "id": "2:65",
+      "page": "LucidOS",
+      "name": "Notification",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "",
+        "2937120391",
+        "100%",
+        "Your package has arrived!"
+      ]
+    },
+    {
+      "id": "551:34",
+      "page": "LucidOS",
+      "name": "wallpaper 1",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": []
+    },
+    {
+      "id": "551:119",
+      "page": "LucidOS",
+      "name": "wallpaper 2",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": []
+    },
+    {
+      "id": "553:124",
+      "page": "LucidOS",
+      "name": "wallpaper 4",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": []
+    },
+    {
+      "id": "551:122",
+      "page": "LucidOS",
+      "name": "wallpaper 3",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": []
+    },
+    {
+      "id": "476:154",
+      "page": "LucidOS",
+      "name": "Control center",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "Record Screen",
+        "",
+        "12:00 AM",
+        "Battery Saver",
+        "100%",
+        "Wi-fi",
+        "Auto Rotate",
+        "100%",
+        "Mobile Data",
+        "Low Data Mode"
+      ]
+    },
+    {
+      "id": "322:10",
+      "page": "LucidOS",
+      "name": "Kiwi - Setup 2",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "GRADIENT_LINEAR(#4200FF->#BD00FF)"
+      ],
+      "texts": [
+        "Mcdonalds wifi",
+        "Connect",
+        "Connect to the internet",
+        "Jane’s Hotspot",
+        "MoAP",
+        "LucidAP.NET",
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "125:881",
+      "page": "LucidOS",
+      "name": "iPhone 14 - Boot Animation",
+      "w": 390,
+      "h": 843,
+      "r": 30,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "Flashlight",
+        "Recorder",
+        "Airplane Mode",
+        "Settings",
+        "Voice Record",
+        "Air Share",
+        "Auto Rotate",
+        "Ring",
+        "Chaty`s W...",
+        "Connected",
+        "Bluetooth",
+        "Off",
+        "My Devices",
+        "No available Devices"
+      ]
+    },
+    {
+      "id": "527:27",
+      "page": "LucidOS",
+      "name": "Standby mode",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "100%"
+      ]
+    },
+    {
+      "id": "527:7",
+      "page": "LucidOS",
+      "name": "Lockscreen",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "100%",
+        "Swipe up to unlock"
+      ]
+    },
+    {
+      "id": "330:4",
+      "page": "LucidOS",
+      "name": "Kiwi - Setup 3",
+      "w": 400,
+      "h": 850,
+      "r": 30,
+      "fills": [
+        "GRADIENT_LINEAR(#4200FF->#BD00FF)"
+      ],
+      "texts": [
+        "Log into your account",
+        "Continue",
+        "Password",
+        "Username"
+      ]
+    },
+    {
+      "id": "125:1002",
+      "page": "LucidOS",
+      "name": "iPhone 14 - Boot Animation",
+      "w": 390,
+      "h": 843,
+      "r": 30,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "Flashlight",
+        "Recorder",
+        "Airplane Mode",
+        "Settings",
+        "Voice Record",
+        "Air Share",
+        "Auto Rotate",
+        "Ring",
+        "Chaty`s W...",
+        "Connected",
+        "Bluetooth",
+        "Off",
+        "My Devices",
+        "No available Devices"
+      ]
+    },
+    {
+      "id": "71:415",
+      "page": "LucidOS",
+      "name": "DynaPunch Banner - cosmosOS 2 Delta 1 - ame originals",
+      "w": 3124,
+      "h": 1135,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "DynaPunch.",
+        "Part OF THE",
+        "SERIES",
+        "ORIGINAL",
+        "cosmosOS",
+        "by cosmos tech.",
+        "75°",
+        "85%",
+        "12:00",
+        "Meeting In 30 min",
+        "12:30 - 1:00 PM",
+        "75°",
+        "85%",
+        "12:00",
+        "Meeting In 30 min",
+        "12:30 - 1:00 PM",
+        "UberX | 3 min | 1KM away",
+        "ashtonnnn.eth sent you 75 STAR",
+        "75°",
+        "85%"
+      ]
+    },
+    {
+      "id": "2:5",
+      "page": "LucidOS",
+      "name": "Lucid Tech Logo",
+      "w": 1000,
+      "h": 1000,
+      "r": 150,
+      "fills": [
+        "GRADIENT_LINEAR(#AF83EB->#AE82EA)"
+      ],
+      "texts": []
+    },
+    {
+      "id": "40:243",
+      "page": "LucidOS",
+      "name": "iPhone 14 - Locked",
+      "w": 390,
+      "h": 843,
+      "r": 30,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "Swipe Up for more options",
+        "Flashlight",
+        "Recorder",
+        "Airplane Mode",
+        "Settings",
+        "Voice Record",
+        "Air Share",
+        "Auto Rotate",
+        "Ring",
+        "Chaty`s W...",
+        "Connected",
+        "Bluetooth",
+        "Off",
+        "My Devices",
+        "No available Devices",
+        "4G",
+        "55%"
+      ]
+    },
+    {
+      "id": "531:12",
+      "page": "Internal Only Canvas",
+      "name": "Frame 2",
+      "w": 120,
+      "h": 226,
+      "r": 30,
+      "fills": [],
+      "texts": [
+        "Your laptop",
+        "Your laptop"
+      ]
+    },
+    {
+      "id": "531:35",
+      "page": "Internal Only Canvas",
+      "name": "Frame 3",
+      "w": 120,
+      "h": 226,
+      "r": 30,
+      "fills": [],
+      "texts": [
+        "Your tablet",
+        "Your tablet"
+      ]
+    },
+    {
+      "id": "531:58",
+      "page": "Internal Only Canvas",
+      "name": "Frame 4",
+      "w": 119,
+      "h": 260,
+      "r": 30,
+      "fills": [],
+      "texts": [
+        "Google Pixel 7",
+        "Google Pixel 7"
+      ]
+    },
+    {
+      "id": "411:441",
+      "page": "Assets",
+      "name": "iPhone 13 & 14 - 12",
+      "w": 390,
+      "h": 842,
+      "r": 30,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "85%",
+        "16:48",
+        "July 16, Wednesday",
+        "Search here...",
+        "Music",
+        "Weather",
+        "H: 31 L: 25",
+        "London",
+        "37 C",
+        "Very Sunny",
+        "Contacts",
+        "Mail",
+        "Weather",
+        "Calendar",
+        "$LCASH",
+        "Voice recorder",
+        "Radio"
+      ]
+    },
+    {
+      "id": "411:381",
+      "page": "Assets",
+      "name": "iPhone 13 & 14 - 11",
+      "w": 390,
+      "h": 842,
+      "r": 30,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "85%",
+        "16:48",
+        "July 16, Wednesday",
+        "Search here...",
+        "Music",
+        "Weather",
+        "H: 31 L: 25",
+        "London",
+        "37 C",
+        "Very Sunny",
+        "Contacts",
+        "Mail",
+        "Weather",
+        "Calendar",
+        "$LCASH",
+        "Voice recorder",
+        "Radio"
+      ]
+    },
+    {
+      "id": "96:7",
+      "page": "Assets",
+      "name": "iPhone 13 & 14 - 1",
+      "w": 390,
+      "h": 844,
+      "r": 30,
+      "fills": [
+        "GRADIENT_LINEAR(#7263FF->#FF66C4)"
+      ],
+      "texts": []
+    },
+    {
+      "id": "281:56",
+      "page": "Assets",
+      "name": "iPhone 13 & 14 - 2",
+      "w": 390,
+      "h": 844,
+      "r": 30,
+      "fills": [
+        "GRADIENT_RADIAL(#B98CE8->#494949)"
+      ],
+      "texts": []
+    },
+    {
+      "id": "291:241",
+      "page": "Assets",
+      "name": "iPhone 13 & 14 - 3",
+      "w": 390,
+      "h": 844,
+      "r": 30,
+      "fills": [
+        "GRADIENT_DIAMOND(#39F3DC->#6B6B6B)"
+      ],
+      "texts": []
+    },
+    {
+      "id": "298:246",
+      "page": "Assets",
+      "name": "MacBook Pro 16\" - 1",
+      "w": 1728,
+      "h": 1117,
+      "r": 0,
+      "fills": [
+        "#000000"
+      ],
+      "texts": []
+    },
+    {
+      "id": "392:259",
+      "page": "Assets",
+      "name": "lpon preview",
+      "w": 390,
+      "h": 842,
+      "r": 30,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "85%",
+        "16:48",
+        "July 16, Wednesday",
+        "Search here...",
+        "Music",
+        "Weather",
+        "H: 31 L: 25",
+        "London",
+        "37 C",
+        "Very Sunny",
+        "Contacts",
+        "Mail",
+        "Weather",
+        "Calendar",
+        "$LCASH",
+        "Voice recorder",
+        "Radio"
+      ]
+    },
+    {
+      "id": "616:40",
+      "page": "Assets",
+      "name": "Frame 1",
+      "w": 2636,
+      "h": 616,
+      "r": 100,
+      "fills": [
+        "GRADIENT_LINEAR(#B518FF->#FF7A00)"
+      ],
+      "texts": [
+        "Lucid Core"
+      ]
+    },
+    {
+      "id": "639:34",
+      "page": "Assets",
+      "name": "iPhone 14 & 15 Pro - 1",
+      "w": 393,
+      "h": 852,
+      "r": 30,
+      "fills": [],
+      "texts": []
+    },
+    {
+      "id": "60:18",
+      "page": "Assets",
+      "name": "Frame 4",
+      "w": 379,
+      "h": 235,
+      "r": 0,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "Yooo!"
+      ]
+    },
+    {
+      "id": "60:19",
+      "page": "Assets",
+      "name": "Frame 5",
+      "w": 389,
+      "h": 206,
+      "r": 0,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "Yo!"
+      ]
+    },
+    {
+      "id": "60:20",
+      "page": "Assets",
+      "name": "Frame 6",
+      "w": 1189,
+      "h": 205,
+      "r": 0,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "Did you hear about that one new project?"
+      ]
+    },
+    {
+      "id": "60:21",
+      "page": "Assets",
+      "name": "Frame 7",
+      "w": 356,
+      "h": 209,
+      "r": 0,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "No?"
+      ]
+    },
+    {
+      "id": "60:22",
+      "page": "Assets",
+      "name": "Frame 8",
+      "w": 1118,
+      "h": 248,
+      "r": 0,
+      "fills": [
+        "#000000"
+      ],
+      "texts": [
+        "No way dawg just take a look at this 💀"
+      ]
+    },
+    {
+      "id": "60:23",
+      "page": "Assets",
+      "name": "Android Large - 1",
+      "w": 390,
+      "h": 844,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "27",
+        "Partly Cloudy - 30°C"
+      ]
+    },
+    {
+      "id": "61:115",
+      "page": "Assets",
+      "name": "Android Large - 2",
+      "w": 390,
+      "h": 844,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "27",
+        "Partly Cloudy - 30°C",
+        "adam :3",
+        "HSDSIDHBIGDBFGNSDVHBSDCVSUHVFBSDFNBSDUHFB SDBSDFBSDHBSDDFHBS",
+        "shut up adam 😭",
+        "Tap to reply (Powered by aries)"
+      ]
+    },
+    {
+      "id": "63:189",
+      "page": "Assets",
+      "name": "Android Large - 3",
+      "w": 390,
+      "h": 844,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "27",
+        "Partly Cloudy - 30°C"
+      ]
+    },
+    {
+      "id": "89:67",
+      "page": "Assets",
+      "name": "Android Large - 4",
+      "w": 360,
+      "h": 800,
+      "r": 0,
+      "fills": [
+        "GRADIENT_RADIAL(#E8B8FF->#FFFFFF)"
+      ],
+      "texts": [
+        "cosmos."
+      ]
+    },
+    {
+      "id": "89:68",
+      "page": "Assets",
+      "name": "Android Large - 5",
+      "w": 360,
+      "h": 800,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": []
+    },
+    {
+      "id": "91:92",
+      "page": "Assets",
+      "name": "Android Large - 6",
+      "w": 360,
+      "h": 800,
+      "r": 0,
+      "fills": [
+        "GRADIENT_RADIAL(#E8B8FF->#FFFFFF)"
+      ],
+      "texts": [
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos.",
+        "cosmos."
+      ]
+    },
+    {
+      "id": "45:128",
+      "page": "Assets",
+      "name": "Group 20000148",
+      "w": 347,
+      "h": 93,
+      "r": 0,
+      "fills": [],
+      "texts": []
+    },
+    {
+      "id": "92:177",
+      "page": "Assets",
+      "name": "orbit pfp",
+      "w": 500,
+      "h": 500,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": []
+    },
+    {
+      "id": "100:2",
+      "page": "Assets",
+      "name": "MacBook Pro 14\" - 1",
+      "w": 2393,
+      "h": 1075,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": []
+    },
+    {
+      "id": "45:135",
+      "page": "Assets",
+      "name": "Frame 2",
+      "w": 1500,
+      "h": 1500,
+      "r": 0,
+      "fills": [
+        "IMAGE"
+      ],
+      "texts": [
+        "Voidspace: Your post got 100 likes! woohoo!",
+        "What do YOU prefer? (cosmos phone design)"
+      ]
+    },
+    {
+      "id": "45:137",
+      "page": "Assets",
+      "name": "Frame 3",
+      "w": 1500,
+      "h": 1500,
+      "r": 0,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": []
+    },
+    {
+      "id": "553:189",
+      "page": "Introduction",
+      "name": "LucidOS",
+      "w": 3840,
+      "h": 2160,
+      "r": 0,
+      "fills": [
+        "#FFFFFF"
+      ],
+      "texts": [
+        "LucidOS",
+        "12:00",
+        "AM",
+        "Jan, 1, 2024",
+        "100%",
+        "Swipe up to unlock",
+        "60°F",
+        "100%",
+        "12:00",
+        "100%",
+        "Learn more"
+      ]
+    }
+  ]
+}
