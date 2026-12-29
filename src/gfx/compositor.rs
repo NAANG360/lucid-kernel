@@ -897,77 +897,85 @@ fn draw_launchpad_overlay(cv: &mut Canvas, t: u32) {
     }
 }
 
+/// Files — 1:1 `cosmosOS.fig` (`152:192` `Files home screen green` + `152:274` Photos):
+/// Clean `#FFFFFF` surface, `#EFEFF4` sidebar, 4 pastel storage cards (`Audio` `#FCF0F3`,
+/// `Downloads` `#EFF6EC`, `Photos` `#EAF6F3`, `Videos` `#F5F2FD`), VFS file table, and
+/// live Quick-Look Image Preview + Video Thumbnail dock.
 fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
     cv.draw_soft_shadow(x, y, w, h, focused);
-    let side_w = 152;
-    let tb_h = 34;
-    cv.frosted_glass_rect(x, y, side_w, h, COL_GLASS_SIDEBAR, 200, 9);
-    cv.fill_rect(x + side_w, y, w - side_w, h, COL_WIN_BODY);
-    cv.fill_rect_alpha(x + side_w, y, w - side_w, tb_h, COL_WIN_TITLE, 248);
-    cv.fill_rect(x + side_w, y, 1, h, COL_GLASS_BORDER);
-    cv.fill_rect(x + side_w, y + tb_h, w - side_w, 1, COL_GLASS_BORDER);
-    cv.stroke_window_border(x, y, w, h, if focused { COL_WIN_BORDER } else { COL_GLASS_BORDER });
-    if focused {
-        cv.fill_rect(x + 2, y + 1, w - 4, 1, COL_SPECULAR);
-    }
+    let side_w = 156;
+    let tb_h = 36;
+    cv.fill_rect(x, y, side_w, h, FIG_BG_CHROME);
+    cv.fill_rect(x + side_w, y, w - side_w, h, FIG_BG_WHITE);
+    cv.fill_rect(x + side_w, y + 1, 1, h - 2, FIG_BORDER_LIGHT);
+    cv.fill_rect(x + side_w + 1, y + 1, w - side_w - 2, tb_h, FIG_BG_SHEET);
+    cv.fill_rect(x + side_w + 1, y + tb_h, w - side_w - 2, 1, FIG_BORDER_LIGHT);
+    cv.stroke_window_border(x, y, w, h, if focused { FIG_BORDER_LIGHT } else { COL_GLASS_BORDER });
 
-    cv.draw_ui(x + 14, y + 10, "Files", COL_INK, Style::Bold);
-    let mut sy = y + 44;
-    cv.draw_ui(x + 14, sy, "Places", COL_META, Style::SmallBold);
-    sy += 19;
-    for (i, item) in ["Home", "Desktop", "Documents", "Applications"].iter().enumerate() {
-        if i == 0 {
-            cv.fill_round_rect_alpha(x + 8, sy - 3, side_w - 16, 22, COL_GLASS_PILL, 235);
-            cv.draw_small_folder(x + 16, sy + 1, COL_FOLDER_ICON);
-            cv.draw_ui(x + 34, sy, item, COL_INK, Style::Bold);
+    cv.draw_ui(x + 16, y + 11, "Files", FIG_INK_BLACK, Style::Bold);
+
+    // Sidebar places
+    let mut sy = y + 48;
+    for (idx, item) in ["Home", "Desktop", "Documents", "Downloads", "Photos", "Videos"].iter().enumerate() {
+        if idx == 0 {
+            cv.fill_round_rect(x + 8, sy - 4, side_w - 16, 24, FIG_CARD_MINT);
+            cv.stroke_window_border(x + 8, sy - 4, side_w - 16, 24, 0x00A7_DFD4);
+            cv.draw_small_folder(x + 16, sy + 1, 0x0039_BAA4);
+            cv.draw_ui(x + 34, sy, item, FIG_INK_DARK, Style::Bold);
         } else {
-            cv.draw_small_folder(x + 16, sy + 1, COL_SECONDARY);
-            cv.draw_ui(x + 34, sy, item, COL_MENU_INK, Style::Regular);
+            cv.draw_small_folder(x + 16, sy + 1, FIG_INK_MUTED);
+            cv.draw_ui(x + 34, sy, item, FIG_INK_DARK, Style::Regular);
         }
-        sy += 23;
+        sy += 24;
     }
-    cv.draw_small_trash(x + 17, sy + 1, COL_SECONDARY);
-    cv.draw_ui(x + 34, sy, "Trash", COL_MENU_INK, Style::Regular);
+    cv.draw_small_trash(x + 17, sy + 2, FIG_INK_MUTED);
+    cv.draw_ui(x + 34, sy + 1, "Trash", FIG_INK_MUTED, Style::Regular);
 
-    let nav_x = x + side_w + 10;
+    // Top toolbar
+    let nav_x = x + side_w + 12;
     for (i, sym) in ["<", ">", "^"].iter().enumerate() {
-        let bx = nav_x + (i as i32) * 24;
-        cv.fill_round_rect_alpha(bx, y + 6, 22, 22, COL_GLASS_PILL, 225);
-        cv.stroke_window_border(bx, y + 6, 22, 22, COL_GLASS_BORDER);
-        cv.draw_ui(bx + 7, y + 10, sym, if i == 1 { COL_META } else { COL_INK }, Style::Bold);
+        let bx = nav_x + (i as i32) * 26;
+        cv.fill_round_rect(bx, y + 7, 22, 22, FIG_BG_WHITE);
+        cv.stroke_window_border(bx, y + 7, 22, 22, FIG_BORDER_LIGHT);
+        cv.draw_ui(bx + 7, y + 11, sym, if i == 1 { FIG_BORDER_LIGHT } else { FIG_INK_DARK }, Style::Bold);
     }
-    let bc_x = nav_x + 78;
-    cv.fill_round_rect_alpha(bc_x, y + 6, 152, 22, COL_GLASS_PILL, 225);
-    cv.stroke_window_border(bc_x, y + 6, 152, 22, COL_GLASS_BORDER);
-    cv.draw_ui(bc_x + 9, y + 10, "Home / lucid", COL_INK, Style::Regular);
-    let srch_x = bc_x + 160;
-    cv.fill_round_rect_alpha(srch_x, y + 6, 128, 22, COL_GLASS_PILL, 210);
-    cv.stroke_window_border(srch_x, y + 6, 128, 22, COL_GLASS_BORDER);
-    cv.draw_ui(srch_x + 8, y + 10, "Search Home", COL_META, Style::Regular);
-    cv.draw_win_controls(x + w, y + 3, focused);
+    let bc_x = nav_x + 84;
+    cv.fill_round_rect(bc_x, y + 7, 162, 22, FIG_BG_WHITE);
+    cv.stroke_window_border(bc_x, y + 7, 162, 22, FIG_BORDER_LIGHT);
+    cv.draw_ui(bc_x + 10, y + 11, "Home / lucid", FIG_INK_DARK, Style::Regular);
+    let srch_x = bc_x + 170;
+    cv.fill_round_rect(srch_x, y + 7, 134, 22, FIG_BG_WHITE);
+    cv.stroke_window_border(srch_x, y + 7, 134, 22, FIG_BORDER_LIGHT);
+    cv.draw_ui(srch_x + 10, y + 11, "Search Home", FIG_INK_MUTED, Style::Regular);
+    draw_light_win_controls(cv, x + w, y + 3, focused);
 
-    let act_y = y + tb_h + 7;
-    let tx = x + side_w + 12;
-    let tw = w - side_w - 24;
-    cv.fill_round_rect_alpha(tx, act_y, 84, 22, COL_GLASS_PILL, 225);
-    cv.stroke_window_border(tx, act_y, 84, 22, COL_GLASS_BORDER);
-    cv.draw_ui(tx + 9, act_y + 4, "+ New Folder", COL_MENU_INK, Style::Regular);
+    // Exact Figma 152:192 4 Pastel Storage Cards (Audio, Downloads, Photos, Videos)
+    let tx = x + side_w + 14;
+    let tw = w - side_w - 28;
+    let card_gap = 10;
+    let card_w = (tw - card_gap * 3) / 4;
+    let cy = y + tb_h + 10;
+    let cards: [(&str, &str, u32, u32); 4] = [
+        ("Audio",     "72MB / 128GB",  FIG_CARD_ROSE,   0x0060_263B),
+        ("Downloads", "117MB / 128GB", FIG_CARD_SAGE,   0x0026_491A),
+        ("Photos",    "2.1GB / 128GB", FIG_CARD_MINT,   0x0013_4E3B),
+        ("Videos",    "1.8GB / 128GB", FIG_CARD_VIOLET, 0x003D_2B68),
+    ];
+    for (i, (title, cap, bg, ink)) in cards.iter().enumerate() {
+        let cx_c = tx + (i as i32) * (card_w + card_gap);
+        cv.fill_round_rect(cx_c, cy, card_w, 50, *bg);
+        cv.draw_ui(cx_c + 10, cy + 9, title, *ink, Style::Bold);
+        cv.draw_ui_clipped(cx_c + 10, cy + 28, cx_c + card_w - 6, cap, FIG_INK_MUTED, Style::SmallBold);
+    }
 
-    let vg_x = tx + tw - 84;
-    cv.fill_round_rect_alpha(vg_x, act_y, 42, 22, COL_ACCENT_PILL, 235);
-    cv.stroke_window_border(vg_x, act_y, 42, 22, COL_ACCENT);
-    cv.draw_ui(vg_x + 11, act_y + 4, "List", COL_INK, Style::Bold);
-    cv.fill_round_rect_alpha(vg_x + 42, act_y, 42, 22, COL_GLASS_PILL, 220);
-    cv.stroke_window_border(vg_x + 42, act_y, 42, 22, COL_GLASS_BORDER);
-    cv.draw_ui(vg_x + 51, act_y + 4, "Grid", COL_SECONDARY, Style::Regular);
-
-    let mut ry = act_y + 29;
-    cv.fill_rect(tx, ry, tw, 20, COL_ROW_ALT);
-    cv.fill_rect(tx, ry + 20, tw, 1, COL_GLASS_BORDER);
-    cv.draw_ui(tx + 8, ry + 4, "Name  v", COL_MENU_INK, Style::SmallBold);
-    cv.draw_ui(tx + 240, ry + 4, "Kind", COL_MENU_INK, Style::SmallBold);
-    cv.draw_ui(tx + 340, ry + 4, "Size", COL_MENU_INK, Style::SmallBold);
-    ry += 24;
+    // VFS File Table
+    let mut ry = cy + 60;
+    cv.fill_rect(tx, ry, tw, 20, FIG_BG_SHEET);
+    cv.fill_rect(tx, ry + 20, tw, 1, FIG_BORDER_LIGHT);
+    cv.draw_ui(tx + 8, ry + 4, "Name  v", FIG_INK_MUTED, Style::SmallBold);
+    cv.draw_ui(tx + 240, ry + 4, "Kind", FIG_INK_MUTED, Style::SmallBold);
+    cv.draw_ui(tx + 410, ry + 4, "Size", FIG_INK_MUTED, Style::SmallBold);
+    ry += 23;
 
     let prefix = "/home/lucid/";
     let nodes = fs::snapshot_nodes();
@@ -976,29 +984,29 @@ fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: b
         if !n.active { continue; }
         let Some(rel) = n.path.strip_prefix(prefix) else { continue; };
         if rel.is_empty() || rel.starts_with('.') || rel.contains('/') { continue; }
-        if ry + 21 > y + h - 118 { break; }
+        if ry + 20 > y + h - 116 { break; }
         if rel == "violet_dusk.png" {
-            cv.fill_rect(tx, ry - 2, tw, 20, COL_ROW_SEL);
+            cv.fill_rect(tx, ry - 2, tw, 20, FIG_CARD_BLUE);
         } else if shown % 2 == 1 {
-            cv.fill_rect(tx, ry - 2, tw, 20, COL_ROW_ALT);
+            cv.fill_rect(tx, ry - 2, tw, 20, FIG_BG_SHEET);
         }
         let kind_str = if rel.ends_with(".png") || rel.ends_with(".jpg") {
-            cv.draw_small_image(tx + 8, ry, COL_ACCENT_SOFT);
+            cv.draw_small_image(tx + 8, ry, 0x0039_BAA4);
             "PNG Image"
         } else if rel.ends_with(".mp4") || rel.ends_with(".mov") {
-            cv.draw_small_video(tx + 8, ry, COL_ACCENT_CYAN);
+            cv.draw_small_video(tx + 8, ry, COL_ACCENT);
             "MP4 Video"
         } else if rel.ends_with(".lpk") {
-            cv.draw_small_file(tx + 9, ry, COL_ACCENT_SOFT);
+            cv.draw_small_file(tx + 9, ry, FIG_ORCHID);
             "Lucid Package (.lpk)"
         } else if rel.ends_with(".lap") {
             cv.draw_small_file(tx + 9, ry, COL_ACCENT);
             "Lucid App (.lap)"
         } else {
             match n.kind {
-                NodeKind::Directory => { cv.draw_small_folder(tx + 8, ry + 1, COL_FOLDER_ICON); "Folder" }
-                NodeKind::RegularFile => { cv.draw_small_file(tx + 9, ry, COL_FILE_ICON); "Document" }
-                NodeKind::CharDevice => { cv.draw_small_file(tx + 9, ry, COL_LIVE); "Device" }
+                NodeKind::Directory => { cv.draw_small_folder(tx + 8, ry + 1, 0x0039_BAA4); "Folder" }
+                NodeKind::RegularFile => { cv.draw_small_file(tx + 9, ry, FIG_INK_MUTED); "Document" }
+                NodeKind::CharDevice => { cv.draw_small_file(tx + 9, ry, 0x0015_803D); "Device" }
             }
         };
         let mut sz = StackBuf::<16>::new();
@@ -1013,39 +1021,36 @@ fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: b
         } else {
             let _ = write!(sz, "{} B", n.data.len());
         }
-        cv.draw_ui_clipped(tx + 27, ry + 1, tx + 232, rel, COL_INK, Style::Regular);
-        cv.draw_ui(tx + 240, ry + 1, kind_str, COL_SECONDARY, Style::Regular);
-        cv.draw_mono_clipped(tx + 340, ry + 2, tx + tw - 8, sz.as_str(), COL_META);
-        ry += 21;
+        cv.draw_ui_clipped(tx + 27, ry + 1, tx + 232, rel, FIG_INK_DARK, Style::Regular);
+        cv.draw_ui(tx + 240, ry + 1, kind_str, FIG_INK_MUTED, Style::Regular);
+        cv.draw_mono_clipped(tx + 410, ry + 2, tx + tw - 8, sz.as_str(), FIG_INK_MUTED);
+        ry += 20;
         shown += 1;
     }
 
     // Live Quick-Look Media Preview Dock (Image Preview + Video Thumbnail)
-    let foot_y = y + h - 114;
-    cv.fill_rect(x + side_w + 1, foot_y, w - side_w - 2, 1, COL_GLASS_BORDER);
-    cv.fill_rect(x + side_w + 1, foot_y + 1, w - side_w - 2, 112, COL_ROW_ALT);
+    let foot_y = y + h - 112;
+    cv.fill_rect(x + side_w + 1, foot_y, w - side_w - 2, 1, FIG_BORDER_LIGHT);
+    cv.fill_rect(x + side_w + 1, foot_y + 1, w - side_w - 2, 110, FIG_BG_SHEET);
 
-    // 1. Live Image Preview Thumbnail
     let img_x = tx + 2;
     let img_y = foot_y + 10;
     cv.draw_thumb(img_x, img_y, 116, 66, WallpaperKind::Violet, COL_ACCENT);
-    cv.draw_ui(img_x, img_y + 72, "violet_dusk.png", COL_INK, Style::SmallBold);
-    cv.draw_ui(img_x, img_y + 85, "1280x720 PNG", COL_META, Style::SmallBold);
+    cv.draw_ui(img_x, img_y + 72, "violet_dusk.png", FIG_INK_DARK, Style::SmallBold);
+    cv.draw_ui(img_x, img_y + 85, "1280x720 PNG", FIG_INK_MUTED, Style::SmallBold);
 
-    // 2. Live Video Thumbnail with play overlay + duration pill
     let vid_x = img_x + 132;
     cv.draw_video_thumb(vid_x, img_y, 116, 66, "01:42");
-    cv.draw_ui(vid_x, img_y + 72, "lucid_demo.mp4", COL_INK, Style::SmallBold);
-    cv.draw_ui(vid_x, img_y + 85, "1080p H.264", COL_META, Style::SmallBold);
+    cv.draw_ui(vid_x, img_y + 72, "lucid_demo.mp4", FIG_INK_DARK, Style::SmallBold);
+    cv.draw_ui(vid_x, img_y + 85, "1080p H.264", FIG_INK_MUTED, Style::SmallBold);
 
-    // 3. Selected Document & VFS Summary
     let info_x = vid_x + 132;
-    cv.draw_ui(info_x, img_y + 2, "Quick Look", COL_ACCENT_SOFT, Style::SmallBold);
-    cv.draw_ui(info_x, img_y + 18, "violet_dusk.png", COL_INK, Style::Bold);
-    cv.draw_ui_clipped(info_x, img_y + 36, tx + tw - 6, "cosmosOS Violet Wallpaper", COL_SECONDARY, Style::Regular);
+    cv.draw_ui(info_x, img_y + 2, "Quick Look", 0x0039_BAA4, Style::SmallBold);
+    cv.draw_ui(info_x, img_y + 18, "violet_dusk.png", FIG_INK_BLACK, Style::Bold);
+    cv.draw_ui_clipped(info_x, img_y + 36, tx + tw - 6, "cosmosOS Violet Wallpaper", FIG_INK_MUTED, Style::Regular);
     let mut st = StackBuf::<48>::new();
     let _ = write!(st, "{} items | {} VFS nodes", shown, fs::node_count());
-    cv.draw_ui_clipped(info_x, img_y + 58, tx + tw - 6, st.as_str(), COL_META, Style::SmallBold);
+    cv.draw_ui_clipped(info_x, img_y + 58, tx + tw - 6, st.as_str(), FIG_INK_MUTED, Style::SmallBold);
 }
 
 // ============================================================================
@@ -1661,6 +1666,10 @@ fn draw_appmgr_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: 
     let fy = y + h - 28;
     cv.fill_rect(x + 1, fy - 4, w - 2, 1, FIG_BORDER_LIGHT);
     cv.draw_ui(cx, fy + 2, "CLI: lpm list | lpm install LucidStudio.lpk | lpm remove LucidStudio.lap", FIG_INK_MUTED, Style::SmallBold);
+}
+
+fn present_frame() {
+    unsafe { gfx::blit_buffer(&COMPOSITOR_FB.pixels, MAX_W as u32); }
 }
 
 pub fn launch_lpk_installer() {
