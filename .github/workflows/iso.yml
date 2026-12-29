@@ -29,7 +29,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xorriso mtools qemu-system-x86 ovmf git
 
-      - name: Build x86_64 Lucid Kernel (v0.15.0)
+      - name: Build x86_64 Lucid Kernel (v0.16.0)
         run: |
           cargo build --release --target x86_64-unknown-none
           ls -lh target/x86_64-unknown-none/release/lucid-kernel
@@ -45,7 +45,7 @@ jobs:
           cat << 'EOF' > iso_root/boot/limine/limine.conf
           timeout: 3
 
-          /Lucid OS 0.15.0 (x86_64 - HP 15-bw094au)
+          /Lucid OS 0.16.0 (x86_64 - HP 15-bw094au)
               protocol: limine
               path: boot():/boot/lucid-kernel
               resolution: 1366x768x32
@@ -58,18 +58,18 @@ jobs:
             -no-emul-boot -boot-load-size 4 -boot-info-table -hfsplus \
             -apm-block-size 2048 --efi-boot boot/limine/limine-uefi-cd.bin \
             -efi-boot-part --efi-boot-image --protective-msdos-label \
-            iso_root -o lucid-os-0.15.0-x86_64.iso
+            iso_root -o lucid-os-0.16.0-x86_64.iso
 
-          ./limine-bin/limine bios-install lucid-os-0.15.0-x86_64.iso
-          sha256sum lucid-os-0.15.0-x86_64.iso > lucid-os-0.15.0-x86_64.iso.sha256
-          ls -lh lucid-os-0.15.0-x86_64.iso
+          ./limine-bin/limine bios-install lucid-os-0.16.0-x86_64.iso
+          sha256sum lucid-os-0.16.0-x86_64.iso > lucid-os-0.16.0-x86_64.iso.sha256
+          ls -lh lucid-os-0.16.0-x86_64.iso
 
       - name: Boot-test x86_64 ISO in QEMU (with Intel HDA Audio + RTL8139 NIC)
         run: |
           mkfifo /tmp/qemu-x64-in
           qemu-system-x86_64 \
             -m 512M \
-            -cdrom lucid-os-0.15.0-x86_64.iso \
+            -cdrom lucid-os-0.16.0-x86_64.iso \
             -device intel-hda -device hda-duplex \
             -device rtl8139 \
             -display none \
@@ -86,32 +86,34 @@ jobs:
           wait $QEMU_PID 2>/dev/null || true
 
           cat qemu-x86_64.log
-          grep -q "Lucid Kernel 0.15.0 (x86_64)" qemu-x86_64.log
+          grep -q "Lucid Kernel 0.16.0 (x86_64)" qemu-x86_64.log
           grep -q "x86_64 PCIe Bus" qemu-x86_64.log
           grep -q "HDA Audio Ctrl" qemu-x86_64.log
+          grep -q "HDA CORB/RIRB" qemu-x86_64.log
+          grep -q "PS/2 Mouse" qemu-x86_64.log
 
       - name: Upload x86_64 Bootable ISO Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lucid-os-0.15.0-x86_64-iso
+          name: lucid-os-0.16.0-x86_64-iso
           path: |
-            lucid-os-0.15.0-x86_64.iso
-            lucid-os-0.15.0-x86_64.iso.sha256
+            lucid-os-0.16.0-x86_64.iso
+            lucid-os-0.16.0-x86_64.iso.sha256
             qemu-x86_64.log
 
-      - name: Publish Bootable ISO to GitHub Release (v0.15.0-x86_64)
+      - name: Publish Bootable ISO to GitHub Release (v0.16.0-x86_64)
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v0.15.0-x86_64"
+          TAG="v0.16.0-x86_64"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" lucid-os-0.15.0-x86_64.iso lucid-os-0.15.0-x86_64.iso.sha256 qemu-x86_64.log --clobber
+            gh release upload "$TAG" lucid-os-0.16.0-x86_64.iso lucid-os-0.16.0-x86_64.iso.sha256 qemu-x86_64.log --clobber
           else
             gh release create "$TAG" \
-              lucid-os-0.15.0-x86_64.iso \
-              lucid-os-0.15.0-x86_64.iso.sha256 \
+              lucid-os-0.16.0-x86_64.iso \
+              lucid-os-0.16.0-x86_64.iso.sha256 \
               qemu-x86_64.log \
-              --title "Lucid OS 0.15.0 (x86_64 Hybrid UEFI+BIOS ISO — HP 15-bw094au)" \
+              --title "Lucid OS 0.16.0 (x86_64 Hybrid UEFI+BIOS ISO — HP 15-bw094au)" \
               --notes "Hybrid UEFI + Legacy BIOS Limine ISO for x86_64 PCs and HP 15-bw094au (AMD A9-9420 Stoney Ridge, Azalia HDA/ALC282 audio, RTL8723DE Wi-Fi/BT, RTL8111HSH GbE, AMD FCH AHCI/xHCI/EHCI, PS/2 keyboard)."
           fi

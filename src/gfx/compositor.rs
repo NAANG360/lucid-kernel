@@ -1346,7 +1346,7 @@ fn draw_settings_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused
     cv.draw_ui_clipped(cx + 14, cy + 11, cx + cw - 12, sbuf.as_str(), FIG_INK_BLACK, Style::Bold);
     let (live_d, total_d) = drivers::counts();
     let mut dbuf = StackBuf::<80>::new();
-    let _ = write!(dbuf, "LucidOS 0.15.0 ({})  |  {} daemons  |  {} drivers ({} live)", crate::arch::ARCH_NAME, crate::gumball::services::running_count(), total_d, live_d);
+    let _ = write!(dbuf, "LucidOS 0.16.0 ({})  |  {} daemons  |  {} drivers ({} live)", crate::arch::ARCH_NAME, crate::gumball::services::running_count(), total_d, live_d);
     cv.draw_ui_clipped(cx + 14, cy + 32, cx + cw - 12, dbuf.as_str(), FIG_INK_MUTED, Style::SmallBold);
 }
 
@@ -2210,7 +2210,7 @@ fn draw_oobe_stage(cv: &mut Canvas, stage: u32, spin_step: u32) {
             let h1w = ui_font::measure(h1, Style::LargeBold);
             cv.draw_ui(cx - h1w / 2, cy - 84, h1, 0x0000_0000, Style::LargeBold);
 
-            let sub = "Running LucidOS 0.15.0  -  Your desktop. Your pace.";
+            let sub = "Running LucidOS 0.16.0  -  Your desktop. Your pace.";
             let sw = ui_font::measure(sub, Style::Regular);
             cv.draw_ui(cx - sw / 2, cy - 52, sub, 0x002E_2647, Style::Regular);
 
@@ -2655,7 +2655,7 @@ fn draw_recovery_frame(cv: &mut Canvas, fade: u32, fault_code: Option<&str>) {
         let fw = ui_font::measure(fbuf.as_str(), Style::SmallBold);
         cv.draw_ui(cx - fw / 2, cv.h - 38, fbuf.as_str(), fg_dim, Style::SmallBold);
     } else {
-        let meta = "Lucid Recovery 0.15.0  |  USB-C DFU Standby";
+        let meta = "Lucid Recovery 0.16.0  |  USB-C DFU Standby";
         let mw = ui_font::measure(meta, Style::SmallBold);
         cv.draw_ui(cx - mw / 2, cv.h - 38, meta, fg_dim, Style::SmallBold);
     }
@@ -2691,4 +2691,127 @@ pub fn launch_recovery_mode() {
         present_frame();
         if step < frames { pace_frame(20); }
     }
+}
+
+
+/// Live interactive PS/2 mouse + keyboard desktop session (x86_64 / HP 15-bw094au).
+/// Move the touchpad/mouse to glide the cursor, hover taskbar/Launchpad/close buttons,
+/// and click to open/close apps or toggle Settings live. Press `Esc` to return to `gsh`.
+#[cfg(target_arch = "x86_64")]
+pub fn run_live_desktop() {
+    let Some(fb) = gfx::info() else { return };
+    if fb.base_addr == 0 { return; }
+    let max_x = (fb.width as i32).min(MAX_W as i32) - 1;
+    let max_y = (fb.height as i32).min(MAX_H as i32) - 1;
+
+    let mut st = DemoState {
+        active_app: None,
+        launchpad_open: false,
+        oobe_stage: None,
+        oobe_spin: 0,
+    };
+    let mut cx = max_x / 2;
+    let mut cy = max_y / 2;
+    let mut prev_left = false;
+    set_pointer(cx, cy, false);
+    render_demo_frame(&st, 256);
+
+    loop {
+        let Some(ev) = crate::arch::ps2_poll_event() else {
+            core::hint::spin_loop();
+            continue;
+        };
+        match ev {
+            crate::arch::Ps2Event::Key(27) => break, // Esc returns to gsh
+            crate::arch::Ps2Event::Key(_) => {}
+            crate::arch::Ps2Event::Mouse { dx, dy, left, .. } => {
+                cx = (cx + dx).clamp(0, max_x);
+                cy = (cy + dy).clamp(0, max_y);
+                let clicked = left && !prev_left;
+                prev_left = left;
+                set_pointer(cx, cy, left);
+
+                if clicked {
+                    // 1. Taskbar hit-testing
+                    if cy >= TASKBAR_Y {
+                        let slot_w = 38;
+                        let group_w = 34 + 10 + 6 * slot_w;
+                        let x0 = ((fb.width as i32).min(MAX_W as i32) - group_w) / 2;
+                        if pt_in(cx, cy, x0, TASKBAR_Y + 4, 34, 36) {
+                            st.launchpad_open = !st.launchpad_open;
+                        } else {
+                            let pinned = [
+                                AppIcon::Files,
+                                AppIcon::Prism,
+                                AppIcon::Terminal,
+                                AppIcon::Monitor,
+                                AppIcon::Modules,
+                                AppIcon::Settings,
+                            ];
+                            let mut bx = x0 + 46;
+                            for &ic in pinned.iter() {
+                                if pt_in(cx, cy, bx, TASKBAR_Y + 2, 34, 38) {
+                                    st.launchpad_open = false;
+                                    st.active_app = Some(ic);
+                                    break;
+                                }
+                                bx += slot_w;
+                            }
+                        }
+                    } else if st.launchpad_open {
+                        // 2. Launchpad 5x2 grid hit-testing
+                        let apps = [
+                            AppIcon::Files, AppIcon::Prism, AppIcon::Terminal, AppIcon::Monitor, AppIcon::Modules,
+                            AppIcon::Settings, AppIcon::Media, AppIcon::Calculator, AppIcon::Clock, AppIcon::Notes,
+                        ];
+                        let cell_w = 132i32;
+                        let cell_h = 112i32;
+                        let gx0 = ((fb.width as i32).min(MAX_W as i32) - 5 * cell_w) / 2;
+                        let gy0 = TOPBAR_H + 98;
+                        let mut hit_app = None;
+                        for (i, &ic) in apps.iter().enumerate() {
+                            let r = (i as i32) / 5;
+                            let c = (i as i32) % 5;
+                            if pt_in(cx, cy, gx0 + c * cell_w + 14, gy0 + r * cell_h - 10, cell_w - 28, cell_h - 10) {
+                                hit_app = Some(ic);
+                                break;
+                            }
+                        }
+                        st.launchpad_open = false;
+                        if let Some(ic) = hit_app {
+                            st.active_app = Some(ic);
+                        }
+                    } else if let Some(app) = st.active_app {
+                        // 3. Active window close 'X' button hit-testing + Settings toggles
+                        let close_box = match app {
+                            AppIcon::Files      => (260 + 760 - 35, 84, 35, 32),
+                            AppIcon::Prism      => (230 + 820 - 35, 88, 35, 32),
+                            AppIcon::Settings   => (286 + 708 - 35, 114, 35, 32),
+                            AppIcon::Media      => (340 + 600 - 35, 150, 35, 32),
+                            AppIcon::Calculator => (460 + 360 - 35, 108, 35, 32),
+                            AppIcon::Clock      => (360 + 560 - 35, 154, 35, 32),
+                            AppIcon::Notes      => (260 + 760 - 35, 128, 35, 32),
+                            _                   => (0, 0, 0, 0),
+                        };
+                        if pt_in(cx, cy, close_box.0, close_box.1, close_box.2, close_box.3) {
+                            st.active_app = None;
+                        } else if app == AppIcon::Settings {
+                            if pt_in(cx, cy, 818, 174, 76, 26) { set_corners(CornerStyle::Rounded); }
+                            else if pt_in(cx, cy, 898, 174, 76, 26) { set_corners(CornerStyle::Sharp); }
+                            else if pt_in(cx, cy, 818, 220, 76, 42) { set_wallpaper(WallpaperKind::Violet); }
+                            else if pt_in(cx, cy, 898, 220, 76, 42) { set_wallpaper(WallpaperKind::Obsidian); }
+                        }
+                    }
+                }
+                render_demo_frame(&st, 256);
+            }
+        }
+    }
+    gfx::set_compositor_active(false);
+    gfx::clear_console();
+}
+
+#[cfg(not(target_arch = "x86_64"))]
+pub fn run_live_desktop() {
+    launch_desktop();
 }

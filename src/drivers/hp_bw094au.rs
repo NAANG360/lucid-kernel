@@ -32,6 +32,20 @@ pub fn pci_read_u32(bus: u8, dev: u8, func: u8, offset: u8) -> u32 {
     }
 }
 
+
+#[cfg(target_arch = "x86_64")]
+pub fn pci_write_u32(bus: u8, dev: u8, func: u8, offset: u8, val: u32) {
+    let addr: u32 = 0x8000_0000
+        | ((bus as u32) << 16)
+        | (((dev & 0x1F) as u32) << 11)
+        | (((func & 0x07) as u32) << 8)
+        | ((offset & 0xFC) as u32);
+    unsafe {
+        crate::arch::outl(PCI_CFG_ADDR, addr);
+        crate::arch::outl(PCI_CFG_DATA, val);
+    }
+}
+
 #[cfg(target_arch = "x86_64")]
 fn probe_x86_pci_bus() -> usize {
     let mut found = 0usize;
@@ -108,6 +122,9 @@ fn probe_x86_pci_bus() -> usize {
                 found += 1;
 
                 if dclass == DriverClass::Audio && bar0_phys != 0 && hda_bar_found.is_none() {
+                    // Enable PCI Memory Space (bit 1) + Bus Master DMA (bit 2)
+                    let cmd = pci_read_u32(bus, dev, func, 0x04);
+                    pci_write_u32(bus, dev, func, 0x04, cmd | 0x0006);
                     hda_bar_found = Some((bar0_phys, name));
                 }
             }
