@@ -4,7 +4,7 @@
 Runs the kernel's real cursor-driven `demo` choreography (smooth cursor glides,
 hover highlights, button clicks, 1:1 Figma Boot Animations & 3-stage OOBE,
 separate Files and Prism windows, Launchpad, Calculator, live Settings theme
-switching, and graphical Kernel Panic) while continuously capturing 16 FPS
+switching, and Apple iTunes/DFU-style Recovery Mode) while continuously capturing 16 FPS
 frames into a fluid 1280x720 MP4 video and saving milestone PNGs whenever
 `gsh` emits `[walkthrough:shot] <name>` on serial.
 """
@@ -214,7 +214,7 @@ print(f"[walkthrough] Encoded {gif_path} ({os.path.getsize(gif_path)} B)")
 readme_lines = [
     "# Lucid OS — Interactive Cursor Walkthrough",
     "",
-    "Continuous 16 FPS QEMU AArch64 recording showing real pointer glides, hover states, click ripples, 1:1 Figma Boot Animations & 3-stage OOBE, separate Files & Prism windows, Launchpad, Calculator, live Settings theme switching, and the graphical Kernel Panic screen.",
+    "Continuous 16 FPS QEMU AArch64 recording showing real pointer glides, hover states, click ripples, 1:1 Figma Boot Animations & 3-stage OOBE, separate Files & Prism windows, Launchpad, Calculator, live Settings theme switching, and the Apple iTunes/DFU-style Recovery Mode screen.",
     "",
     "## Walkthrough Video",
     "- **Full 1280×720 MP4:** [`lucid-walkthrough.mp4`](./lucid-walkthrough.mp4)",

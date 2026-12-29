@@ -1126,7 +1126,7 @@ fn draw_settings_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused
         ("Connectivity", "Wi-Fi, Bluetooth, NFC"),
         ("Display", "1280x720 ramfb, 60 Hz"),
         ("Input", "Keyboard & VirtIO mouse"),
-        ("About Lucid", "Kernel 0.9.8, Gumball"),
+        ("About Lucid", "Kernel 0.9.9, Gumball"),
     ];
     let mut sy = y + 78;
     for (idx, (title, sub)) in cats.iter().enumerate() {
@@ -1415,7 +1415,7 @@ fn draw_notes_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     // Sidebar note cards with preview snippets
     let items = [
         ("notes.md", "Lucid OS Notes - .lbin, .llib", "Today"),
-        ("README.txt", "Welcome to Lucid OS 0.9.8", "Dec 28"),
+        ("README.txt", "Welcome to Lucid OS 0.9.9", "Dec 28"),
         ("os-release", "NAME=\"Lucid\" INIT=\"Gumball\"", "System"),
     ];
     let mut sy = y + 44;
@@ -1839,7 +1839,7 @@ fn draw_oobe_stage(cv: &mut Canvas, stage: u32, spin_step: u32) {
             let h1w = ui_font::measure(h1, Style::LargeBold);
             cv.draw_ui(cx - h1w / 2, cy - 84, h1, 0x0000_0000, Style::LargeBold);
 
-            let sub = "Running LucidOS 0.9.8  -  Your desktop. Your pace.";
+            let sub = "Running LucidOS 0.9.9  -  Your desktop. Your pace.";
             let sw = ui_font::measure(sub, Style::Regular);
             cv.draw_ui(cx - sw / 2, cy - 52, sub, 0x002E_2647, Style::Regular);
 
@@ -2168,19 +2168,104 @@ pub fn run_interactive_walkthrough() {
     render_demo_frame(&st, 256);
     pace_frame(200);
 
-    // 8. Graphical Kernel Panic Handler preview
-    render_panic_screen(
-        "Simulated fatal page fault (EL1 Data Abort)",
-        "src/mm/vmm.rs:142:9",
-        crate::arch::ARCH_NAME,
-        crate::LUCID_CREATOR_MAGIC,
-    );
-    demo_shot("15-panic-screen");
+    // 8. Apple iTunes / DFU-style Recovery Mode
+    launch_recovery_mode();
+    demo_shot("15-recovery-dfu");
 }
 
-/// Graphical Kernel Panic Screen (rendered directly onto the linear framebuffer
-/// by `#[panic_handler]` or previewed via `gsh` `panicscreen`).
-pub fn render_panic_screen(reason: &str, location: &str, arch_name: &str, magic: u64) {
+/// Apple iTunes / DFU-style Recovery Mode (`gfx::compositor::render_recovery_mode`).
+///
+/// Minimalist pure-black `#000000` restore screen:
+/// - Centered `lucid.os/restore` support URL in crisp `Lucid Sans`
+/// - Clean monochrome laptop outline (with Lucid Moon emblem on display)
+/// - Upward arrow pointing from a sleek USB-C connector + cord toward the laptop
+/// - Subtle DFU status footer (and optional fault code if entered from `#[panic_handler]`)
+fn draw_recovery_frame(cv: &mut Canvas, fade: u32, fault_code: Option<&str>) {
+    cv.fill_rect(0, 0, cv.w, cv.h, 0x0000_0000);
+
+    let cx = cv.w / 2;
+    let cy = cv.h / 2;
+    let fg_bright = 0x00F2_F2F7;
+    let fg_mid = 0x00AE_AEB2;
+    let fg_dim = 0x0063_6366;
+
+    // 1. Support URL cleanly centered above the hardware graphic (iOS 13-18 Restore style)
+    let url = "lucid.os/restore";
+    let uw = ui_font::measure(url, Style::LargeBold);
+    cv.draw_ui(cx - uw / 2, cy - 178, url, fg_bright, Style::LargeBold);
+
+    // 2. Minimalist MacBook / Laptop silhouette (centered at cy - 68)
+    let scr_w = 148;
+    let scr_h = 94;
+    let sx = cx - scr_w / 2;
+    let sy = cy - 122;
+    // Outer bezel
+    cv.fill_round_rect_alpha(sx, sy, scr_w, scr_h, 0x000D_0D10, fade);
+    cv.stroke_window_border(sx, sy, scr_w, scr_h, fg_bright);
+    cv.stroke_window_border(sx + 1, sy + 1, scr_w - 2, scr_h - 2, fg_mid);
+    // Inner display panel
+    cv.fill_rect_alpha(sx + 8, sy + 8, scr_w - 16, scr_h - 16, 0x0016_161B, fade);
+    // Tiny webcam dot
+    cv.fill_rect_alpha(cx - 1, sy + 4, 2, 2, fg_dim, fade);
+    // Crisp Lucid Moon mark centered on the laptop screen
+    cv.draw_moon_dock(cx - (MOON_DOCK_W as i32) / 2, sy + (scr_h - MOON_DOCK_H as i32) / 2, fg_bright);
+    // Laptop base deck + subtle notch
+    let base_w = 186;
+    let bx = cx - base_w / 2;
+    let by = sy + scr_h + 2;
+    cv.fill_round_rect_alpha(bx, by, base_w, 8, fg_bright, fade);
+    cv.fill_rect_alpha(cx - 16, by, 32, 3, 0x002C_2C30, fade);
+
+    // 3. Upward arrow pointing from USB-C cable toward laptop (cy + 8 .. cy + 44)
+    let ay_top = cy + 6;
+    let ay_bot = cy + 42;
+    // Arrow shaft
+    cv.fill_rect_alpha(cx - 1, ay_top + 4, 3, ay_bot - ay_top - 4, fg_mid, fade);
+    // Arrowhead (antialiased chevron)
+    for step in 0..10i32 {
+        cv.blend_px(cx - step, ay_top + step, fg_bright, fade);
+        cv.blend_px(cx - step - 1, ay_top + step, fg_mid, fade >> 1);
+        cv.blend_px(cx + step, ay_top + step, fg_bright, fade);
+        cv.blend_px(cx + step + 1, ay_top + step, fg_mid, fade >> 1);
+    }
+
+    // 4. Sleek USB-C connector + cable (cy + 58 .. cy + 160)
+    // Metallic USB-C tip
+    let tip_w = 14;
+    let tip_h = 14;
+    cv.fill_round_rect_alpha(cx - tip_w / 2, cy + 58, tip_w, tip_h, fg_mid, fade);
+    cv.fill_rect_alpha(cx - 4, cy + 62, 8, 2, 0x001C_1C1E, fade);
+    // Connector housing (clean white/silver plug body)
+    let plug_w = 24;
+    let plug_h = 34;
+    cv.fill_round_rect_alpha(cx - plug_w / 2, cy + 72, plug_w, plug_h, fg_bright, fade);
+    // Strain-relief collar
+    let col_w = 14;
+    let col_h = 12;
+    cv.fill_round_rect_alpha(cx - col_w / 2, cy + 106, col_w, col_h, fg_mid, fade);
+    // Cable descending cleanly
+    cv.fill_rect_alpha(cx - 3, cy + 118, 6, 48, fg_dim, fade);
+    cv.fill_rect_alpha(cx - 1, cy + 118, 2, 48, fg_mid, fade);
+
+    // 5. Calm bottom DFU status line (no giant error box)
+    let status = "Recovery Mode (DFU)  -  Connect to host computer to restore Lucid OS";
+    let sw = ui_font::measure(status, Style::Regular);
+    cv.draw_ui(cx - sw / 2, cv.h - 62, status, fg_mid, Style::Regular);
+
+    if let Some(code) = fault_code {
+        let mut fbuf = StackBuf::<96>::new();
+        let _ = write!(fbuf, "DFU-0x01  |  {}  |  Arch: {}", code, crate::arch::ARCH_NAME);
+        let fw = ui_font::measure(fbuf.as_str(), Style::SmallBold);
+        cv.draw_ui(cx - fw / 2, cv.h - 38, fbuf.as_str(), fg_dim, Style::SmallBold);
+    } else {
+        let meta = "Lucid Recovery 0.9.9  |  USB-C DFU Standby";
+        let mw = ui_font::measure(meta, Style::SmallBold);
+        cv.draw_ui(cx - mw / 2, cv.h - 38, meta, fg_dim, Style::SmallBold);
+    }
+}
+
+/// Immediate lock-free Recovery / DFU screen (safe to call from `#[panic_handler]`).
+pub fn render_recovery_mode(fault_code: Option<&str>) {
     let Some(fb) = gfx::info() else { return };
     if fb.base_addr == 0 { return; }
     let mut cv = Canvas {
@@ -2188,55 +2273,25 @@ pub fn render_panic_screen(reason: &str, location: &str, arch_name: &str, magic:
         h: (fb.height as i32).min(MAX_H as i32),
         corners: CornerStyle::Rounded,
     };
-    // Deep obsidian-crimson backdrop (zero lock contention on WALLPAPER_CACHE/DESKTOP_CFG)
-    cv.fill_rect(0, 0, cv.w, cv.h, 0x0010_0A14);
-    cv.fill_rect_alpha(0, 0, cv.w, 6, 0x00E0_3E52, 255);
-
-    let cw = 740;
-    let ch = 360;
-    let cx = (cv.w - cw) / 2;
-    let cy = (cv.h - ch) / 2;
-
-    cv.draw_soft_shadow(cx, cy, cw, ch, true);
-    cv.fill_round_rect_alpha(cx, cy, cw, ch, 0x0018_121E, 250);
-    cv.stroke_window_border(cx, cy, cw, ch, 0x00E0_3E52);
-
-    // Header with Moon mark + Panic badge
-    draw_moon_hero(&mut cv, cx + 28, cy + 26, COL_INK);
-    cv.draw_ui(cx + 84, cy + 28, "Lucid Kernel Panic", 0x00FF_6B7A, Style::LargeBold);
-    cv.draw_ui(cx + 84, cy + 54, "Your system encountered an unrecoverable kernel error and halted safely.", COL_SECONDARY, Style::Regular);
-
-    cv.fill_rect(cx + 28, cy + 86, cw - 56, 1, COL_GLASS_BORDER);
-
-    // Diagnostics box
-    let bx = cx + 28;
-    let by = cy + 104;
-    let bw = cw - 56;
-    cv.fill_round_rect_alpha(bx, by, bw, 178, 0x0011_0D16, 255);
-    cv.stroke_window_border(bx, by, bw, 178, COL_GLASS_BORDER);
-
-    cv.draw_ui(bx + 16, by + 14, "Reason", COL_META, Style::SmallBold);
-    cv.draw_ui_clipped(bx + 16, by + 30, bx + bw - 16, reason, COL_INK, Style::Bold);
-
-    cv.draw_ui(bx + 16, by + 62, "Source Location", COL_META, Style::SmallBold);
-    cv.draw_mono_clipped(bx + 16, by + 78, bx + bw - 16, location, COL_ACCENT_CYAN);
-
-    let (free_pages, total_pages) = crate::mm::stats();
-    let ms = time::uptime_ms();
-    let mut sys_buf = StackBuf::<96>::new();
-    let _ = write!(
-        sys_buf,
-        "Arch: {}  |  Kernel: 0.9.8  |  Uptime: {}.{:03}s  |  PMM: {}/{} free",
-        arch_name, ms / 1000, ms % 1000, free_pages, total_pages
-    );
-    cv.draw_ui(bx + 16, by + 110, "System State", COL_META, Style::SmallBold);
-    cv.draw_mono_clipped(bx + 16, by + 126, bx + bw - 16, sys_buf.as_str(), COL_SECONDARY);
-
-    let mut sig_buf = StackBuf::<64>::new();
-    let _ = write!(sig_buf, "Signature: {:#018x}  |  CPU0 Halted", magic);
-    cv.draw_mono_clipped(bx + 16, by + 150, bx + bw - 16, sig_buf.as_str(), COL_META);
-
-    cv.draw_ui(cx + 28, cy + ch - 46, "Serial console log captured. Power-cycle or reset QEMU to restart.", COL_SECONDARY, Style::Regular);
-
+    draw_recovery_frame(&mut cv, 255, fault_code);
     present_frame();
+}
+
+/// Animated entry into Apple iTunes / DFU-style Recovery Mode.
+pub fn launch_recovery_mode() {
+    let Some(fb) = gfx::info() else { return };
+    if fb.base_addr == 0 { return; }
+    let cfg = config();
+    let frames = if cfg.animations { 8u32 } else { 1u32 };
+    for step in 1..=frames {
+        let t = ease_figma(step, frames);
+        let mut cv = Canvas {
+            w: (fb.width as i32).min(MAX_W as i32),
+            h: (fb.height as i32).min(MAX_H as i32),
+            corners: CornerStyle::Rounded,
+        };
+        draw_recovery_frame(&mut cv, t.min(255), None);
+        present_frame();
+        if step < frames { pace_frame(20); }
+    }
 }
