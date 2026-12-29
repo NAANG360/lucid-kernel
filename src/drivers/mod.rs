@@ -19,6 +19,7 @@ pub mod audio;
 pub mod bus;
 pub mod gpu;
 pub mod hid;
+pub mod hp_bw094au;
 pub mod irq;
 pub mod net;
 pub mod peripherals;
@@ -171,6 +172,7 @@ pub fn init_all() {
     usb::init();
     audio::init();
     power::init();
+    hp_bw094au::init();
     extra::init();
 
     let (live, total) = counts();

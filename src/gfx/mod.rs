@@ -145,6 +145,13 @@ static ACTIVE_FB: SpinLock<Option<FramebufferInfo>> = SpinLock::new(None);
 static FB_CON: SpinLock<FbConsoleState> = SpinLock::new(FbConsoleState::new());
 
 pub fn init() {
+    #[cfg(target_arch = "x86_64")]
+    if let Some(fb) = crate::arch::limine::framebuffer() {
+        register(fb);
+        clear_console();
+        return;
+    }
+
     if let Some(fb) = ramfb::try_init() {
         register(fb);
         clear_console();

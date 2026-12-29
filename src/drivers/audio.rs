@@ -106,6 +106,13 @@ pub fn play_chime() -> u64 {
     let mut st = AUDIO_STATE.lock();
     st.frames_played = st.frames_played.saturating_add(PCM_RING_SAMPLES as u64);
     st.peak_level = if st.muted { 0 } else { (st.volume_pct * 8 / 10).max(12) };
+    #[cfg(target_arch = "x86_64")]
+    if !st.muted && st.volume_pct > 0 {
+        drop(st);
+        hardware_beep(523, 55);
+        hardware_beep(659, 70);
+        return AUDIO_STATE.lock().frames_played;
+    }
     st.frames_played
 }
 
@@ -125,3 +132,61 @@ pub fn init() {
     register("snd-dummy-loopback", DriverClass::Audio, BusKind::Platform, DriverState::Live, 0, 0);
     let _ = play_chime();
 }
+
+
+/// Attach and reset a live Intel/AMD Azalia HDA PCI controller via Limine HHDM MMIO.
+/// Reads GCAP, VMIN/VMAJ, asserts GCTL.CRST to bring the link out of reset, and reads STATESTS.
+#[cfg(target_arch = "x86_64")]
+pub fn attach_hda_controller(bar0_phys: u64, controller_name: &'static str) {
+    let hhdm = crate::arch::limine::hhdm_offset();
+    if hhdm == 0 || bar0_phys == 0 {
+        return;
+    }
+    let base = (hhdm.wrapping_add(bar0_phys)) as usize;
+    unsafe {
+        let gcap = core::ptr::read_volatile((base + 0x00) as *const u16);
+        let vmin = core::ptr::read_volatile((base + 0x02) as *const u8);
+        let vmaj = core::ptr::read_volatile((base + 0x03) as *const u8);
+        // Bring HDA controller out of reset (GCTL bit 0 = CRST)
+        let gctl = core::ptr::read_volatile((base + 0x08) as *const u32);
+        core::ptr::write_volatile((base + 0x08) as *mut u32, gctl | 1);
+        for _ in 0..50_000u32 {
+            if (core::ptr::read_volatile((base + 0x08) as *const u32) & 1) != 0 {
+                break;
+            }
+            core::hint::spin_loop();
+        }
+        let statests = core::ptr::read_volatile((base + 0x0E) as *const u16);
+        let oss = (gcap >> 12) & 0x0F;
+        let iss = (gcap >> 8) & 0x0F;
+        crate::kprintln!(
+            "[PASS] HDA Audio Ctrl    : {} v{}.{} (out={} in={} codecs={:#06x})",
+            controller_name, vmaj, vmin, oss, iss, statests
+        );
+    }
+    AUDIO_STATE.lock().active_sink = 1;
+}
+
+/// Real x86_64 hardware tone generator via PIT Channel 2 (0x42/0x43/0x61).
+#[cfg(target_arch = "x86_64")]
+pub fn hardware_beep(freq_hz: u32, duration_ms: u64) {
+    if freq_hz < 20 || freq_hz > 20_000 {
+        return;
+    }
+    let div = (1_193_180u32 / freq_hz) as u16;
+    unsafe {
+        crate::arch::outb(0x43, 0xB6);
+        crate::arch::outb(0x42, (div & 0xFF) as u8);
+        crate::arch::outb(0x42, (div >> 8) as u8);
+        let tmp = crate::arch::inb(0x61);
+        crate::arch::outb(0x61, tmp | 0x03);
+    }
+    crate::time::sleep_ms(duration_ms);
+    unsafe {
+        let tmp = crate::arch::inb(0x61);
+        crate::arch::outb(0x61, tmp & !0x03);
+    }
+}
+
+#[cfg(not(target_arch = "x86_64"))]
+pub fn hardware_beep(_freq_hz: u32, _duration_ms: u64) {}

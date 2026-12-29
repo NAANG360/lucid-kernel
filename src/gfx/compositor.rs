@@ -1346,7 +1346,7 @@ fn draw_settings_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused
     cv.draw_ui_clipped(cx + 14, cy + 11, cx + cw - 12, sbuf.as_str(), FIG_INK_BLACK, Style::Bold);
     let (live_d, total_d) = drivers::counts();
     let mut dbuf = StackBuf::<80>::new();
-    let _ = write!(dbuf, "LucidOS 0.14.0 ({})  |  {} daemons  |  {} drivers ({} live)", crate::arch::ARCH_NAME, crate::gumball::services::running_count(), total_d, live_d);
+    let _ = write!(dbuf, "LucidOS 0.15.0 ({})  |  {} daemons  |  {} drivers ({} live)", crate::arch::ARCH_NAME, crate::gumball::services::running_count(), total_d, live_d);
     cv.draw_ui_clipped(cx + 14, cy + 32, cx + cw - 12, dbuf.as_str(), FIG_INK_MUTED, Style::SmallBold);
 }
 
@@ -2210,7 +2210,7 @@ fn draw_oobe_stage(cv: &mut Canvas, stage: u32, spin_step: u32) {
             let h1w = ui_font::measure(h1, Style::LargeBold);
             cv.draw_ui(cx - h1w / 2, cy - 84, h1, 0x0000_0000, Style::LargeBold);
 
-            let sub = "Running LucidOS 0.14.0  -  Your desktop. Your pace.";
+            let sub = "Running LucidOS 0.15.0  -  Your desktop. Your pace.";
             let sw = ui_font::measure(sub, Style::Regular);
             cv.draw_ui(cx - sw / 2, cy - 52, sub, 0x002E_2647, Style::Regular);
 
@@ -2655,7 +2655,7 @@ fn draw_recovery_frame(cv: &mut Canvas, fade: u32, fault_code: Option<&str>) {
         let fw = ui_font::measure(fbuf.as_str(), Style::SmallBold);
         cv.draw_ui(cx - fw / 2, cv.h - 38, fbuf.as_str(), fg_dim, Style::SmallBold);
     } else {
-        let meta = "Lucid Recovery 0.14.0  |  USB-C DFU Standby";
+        let meta = "Lucid Recovery 0.15.0  |  USB-C DFU Standby";
         let mw = ui_font::measure(meta, Style::SmallBold);
         cv.draw_ui(cx - mw / 2, cv.h - 38, meta, fg_dim, Style::SmallBold);
     }

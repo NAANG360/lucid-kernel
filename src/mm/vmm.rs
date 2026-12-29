@@ -38,6 +38,16 @@ const DESC_PXN: u64 = 1 << 53;           // Privileged Execute-Never
 const DESC_UXN: u64 = 1 << 54;           // Unprivileged Execute-Never
 const ADDR_MASK: u64 = 0x0000_ffff_ffff_f000;
 
+#[inline]
+fn entry_to_addr(entry: u64) -> usize {
+    let mut addr = entry & ADDR_MASK;
+    #[cfg(target_arch = "x86_64")]
+    if (addr & (1u64 << 47)) != 0 {
+        addr |= 0xffff_0000_0000_0000;
+    }
+    addr as usize
+}
+
 impl AddressSpace {
     /// Allocate a fresh, zeroed 4 KB root page table from the PMM.
     pub fn new() -> Option<Self> {
@@ -105,7 +115,7 @@ impl AddressSpace {
         if (entry & DESC_VALID) == 0 {
             return None;
         }
-        Some(((entry & ADDR_MASK) as usize) | (va & 0xfff))
+        Some(entry_to_addr(entry) | (va & 0xfff))
     }
 
     fn next_existing(table_phys: usize, idx: usize) -> Option<usize> {
@@ -114,14 +124,14 @@ impl AddressSpace {
         if (entry & DESC_VALID) == 0 {
             None
         } else {
-            Some((entry & ADDR_MASK) as usize)
+            Some(entry_to_addr(entry))
         }
     }
 
     fn next_or_alloc(table_phys: usize, idx: usize) -> Result<usize, &'static str> {
         let table = unsafe { core::slice::from_raw_parts_mut(table_phys as *mut u64, PAGE_SIZE / 8) };
         if (table[idx] & DESC_VALID) != 0 {
-            return Ok((table[idx] & ADDR_MASK) as usize);
+            return Ok(entry_to_addr(table[idx]));
         }
         let next = alloc_page().ok_or("VMM out of page table frames")?;
         table[idx] = (next as u64 & ADDR_MASK) | DESC_VALID | DESC_TABLE_OR_PAGE;

@@ -21,7 +21,7 @@ pub fn init() {
     {
         register("x86-lapic", DriverClass::Interrupt, BusKind::Mmio, DriverState::Live, 0xfee0_0000, 0);
         register("x86-ioapic", DriverClass::Interrupt, BusKind::Mmio, DriverState::Standby, 0xfec0_0000, 0);
-        register("cmos-rtc", DriverClass::ClockRtc, BusKind::PortIo, DriverState::Standby, 0x70, 8);
+        register("cmos-rtc", DriverClass::ClockRtc, BusKind::PortIo, DriverState::Live, 0x70, 8);
     }
 }
 
@@ -32,7 +32,11 @@ pub fn rtc_unix_secs() -> u64 {
         core::ptr::read_volatile(PL031_BASE as *const u32) as u64
     }
 
-    #[cfg(not(target_arch = "aarch64"))]
+    #[cfg(target_arch = "x86_64")]
+    {
+        cmos_rtc_unix_secs()
+    }
+    #[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
     {
         0
     }
@@ -54,4 +58,56 @@ pub fn unix_to_utc(secs: u64) -> (u32, u32, u32, u32, u32, u32) {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = if m <= 2 { y + 1 } else { y };
     (year as u32, m as u32, d as u32, hour, min, sec)
+}
+
+
+#[cfg(target_arch = "x86_64")]
+fn cmos_read(reg: u8) -> u8 {
+    unsafe {
+        crate::arch::outb(0x70, reg);
+        crate::arch::inb(0x71)
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+fn bcd_to_bin(v: u8) -> u8 {
+    (v & 0x0F) + ((v >> 4) * 10)
+}
+
+#[cfg(target_arch = "x86_64")]
+fn cmos_rtc_unix_secs() -> u64 {
+    let mut spins = 0u32;
+    while (cmos_read(0x0A) & 0x80) != 0 && spins < 100_000 {
+        spins += 1;
+    }
+    let reg_b = cmos_read(0x0B);
+    let mut sec = cmos_read(0x00);
+    let mut min = cmos_read(0x02);
+    let mut hour = cmos_read(0x04);
+    let mut day = cmos_read(0x07);
+    let mut month = cmos_read(0x08);
+    let mut year = cmos_read(0x09);
+    if (reg_b & 0x04) == 0 {
+        sec = bcd_to_bin(sec);
+        min = bcd_to_bin(min);
+        hour = bcd_to_bin(hour & 0x7F) | (hour & 0x80);
+        day = bcd_to_bin(day);
+        month = bcd_to_bin(month);
+        year = bcd_to_bin(year);
+    }
+    if (reg_b & 0x02) == 0 && (hour & 0x80) != 0 {
+        hour = ((hour & 0x7F) + 12) % 24;
+    }
+    let full_year = 2000u64 + (year as u64);
+    let m = (month as u64).clamp(1, 12);
+    let d = (day as u64).clamp(1, 31);
+    // Civil date to Unix epoch days
+    let y = if m <= 2 { full_year - 1 } else { full_year };
+    let era = y / 400;
+    let yoe = y - era * 400;
+    let mp = if m > 2 { m - 3 } else { m + 9 };
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = (era * 146_097 + doe).saturating_sub(719_468);
+    days * 86_400 + (hour as u64) * 3600 + (min as u64) * 60 + (sec as u64)
 }
