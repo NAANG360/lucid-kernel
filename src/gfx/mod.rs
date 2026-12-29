@@ -205,6 +205,42 @@ pub fn blit_buffer(src: &[u32], src_stride_px: u32) {
 }
 
 #[inline]
+
+/// Fast dirty-rectangle copy from compositor backbuffer to hardware VRAM.
+/// Used for instant, zero-lag PS/2 mouse cursor updates without copying 3.6 MB/frame.
+pub fn blit_rect(src: &[u32], src_stride_px: u32, x: i32, y: i32, w: i32, h: i32) {
+    let Some(fb) = info() else { return };
+    if fb.base_addr == 0 || w <= 0 || h <= 0 {
+        return;
+    }
+    let x0 = x.max(0) as usize;
+    let y0 = y.max(0) as usize;
+    let x1 = (x + w).min(fb.width as i32).min(src_stride_px as i32).max(0) as usize;
+    let y1 = (y + h).min(fb.height as i32).max(0) as usize;
+    if x1 <= x0 || y1 <= y0 {
+        return;
+    }
+    let copy_w = x1 - x0;
+    let dst_stride_u32 = (fb.pitch as usize) / 4;
+    let dst_base = fb.base_addr as *mut u32;
+    let s_stride = src_stride_px as usize;
+
+    for row in y0..y1 {
+        let src_off = row * s_stride + x0;
+        if src_off + copy_w > src.len() {
+            break;
+        }
+        unsafe {
+            core::ptr::copy_nonoverlapping(
+                src.as_ptr().add(src_off),
+                dst_base.add(row * dst_stride_u32 + x0),
+                copy_w,
+            );
+        }
+    }
+}
+
+#[inline]
 pub fn put_pixel(x: u32, y: u32, argb: u32) {
     let Some(fb) = info() else { return };
     if fb.base_addr == 0 || x >= fb.width || y >= fb.height {

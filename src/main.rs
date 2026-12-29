@@ -36,7 +36,7 @@ pub extern "C" fn _start() -> ! {
 pub extern "C" fn kmain(boot_arg: usize) -> ! {
     gfx::init();
 
-    kprintln!("Lucid Kernel 0.16.0 ({})", arch::ARCH_NAME);
+    kprintln!("Lucid Kernel 0.17.0 ({})", arch::ARCH_NAME);
 
     time::init();
     arch::report_boot_state(boot_arg);
@@ -78,6 +78,18 @@ pub extern "C" fn kmain(boot_arg: usize) -> ! {
     arch::run_el0_selftest();
 
     gumball::bootstrap_pid1();
+
+    // On x86_64 with a real UEFI GOP framebuffer, automatically play the boot
+    // animation, sound the HDA startup chime, and enter the live mouse desktop.
+    // Pressing Esc (or clicking Terminal) drops cleanly to the gumball# shell.
+    #[cfg(target_arch = "x86_64")]
+    if gfx::info().map(|f| f.base_addr != 0).unwrap_or(false) {
+        gfx::set_compositor_active(true);
+        gfx::compositor::launch_boot_animation();
+        let _ = drivers::audio::play_chime();
+        gfx::compositor::run_live_desktop();
+    }
+
     gumball::shell::run();
 }
 
@@ -94,7 +106,7 @@ fn panic(info: &PanicInfo) -> ! {
     }
 
     kprintln!("\n============================================================");
-    kprintln!("[KERNEL PANIC] Lucid Kernel 0.16.0 ({})", arch::ARCH_NAME);
+    kprintln!("[KERNEL PANIC] Lucid Kernel 0.17.0 ({})", arch::ARCH_NAME);
     kprintln!("[KERNEL PANIC] Reason   : {}", msg_buf.as_str());
     kprintln!("[KERNEL PANIC] Location : {}", loc_buf.as_str());
     kprintln!("[KERNEL PANIC] Signature: {:#018x} | CPU0 halted.", LUCID_CREATOR_MAGIC);

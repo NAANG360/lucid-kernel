@@ -170,9 +170,9 @@ pub fn init_all() {
     bluetooth::init();
     hid::init();
     usb::init();
+    hp_bw094au::init();
     audio::init();
     power::init();
-    hp_bw094au::init();
     extra::init();
 
     let (live, total) = counts();

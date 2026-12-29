@@ -109,8 +109,8 @@ pub fn play_chime() -> u64 {
     #[cfg(target_arch = "x86_64")]
     if !st.muted && st.volume_pct > 0 {
         drop(st);
-        hardware_beep(523, 55);
-        hardware_beep(659, 70);
+        hardware_beep(523, 180);
+        hardware_beep(659, 260);
         return AUDIO_STATE.lock().frames_played;
     }
     st.frames_played
@@ -435,7 +435,7 @@ pub fn hda_stream_tone(freq_hz: u32, duration_ms: u64) -> bool {
     let frames = ctx.pcm_bytes / 4; // 16-bit stereo = 4 bytes/frame
     let period = (48_000 / freq_hz).max(2) as usize;
     let half = period / 2;
-    let amp = (vol * 120).clamp(0, 12_000);
+    let amp = (vol * 240).clamp(0, 24_000);
 
     unsafe {
         for i in 0..frames {
@@ -454,7 +454,7 @@ pub fn hda_stream_tone(freq_hz: u32, duration_ms: u64) -> bool {
     }
     let osb = ctx.out_stream_base;
     drop(ctx);
-    crate::time::sleep_ms(duration_ms.min(300));
+    crate::time::sleep_ms(duration_ms.min(500));
     unsafe {
         core::ptr::write_volatile((osb + 0x00) as *mut u32, 0);
     }
