@@ -1126,7 +1126,7 @@ fn draw_settings_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused
         ("Connectivity", "Wi-Fi, Bluetooth, NFC"),
         ("Display", "1280x720 ramfb, 60 Hz"),
         ("Input", "Keyboard & VirtIO mouse"),
-        ("About Lucid", "Kernel 0.9.9, Gumball"),
+        ("About Lucid", "Kernel 0.10.0, Gumball"),
     ];
     let mut sy = y + 78;
     for (idx, (title, sub)) in cats.iter().enumerate() {
@@ -1415,7 +1415,7 @@ fn draw_notes_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     // Sidebar note cards with preview snippets
     let items = [
         ("notes.md", "Lucid OS Notes - .lbin, .llib", "Today"),
-        ("README.txt", "Welcome to Lucid OS 0.9.9", "Dec 28"),
+        ("README.txt", "Welcome to Lucid OS 0.10.0", "Dec 28"),
         ("os-release", "NAME=\"Lucid\" INIT=\"Gumball\"", "System"),
     ];
     let mut sy = y + 44;
@@ -1839,7 +1839,7 @@ fn draw_oobe_stage(cv: &mut Canvas, stage: u32, spin_step: u32) {
             let h1w = ui_font::measure(h1, Style::LargeBold);
             cv.draw_ui(cx - h1w / 2, cy - 84, h1, 0x0000_0000, Style::LargeBold);
 
-            let sub = "Running LucidOS 0.9.9  -  Your desktop. Your pace.";
+            let sub = "Running LucidOS 0.10.0  -  Your desktop. Your pace.";
             let sw = ui_font::measure(sub, Style::Regular);
             cv.draw_ui(cx - sw / 2, cy - 52, sub, 0x002E_2647, Style::Regular);
 
@@ -2258,7 +2258,7 @@ fn draw_recovery_frame(cv: &mut Canvas, fade: u32, fault_code: Option<&str>) {
         let fw = ui_font::measure(fbuf.as_str(), Style::SmallBold);
         cv.draw_ui(cx - fw / 2, cv.h - 38, fbuf.as_str(), fg_dim, Style::SmallBold);
     } else {
-        let meta = "Lucid Recovery 0.9.9  |  USB-C DFU Standby";
+        let meta = "Lucid Recovery 0.10.0  |  USB-C DFU Standby";
         let mw = ui_font::measure(meta, Style::SmallBold);
         cv.draw_ui(cx - mw / 2, cv.h - 38, meta, fg_dim, Style::SmallBold);
     }

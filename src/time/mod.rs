@@ -90,3 +90,18 @@ pub fn darwin_timebase_info() -> (u32, u32) {
     let freq = freq_hz().max(1);
     (1_000_000_000u32, freq as u32)
 }
+
+/// Sleep for `ms` milliseconds using the monotonic hardware counter.
+/// Bounded with a spin safety cap so emulators with stalled timers never hang.
+pub fn sleep_ms(ms: u64) {
+    if ms == 0 {
+        return;
+    }
+    let start = uptime_us();
+    let target = start.saturating_add(ms.saturating_mul(1_000));
+    let mut spins = 0u64;
+    while uptime_us() < target && spins < 50_000_000 {
+        core::hint::spin_loop();
+        spins += 1;
+    }
+}

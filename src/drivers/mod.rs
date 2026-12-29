@@ -25,13 +25,14 @@ pub mod peripherals;
 pub mod power;
 pub mod storage;
 pub mod bluetooth;
+pub mod extra;
 pub mod usb;
 pub mod wifi;
 
 use crate::kernel::sync::SpinLock;
 
 /// Maximum number of registered device/driver entries in the core device tree.
-pub const MAX_DEVICES: usize = 160;
+pub const MAX_DEVICES: usize = 256;
 
 /// High-level hardware subsystem class.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -170,6 +171,7 @@ pub fn init_all() {
     usb::init();
     audio::init();
     power::init();
+    extra::init();
 
     let (live, total) = counts();
     crate::kprintln!(

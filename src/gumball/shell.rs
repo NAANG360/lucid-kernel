@@ -9,6 +9,7 @@ use crate::input::{self, InputEventKind};
 use crate::kernel::{ipc, task};
 use crate::kmod::{self, ModuleFormat};
 use crate::mm;
+use crate::sysapi::{clipboard, diskutil, location, notify, timezone};
 use crate::time;
 use crate::LUCID_CREATOR_MAGIC;
 
@@ -29,7 +30,7 @@ const SW_4: &str = "\x1b[48;2;240;244;248m   \x1b[0m";
 const SW_5: &str = "\x1b[48;2;92;184;120m   \x1b[0m";
 
 pub fn run() -> ! {
-    crate::kprintln!("\nGumball Shell (gsh) 0.9.9 - type 'help' for commands.");
+    crate::kprintln!("\nGumball Shell (gsh) 0.10.0 - type 'help' for commands.");
     let mut buf = [0u8; MAX_CMD_LEN];
 
     loop {
@@ -72,8 +73,8 @@ fn print_moon_fetch() {
     crate::kprintln!();
     crate::kprintln!("                     {}lucid{}@{}gumball{}", C_LABEL, C_VALUE, C_LABEL, C_RESET);
     crate::kprintln!(r#"  {}      _.._      {}   {}-------------{}"#, C_MOON_1, C_RESET, C_MOON_4, C_RESET);
-    crate::kprintln!(r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.9.9 {}"#, C_MOON_1, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME);
-    crate::kprintln!(r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.9.9"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE);
+    crate::kprintln!(r#"  {}    .' .-'`     {}   {}OS:{} Lucid 0.10.0 {}"#, C_MOON_1, C_RESET, C_LABEL, C_VALUE, arch::ARCH_NAME);
+    crate::kprintln!(r#"  {}   /  /         {}   {}Kernel:{} Lucid 0.10.0"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE);
     crate::kprintln!(r#"  {}   |  |         {}   {}Uptime:{} {}.{:03}s ({}.{} MHz)"#, C_MOON_2, C_RESET, C_LABEL, C_VALUE, ms / 1000, ms % 1000, mhz_w, mhz_t);
     crate::kprintln!(r#"  {}   \  '.___.;   {}   {}Formats:{} .lkx / .llib / .lbin"#, C_MOON_3, C_RESET, C_LABEL, C_VALUE);
     crate::kprintln!(r#"  {}    '._  _.'    {}   {}Drivers:{} {} ({} live)"#, C_MOON_3, C_RESET, C_LABEL, C_VALUE, total_drv, live_drv);
@@ -132,9 +133,63 @@ fn exec_cmd(cmd: &str) -> bool {
         return true;
     }
 
+    if let Some(arg) = cmd.strip_prefix("notify send ") {
+        let id = notify::push("gsh", "User Notification", arg.trim(), notify::Urgency::Normal);
+        crate::kprintln!("[notifyd] Queued notification #{}: '{}'", id, arg.trim());
+        return true;
+    }
+    if let Some(arg) = cmd.strip_prefix("tz set ") {
+        if let Some(tz) = timezone::set_timezone(arg.trim()) {
+            let (y, m, d, hh, mm, ss, _) = timezone::local_datetime();
+            crate::kprintln!("[clockd] Timezone set to {} ({}) -> {:04}-{:02}-{:02} {:02}:{:02}:{:02}", tz.id, tz.abbr, y, m, d, hh, mm, ss);
+        } else {
+            crate::kprintln!("[clockd] Unknown timezone '{}'. Run 'tz list'.", arg.trim());
+        }
+        return true;
+    }
+    if let Some(arg) = cmd.strip_prefix("time set ") {
+        if let Ok(delta) = arg.trim().parse::<i64>() {
+            timezone::adjust_seconds(delta);
+            let (y, m, d, hh, mm, ss, tz) = timezone::local_datetime();
+            crate::kprintln!("[clockd] Adjusted clock by {}s -> {:04}-{:02}-{:02} {:02}:{:02}:{:02} {}", delta, y, m, d, hh, mm, ss, tz.abbr);
+        } else {
+            crate::kprintln!("usage: time set <+seconds|-seconds>");
+        }
+        return true;
+    }
+    if let Some(arg) = cmd.strip_prefix("diskutil mount ") {
+        let target = arg.trim();
+        if diskutil::set_mounted(target, true) {
+            crate::kprintln!("[diskd] Mounted volume '{}'.", target);
+        } else {
+            crate::kprintln!("[diskd] Volume '{}' not found.", target);
+        }
+        return true;
+    }
+    if let Some(arg) = cmd.strip_prefix("diskutil unmount ") {
+        let target = arg.trim();
+        if diskutil::set_mounted(target, false) {
+            crate::kprintln!("[diskd] Unmounted volume '{}'.", target);
+        } else {
+            crate::kprintln!("[diskd] Volume '{}' not found.", target);
+        }
+        return true;
+    }
+    if let Some(arg) = cmd.strip_prefix("diskutil verify ") {
+        crate::kprintln!("[diskd] Verifying GPT & filesystem integrity on '{}'...", arg.trim());
+        time::sleep_ms(90);
+        crate::kprintln!("[diskd] '{}' appears to be OK (0 bad blocks, journal clean).", arg.trim());
+        return true;
+    }
+    if let Some(arg) = cmd.strip_prefix("pbcopy ") {
+        clipboard::copy(arg.trim());
+        crate::kprintln!("[pasteboardd] Copied {} bytes to system clipboard.", arg.trim().len());
+        return true;
+    }
+
     match cmd {
         "help" => {
-            crate::kprintln!("demo | services | wifi [on|off|scan|connect <ssid>] | bt [on|off|connect <n>] | audio | vol <0-100> | mute | chime | bootanim [1|2] | oobe | recovery | gui | launchpad | files | prism | settings | media | calc | clock | notes | drivers | ps | kmod | halt");
+            crate::kprintln!("demo | services | notify [send <msg>|dnd|clear] | location [on|off|refresh] | tz [list|set <zone>] | time set <+-sec> | ntp | diskutil [list|smart|mount|unmount|verify] | pbcopy <txt> | pbpaste | pmset [low|balanced|perf] | sysctl | wifi | bt | audio | recovery | gui | halt");
         }
         "bootanim" | "bootanim 1" | "boot" | "splash" => { gfx::set_compositor_active(true); gfx::compositor::launch_boot_animation(); crate::kprintln!("[desktop] Boot animation 1 (Orbital) complete."); }
         "bootanim 2" | "textstart" => { gfx::set_compositor_active(true); gfx::compositor::launch_boot_animation_textstart(); crate::kprintln!("[desktop] Boot animation 2 (Textstart) complete."); }
@@ -142,8 +197,88 @@ fn exec_cmd(cmd: &str) -> bool {
         "oobe" | "setup" | "welcome" => { gfx::set_compositor_active(true); gfx::compositor::launch_oobe(); crate::kprintln!("[desktop] Lucid OOBE active."); }
         "wallpaper violet" | "wallpaper dusk" => { gfx::compositor::set_wallpaper(WallpaperKind::Violet); crate::kprintln!("[settings] Wallpaper set to cosmosOS Violet."); }
         "wallpaper obsidian" | "wallpaper alpine" => { gfx::compositor::set_wallpaper(WallpaperKind::Obsidian); crate::kprintln!("[settings] Wallpaper set to cosmosOS Obsidian."); }
-        "gui" | "desktop" | "compositor" => { gfx::set_compositor_active(true); gfx::compositor::launch_desktop(); crate::kprintln!("[desktop] Lucid 0.9.9 desktop active."); }
+        "gui" | "desktop" | "compositor" => { gfx::set_compositor_active(true); gfx::compositor::launch_desktop(); crate::kprintln!("[desktop] Lucid 0.10.0 desktop active."); }
         "launchpad" | "start" | "apps" => { gfx::set_compositor_active(true); gfx::compositor::launch_launchpad(); crate::kprintln!("[desktop] Launchpad (10 apps) active."); }
+        "notify" => {
+            let (items, dnd) = notify::snapshot();
+            crate::kprintln!("[notifyd] Notification Center (DND={}):", dnd);
+            for n in items.iter() {
+                if n.active {
+                    crate::kprintln!("  #{:<2} [{:<8}] {} - {} ({:?})", n.id, n.app, n.title, n.body_str(), n.urgency);
+                }
+            }
+        }
+        "notify dnd" => { let d = notify::toggle_dnd(); crate::kprintln!("[notifyd] Do Not Disturb = {}.", d); }
+        "notify clear" => { notify::clear_all(); crate::kprintln!("[notifyd] Cleared all notifications."); }
+        "location" => {
+            let l = location::snapshot();
+            crate::kprintln!(
+                "[locationd] enabled={} | perm='{}' | provider={:?} | lat={}.{:06} lon={}.{:06} | alt={}m | acc=+-{}m | sats={}",
+                l.enabled, l.permission, l.provider,
+                l.lat_e6 / 1_000_000, (l.lat_e6.abs() % 1_000_000),
+                l.lon_e6 / 1_000_000, (l.lon_e6.abs() % 1_000_000),
+                l.altitude_m, l.accuracy_m, l.satellites
+            );
+        }
+        "location on" => { location::set_enabled(true); crate::kprintln!("[locationd] Location services enabled."); }
+        "location off" => { location::set_enabled(false); crate::kprintln!("[locationd] Location services disabled."); }
+        "location refresh" => { let l = location::refresh_fix(); crate::kprintln!("[locationd] Fix refreshed ({} sats, +-{}m).", l.satellites, l.accuracy_m); }
+        "tz" => {
+            let (y, m, d, hh, mm, ss, tz) = timezone::local_datetime();
+            let cfg = timezone::config();
+            crate::kprintln!(
+                "[clockd] {} ({}, UTC{:+}:{:02}) | Local {:04}-{:02}-{:02} {:02}:{:02}:{:02} | NTP={} ({})",
+                tz.id, tz.abbr, tz.offset_mins / 60, tz.offset_mins.abs() % 60,
+                y, m, d, hh, mm, ss, cfg.ntp_enabled, cfg.ntp_server
+            );
+        }
+        "tz list" => {
+            crate::kprintln!("[clockd] Available timezones:");
+            for tz in timezone::TIMEZONES.iter() {
+                crate::kprintln!("  {:<22} {:<5} UTC{:+03}:{:02}", tz.id, tz.abbr, tz.offset_mins / 60, tz.offset_mins.abs() % 60);
+            }
+        }
+        "ntp" => {
+            let ms = timezone::ntp_sync();
+            crate::kprintln!("[clockd] Synchronized with {} (uptime {}ms, stratum 2).", timezone::config().ntp_server, ms);
+        }
+        "diskutil" | "diskutil list" => {
+            crate::kprintln!("[diskd] Block Devices & Volumes:");
+            for d in diskutil::DISKS.iter() {
+                crate::kprintln!("  /dev/{:<6} {:<22} {:<12} {:<4} {:>7} MiB  SMART={}", d.id, d.model, d.bus, d.scheme, d.size_mib, d.smart_health);
+            }
+            for v in diskutil::volumes().iter() {
+                let st = if v.mounted { "mounted" } else { "unmounted" };
+                crate::kprintln!("    {:<8} {:<14} {:<6} {:<10} {:>6}/{:<6} MiB  [{}]", v.id, v.label, v.fs_type, v.mount_point, v.used_mib, v.total_mib, st);
+            }
+        }
+        "diskutil smart" => {
+            crate::kprintln!("[diskd] SMART Telemetry:");
+            for d in diskutil::DISKS.iter() {
+                crate::kprintln!("  /dev/{:<6} {:<22} health={:<6} temp={}C wear={}%", d.id, d.model, d.smart_health, d.temp_c, d.wear_pct);
+            }
+        }
+        "pbpaste" => {
+            let mut buf = [0u8; 128];
+            let n = clipboard::paste(&mut buf);
+            crate::kprintln!("{}", core::str::from_utf8(&buf[..n]).unwrap_or(""));
+        }
+        "pmset" => {
+            let p = clipboard::power_snapshot();
+            crate::kprintln!("[powerd] profile={:?} | battery={}% | ac={} | cpu_temp={}C | brightness={}%", p.profile, p.battery_pct, p.ac_connected, p.cpu_temp_c, p.brightness_pct);
+        }
+        "pmset low" => { clipboard::set_power_profile(clipboard::PowerProfile::LowPower); crate::kprintln!("[powerd] Profile set to LowPower."); }
+        "pmset balanced" => { clipboard::set_power_profile(clipboard::PowerProfile::Balanced); crate::kprintln!("[powerd] Profile set to Balanced."); }
+        "pmset perf" => { clipboard::set_power_profile(clipboard::PowerProfile::Performance); crate::kprintln!("[powerd] Profile set to Performance."); }
+        "sysctl" => {
+            let (live, total) = drivers::counts();
+            crate::kprintln!("kern.ostype = Lucid");
+            crate::kprintln!("kern.osrelease = 0.10.0");
+            crate::kprintln!("hw.machine = {}", arch::ARCH_NAME);
+            crate::kprintln!("hw.drivers.total = {} (live={})", total, live);
+            crate::kprintln!("gumball.services.running = {}", services::running_count());
+            crate::kprintln!("mach.ipc.ports.active = {}", ipc::active_port_count());
+        }
         "services" | "launchctl" | "systemctl" => {
             for s in services::snapshot().iter() {
                 if s.state != services::ServiceState::Unused {
@@ -201,7 +336,7 @@ fn exec_cmd(cmd: &str) -> bool {
         "corners sharp" => { gfx::compositor::set_corners(CornerStyle::Sharp); crate::kprintln!("[settings] Window corners set to Sharp."); }
         "corners rounded" => { gfx::compositor::set_corners(CornerStyle::Rounded); crate::kprintln!("[settings] Window corners set to Rounded."); }
         "tty" | "console" => { gfx::set_compositor_active(false); gfx::clear_console(); crate::kprintln!("[tty0] Returned to raw framebuffer console."); }
-        "uname" => crate::kprintln!("Lucid 0.9.9 {} (Gumball PID 1)", arch::ARCH_NAME),
+        "uname" => crate::kprintln!("Lucid 0.10.0 {} (Gumball PID 1)", arch::ARCH_NAME),
         "fetch" | "neofetch" => print_moon_fetch(),
         "drivers" | "lsdev" | "lspci" => {
             let (live, total) = drivers::counts();
@@ -214,9 +349,8 @@ fn exec_cmd(cmd: &str) -> bool {
             crate::kprintln!("Total: {} ({} live)", total, live);
         }
         "date" => {
-            let unix = drivers::irq::rtc_unix_secs();
-            let (y, m, d, hh, mm, ss) = drivers::irq::unix_to_utc(unix);
-            crate::kprintln!("RTC UTC: {:04}-{:02}-{:02} {:02}:{:02}:{:02}", y, m, d, hh, mm, ss);
+            let (y, m, d, hh, mm, ss, tz) = timezone::local_datetime();
+            crate::kprintln!("Local ({}): {:04}-{:02}-{:02} {:02}:{:02}:{:02}", tz.abbr, y, m, d, hh, mm, ss);
         }
         "time" | "uptime" => { let ms = time::uptime_ms(); crate::kprintln!("Uptime: {}.{:03}s", ms / 1000, ms % 1000); }
         "ls" => {

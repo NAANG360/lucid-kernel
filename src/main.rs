@@ -15,6 +15,7 @@ mod kmod;
 mod kpi;
 mod loader;
 mod mm;
+mod sysapi;
 mod time;
 
 use core::panic::PanicInfo;
@@ -35,7 +36,7 @@ pub extern "C" fn _start() -> ! {
 pub extern "C" fn kmain(boot_arg: usize) -> ! {
     gfx::init();
 
-    kprintln!("Lucid Kernel 0.9.9 ({})", arch::ARCH_NAME);
+    kprintln!("Lucid Kernel 0.10.0 ({})", arch::ARCH_NAME);
 
     time::init();
     arch::report_boot_state(boot_arg);
@@ -45,7 +46,10 @@ pub extern "C" fn kmain(boot_arg: usize) -> ! {
     fs::init();
     input::push(input::InputEventKind::PointerMove { x: 0, y: 0 });
     let _ = input::pop();
+    time::sleep_ms(120);
     drivers::init_all();
+    time::sleep_ms(120);
+    sysapi::init();
 
     let fb_drv = gfx::info().map(|f| f.driver_name).unwrap_or("none");
     kprintln!(
@@ -90,7 +94,7 @@ fn panic(info: &PanicInfo) -> ! {
     }
 
     kprintln!("\n============================================================");
-    kprintln!("[KERNEL PANIC] Lucid Kernel 0.9.9 ({})", arch::ARCH_NAME);
+    kprintln!("[KERNEL PANIC] Lucid Kernel 0.10.0 ({})", arch::ARCH_NAME);
     kprintln!("[KERNEL PANIC] Reason   : {}", msg_buf.as_str());
     kprintln!("[KERNEL PANIC] Location : {}", loc_buf.as_str());
     kprintln!("[KERNEL PANIC] Signature: {:#018x} | CPU0 halted.", LUCID_CREATOR_MAGIC);

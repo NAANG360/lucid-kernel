@@ -121,7 +121,7 @@ def send_cmd(cmd):
     proc.stdin.flush()
 
 # 1. Wait for boot + neofetch while recording continuously
-boot_ready.wait(timeout=8.0)
+boot_ready.wait(timeout=14.0)
 send_cmd("neofetch")
 t_end = time.monotonic() + 1.2
 last_ppm = None
