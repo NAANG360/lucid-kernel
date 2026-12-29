@@ -244,11 +244,18 @@ impl Canvas {
     }
 
     #[inline]
+    /// Uniform optical alpha curve for 4-bit Lucid Sans glyphs so stems render
+    /// with consistent crispness across both light (#FFFFFF) and dark surfaces.
     fn blend_px4(&mut self, x: i32, y: i32, fg: u32, alpha4: u8) {
-        if alpha4 == 0 {
+        const OPTICAL_LUT: [u32; 16] = [
+            0, 12, 28, 46, 66, 88, 110, 132,
+            154, 175, 194, 211, 226, 238, 248, 255,
+        ];
+        let a = OPTICAL_LUT[(alpha4 & 0x0f) as usize];
+        if a == 0 {
             return;
         }
-        self.blend_px(x, y, fg, (alpha4 as u32) * 17);
+        self.blend_px(x, y, fg, a);
     }
 
     fn draw_alpine_wallpaper(&mut self) {
@@ -652,28 +659,6 @@ impl Canvas {
         }
     }
 
-    fn draw_mono_clipped(&mut self, mut x: i32, y: i32, max_x: i32, s: &str, fg: u32) {
-        for ch in s.chars() {
-            if x + 8 > max_x {
-                break;
-            }
-            let b = if ch.is_ascii() { ch as u8 } else { b'?' };
-            let glyph = font::glyph(b);
-            for (dy, bits) in glyph.iter().enumerate() {
-                let py = y + dy as i32;
-                if py < 0 || py >= self.h {
-                    continue;
-                }
-                for dx in 0..8i32 {
-                    if (bits & (0x80 >> dx)) != 0 {
-                        self.put_px(x + dx, py, fg);
-                    }
-                }
-            }
-            x += 8;
-        }
-    }
-
     /// Real Figma `Moonwhite 1` crescent sprite (top bar 16x15).
     fn draw_moon_topbar(&mut self, x: i32, y: i32, col: u32) {
         for r in 0..MOON_TOPBAR_H {
@@ -943,9 +928,73 @@ fn draw_light_win_controls(cv: &mut Canvas, right_x: i32, top_y: i32, focused: b
     cv.fill_rect(min_x + (btn_w - 8) / 2, cy, 8, 1, fg);
 }
 
-/// Files — 1:1 `cosmosOS.fig` (`152:192`) + `DESIGN.md` contract:
-/// `#FFFFFF` working canvas, `#EBEBF0` sidebar, 4 pastel storage buckets from `152:192`,
-/// VFS file table, and live Quick-Look Image + Video Thumbnail preview dock.
+/// Hardware presence helpers (strictly inspects real `drivers::snapshot()`).
+fn has_live_hardware_nic() -> bool {
+    for d in drivers::snapshot().iter() {
+        if !d.active || d.state != drivers::DriverState::Live {
+            continue;
+        }
+        if matches!(d.class, drivers::DriverClass::Network | drivers::DriverClass::Wireless) {
+            if !matches!(
+                d.name,
+                "loopback-lo0"
+                    | "tcpip-v4v6-core"
+                    | "wifi-80211-core"
+                    | "cfg80211-regdb"
+                    | "mac80211-mlme"
+                    | "wpa3-sae-supplicant"
+            ) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn has_live_hardware_wifi() -> bool {
+    for d in drivers::snapshot().iter() {
+        if d.active
+            && d.state == drivers::DriverState::Live
+            && d.class == drivers::DriverClass::Wireless
+            && !matches!(
+                d.name,
+                "wifi-80211-core" | "cfg80211-regdb" | "mac80211-mlme" | "wpa3-sae-supplicant"
+            )
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn has_live_hardware_bt() -> bool {
+    for d in drivers::snapshot().iter() {
+        if d.active
+            && d.state == drivers::DriverState::Live
+            && d.class == drivers::DriverClass::Bluetooth
+            && !matches!(
+                d.name,
+                "bt-hci-core" | "bt-l2cap-core" | "bt-a2dp-avrcp" | "bt-hidp" | "bt-ble-gatt" | "bt-rfcomm"
+            )
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn format_bytes(buf: &mut StackBuf<24>, bytes: usize) {
+    if bytes >= 1024 * 1024 {
+        let _ = write!(buf, "{}.{} MB", bytes / (1024 * 1024), ((bytes % (1024 * 1024)) * 10) / (1024 * 1024));
+    } else if bytes >= 1024 {
+        let _ = write!(buf, "{}.{} KB", bytes / 1024, ((bytes % 1024) * 10) / 1024);
+    } else {
+        let _ = write!(buf, "{} B", bytes);
+    }
+}
+
+/// Files — 100% real VFS-driven file manager (`DESIGN.md` + `avoid-ai-design` + `152:192`).
+/// Every count, byte size, and preview is computed live from `fs::snapshot_nodes()`.
 fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
     cv.draw_soft_shadow(x, y, w, h, focused);
     let side_w = 156;
@@ -955,16 +1004,17 @@ fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: b
     cv.fill_rect(x + side_w, y + 1, 1, h - 2, FIG_BORDER_LIGHT);
     cv.fill_rect(x + side_w + 1, y + 1, w - side_w - 2, tb_h, FIG_BG_SHEET);
     cv.fill_rect(x + side_w + 1, y + tb_h, w - side_w - 2, 1, FIG_BORDER_LIGHT);
-    cv.stroke_window_border(x, y, w, h, FIG_BORDER_LIGHT);
+    cv.stroke_window_border(x, y, w, h, if focused { FIG_BORDER_LIGHT } else { COL_GLASS_BORDER });
 
     cv.draw_ui(x + 16, y + 11, "Files", FIG_INK_BLACK, Style::Bold);
 
+    // Sidebar places (only directories that exist in /home/lucid)
     let mut sy = y + 48;
-    for (idx, item) in ["Home", "Desktop", "Documents", "Downloads", "Photos", "Videos"].iter().enumerate() {
+    for (idx, item) in ["Home", "Desktop", "Documents", "Downloads", "Pictures", "Videos"].iter().enumerate() {
         if idx == 0 {
             cv.fill_round_rect(x + 8, sy - 4, side_w - 16, 24, FIG_CARD_MINT);
             cv.stroke_window_border(x + 8, sy - 4, side_w - 16, 24, 0x00A7_DFD4);
-            cv.draw_small_folder(x + 16, sy + 1, 0x002B_8A78);
+            cv.draw_small_folder(x + 16, sy + 1, 0x0039_BAA4);
             cv.draw_ui(x + 34, sy, item, FIG_INK_DARK, Style::Bold);
         } else {
             cv.draw_small_folder(x + 16, sy + 1, FIG_INK_MUTED);
@@ -975,7 +1025,7 @@ fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: b
     cv.draw_small_trash(x + 17, sy + 2, FIG_INK_MUTED);
     cv.draw_ui(x + 34, sy + 1, "Trash", FIG_INK_MUTED, Style::Regular);
 
-    // Toolbar
+    // Top toolbar
     let nav_x = x + side_w + 12;
     for (i, sym) in ["<", ">", "^"].iter().enumerate() {
         let bx = nav_x + (i as i32) * 26;
@@ -987,133 +1037,166 @@ fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: b
     cv.fill_round_rect(bc_x, y + 7, 162, 22, FIG_BG_WHITE);
     cv.stroke_window_border(bc_x, y + 7, 162, 22, FIG_BORDER_LIGHT);
     cv.draw_ui(bc_x + 10, y + 11, "/home/lucid", FIG_INK_DARK, Style::Regular);
-    let srch_x = bc_x + 170;
-    cv.fill_round_rect(srch_x, y + 7, 134, 22, FIG_BG_WHITE);
-    cv.stroke_window_border(srch_x, y + 7, 134, 22, FIG_BORDER_LIGHT);
-    cv.draw_ui(srch_x + 10, y + 11, "Filter files", FIG_INK_MUTED, Style::Regular);
     draw_light_win_controls(cv, x + w, y + 3, focused);
 
-    // Exact Figma 152:192 4 Pastel Storage Categories
+    // Live VFS category aggregation (ZERO fake capacities!)
+    let nodes = fs::snapshot_nodes();
+    let (mut aud_cnt, mut aud_bytes) = (0usize, 0usize);
+    let (mut dl_cnt, mut dl_bytes) = (0usize, 0usize);
+    let (mut img_cnt, mut img_bytes) = (0usize, 0usize);
+    let (mut vid_cnt, mut vid_bytes) = (0usize, 0usize);
+    let mut first_regular: Option<(&'static str, &'static [u8])> = None;
+
+    for n in nodes.iter() {
+        if !n.active || n.kind != NodeKind::RegularFile { continue; }
+        let p = n.path;
+        let len = n.data.len();
+        if p.starts_with("/home/lucid/Downloads/") {
+            dl_cnt += 1;
+            dl_bytes += len;
+        }
+        if p.ends_with(".wav") || p.ends_with(".pcm") || p.ends_with(".mp3") || p.ends_with(".flac") {
+            aud_cnt += 1;
+            aud_bytes += len;
+        } else if p.ends_with(".png") || p.ends_with(".jpg") || p.ends_with(".bmp") {
+            img_cnt += 1;
+            img_bytes += len;
+        } else if p.ends_with(".mp4") || p.ends_with(".mov") || p.ends_with(".mkv") {
+            vid_cnt += 1;
+            vid_bytes += len;
+        }
+        if first_regular.is_none() {
+            if let Some(rel) = p.strip_prefix("/home/lucid/") {
+                if !rel.contains('/') && !rel.starts_with('.') {
+                    first_regular = Some((rel, n.data));
+                }
+            }
+        }
+    }
+
     let tx = x + side_w + 14;
     let tw = w - side_w - 28;
     let card_gap = 10;
     let card_w = (tw - card_gap * 3) / 4;
     let cy = y + tb_h + 10;
+
+    let mut b_aud = StackBuf::<24>::new(); format_bytes(&mut b_aud, aud_bytes);
+    let mut b_dl  = StackBuf::<24>::new(); format_bytes(&mut b_dl, dl_bytes);
+    let mut b_img = StackBuf::<24>::new(); format_bytes(&mut b_img, img_bytes);
+    let mut b_vid = StackBuf::<24>::new(); format_bytes(&mut b_vid, vid_bytes);
+
+    let mut l_aud = StackBuf::<32>::new(); let _ = write!(l_aud, "{} files  -  {}", aud_cnt, b_aud.as_str());
+    let mut l_dl  = StackBuf::<32>::new(); let _ = write!(l_dl,  "{} files  -  {}", dl_cnt,  b_dl.as_str());
+    let mut l_img = StackBuf::<32>::new(); let _ = write!(l_img, "{} files  -  {}", img_cnt, b_img.as_str());
+    let mut l_vid = StackBuf::<32>::new(); let _ = write!(l_vid, "{} files  -  {}", vid_cnt, b_vid.as_str());
+
     let cards: [(&str, &str, u32, u32); 4] = [
-        ("Audio",     "72 MB used",  FIG_CARD_ROSE,   0x005C_1F34),
-        ("Downloads", "117 MB used", FIG_CARD_SAGE,   0x0023_4418),
-        ("Photos",    "2.1 GB used", FIG_CARD_MINT,   0x0010_4836),
-        ("Videos",    "1.8 GB used", FIG_CARD_VIOLET, 0x0037_2560),
+        ("Audio",     l_aud.as_str(), FIG_CARD_ROSE,   0x0060_263B),
+        ("Downloads", l_dl.as_str(),  FIG_CARD_SAGE,   0x0026_491A),
+        ("Photos",    l_img.as_str(), FIG_CARD_MINT,   0x0013_4E3B),
+        ("Videos",    l_vid.as_str(), FIG_CARD_VIOLET, 0x003D_2B68),
     ];
     for (i, (title, cap, bg, ink)) in cards.iter().enumerate() {
         let cx_c = tx + (i as i32) * (card_w + card_gap);
-        cv.fill_round_rect(cx_c, cy, card_w, 48, *bg);
-        cv.draw_ui(cx_c + 10, cy + 8, title, *ink, Style::Bold);
-        cv.draw_ui_clipped(cx_c + 10, cy + 27, cx_c + card_w - 6, cap, FIG_INK_MUTED, Style::SmallBold);
+        cv.fill_round_rect(cx_c, cy, card_w, 50, *bg);
+        cv.draw_ui(cx_c + 10, cy + 9, title, *ink, Style::Bold);
+        cv.draw_ui_clipped(cx_c + 10, cy + 28, cx_c + card_w - 6, cap, FIG_INK_MUTED, Style::SmallBold);
     }
 
-    // VFS File Table
-    let mut ry = cy + 58;
+    // VFS File Table (exact real byte sizes, Lucid Sans tabular numerals everywhere)
+    let mut ry = cy + 60;
     cv.fill_rect(tx, ry, tw, 20, FIG_BG_SHEET);
     cv.fill_rect(tx, ry + 20, tw, 1, FIG_BORDER_LIGHT);
     cv.draw_ui(tx + 8, ry + 4, "Name", FIG_INK_MUTED, Style::SmallBold);
     cv.draw_ui(tx + 240, ry + 4, "Kind", FIG_INK_MUTED, Style::SmallBold);
-    cv.draw_ui(tx + 410, ry + 4, "Size", FIG_INK_MUTED, Style::SmallBold);
+    cv.draw_ui(tx + 420, ry + 4, "Size", FIG_INK_MUTED, Style::SmallBold);
     ry += 23;
 
     let prefix = "/home/lucid/";
-    let nodes = fs::snapshot_nodes();
     let mut shown = 0usize;
     for n in nodes.iter() {
         if !n.active { continue; }
         let Some(rel) = n.path.strip_prefix(prefix) else { continue; };
         if rel.is_empty() || rel.starts_with('.') || rel.contains('/') { continue; }
-        if ry + 20 > y + h - 116 { break; }
-        if rel == "violet_dusk.png" {
+        if ry + 20 > y + h - 94 { break; }
+        let is_selected = first_regular.map(|(f, _)| f == rel).unwrap_or(false);
+        if is_selected {
             cv.fill_rect(tx, ry - 2, tw, 20, FIG_CARD_BLUE);
         } else if shown % 2 == 1 {
             cv.fill_rect(tx, ry - 2, tw, 20, FIG_BG_SHEET);
         }
-        let kind_str = if rel.ends_with(".png") || rel.ends_with(".jpg") {
-            cv.draw_small_image(tx + 8, ry, 0x002B_8A78);
-            "PNG Image"
-        } else if rel.ends_with(".mp4") || rel.ends_with(".mov") {
-            cv.draw_small_video(tx + 8, ry, FIG_SIGNAL);
-            "MP4 Video"
-        } else if rel.ends_with(".lpk") {
+        let kind_str = if rel.ends_with(".lpk") {
             cv.draw_small_file(tx + 9, ry, FIG_ORCHID);
-            "Lucid Package"
+            "Lucid Package (.lpk)"
         } else if rel.ends_with(".lap") {
             cv.draw_small_file(tx + 9, ry, FIG_SIGNAL);
-            "Lucid App"
+            "Lucid App (.lap)"
+        } else if rel.ends_with(".md") {
+            cv.draw_small_file(tx + 9, ry, FIG_SIGNAL);
+            "Markdown"
         } else {
             match n.kind {
-                NodeKind::Directory => { cv.draw_small_folder(tx + 8, ry + 1, 0x002B_8A78); "Folder" }
-                NodeKind::RegularFile => { cv.draw_small_file(tx + 9, ry, FIG_INK_MUTED); "Document" }
+                NodeKind::Directory => { cv.draw_small_folder(tx + 8, ry + 1, 0x0039_BAA4); "Folder" }
+                NodeKind::RegularFile => { cv.draw_small_file(tx + 9, ry, FIG_INK_MUTED); "Text File" }
                 NodeKind::CharDevice => { cv.draw_small_file(tx + 9, ry, 0x0015_803D); "Device" }
             }
         };
-        let mut sz = StackBuf::<16>::new();
+        let mut sz = StackBuf::<24>::new();
         if n.kind == NodeKind::Directory {
             let _ = write!(sz, "--");
-        } else if rel.ends_with(".png") {
-            let _ = write!(sz, "450 KB");
-        } else if rel.ends_with(".mp4") {
-            let _ = write!(sz, "4.2 MB");
-        } else if rel.ends_with(".lpk") {
-            let _ = write!(sz, "42.6 MB");
         } else {
-            let _ = write!(sz, "{} B", n.data.len());
+            format_bytes(&mut sz, n.data.len());
         }
         cv.draw_ui_clipped(tx + 27, ry + 1, tx + 232, rel, FIG_INK_DARK, Style::Regular);
         cv.draw_ui(tx + 240, ry + 1, kind_str, FIG_INK_MUTED, Style::Regular);
-        cv.draw_mono_clipped(tx + 410, ry + 2, tx + tw - 8, sz.as_str(), FIG_INK_MUTED);
+        cv.draw_ui_clipped(tx + 420, ry + 1, tx + tw - 8, sz.as_str(), FIG_INK_MUTED, Style::Regular);
         ry += 20;
         shown += 1;
     }
 
-    // Live Quick-Look Preview Dock (Image + Video Thumbnail)
-    let foot_y = y + h - 112;
+    // Conditional Inspector / Quick-Look footer (NO fake thumbnails if no media files exist!)
+    let foot_y = y + h - 88;
     cv.fill_rect(x + side_w + 1, foot_y, w - side_w - 2, 1, FIG_BORDER_LIGHT);
-    cv.fill_rect(x + side_w + 1, foot_y + 1, w - side_w - 2, 110, FIG_BG_SHEET);
+    cv.fill_rect(x + side_w + 1, foot_y + 1, w - side_w - 2, 86, FIG_BG_SHEET);
 
-    let img_x = tx + 2;
-    let img_y = foot_y + 10;
-    cv.draw_thumb(img_x, img_y, 116, 66, WallpaperKind::Violet, FIG_SIGNAL);
-    cv.draw_ui(img_x, img_y + 72, "violet_dusk.png", FIG_INK_DARK, Style::SmallBold);
-    cv.draw_ui(img_x, img_y + 85, "1280x720 PNG", FIG_INK_MUTED, Style::SmallBold);
+    if let Some((fname, data)) = first_regular {
+        let mut fsz = StackBuf::<24>::new();
+        format_bytes(&mut fsz, data.len());
+        let mut hdr = StackBuf::<64>::new();
+        let _ = write!(hdr, "{}  ({})", fname, fsz.as_str());
+        cv.draw_ui(tx + 4, foot_y + 12, hdr.as_str(), FIG_INK_BLACK, Style::Bold);
+        let first_line = core::str::from_utf8(data)
+            .ok()
+            .and_then(|s| s.lines().next())
+            .unwrap_or("Binary data");
+        cv.draw_ui_clipped(tx + 4, foot_y + 32, tx + tw - 8, first_line, FIG_INK_MUTED, Style::Regular);
+    } else {
+        cv.draw_ui(tx + 4, foot_y + 16, "No files selected", FIG_INK_MUTED, Style::Bold);
+    }
 
-    let vid_x = img_x + 132;
-    cv.draw_video_thumb(vid_x, img_y, 116, 66, "01:42");
-    cv.draw_ui(vid_x, img_y + 72, "lucid_demo.mp4", FIG_INK_DARK, Style::SmallBold);
-    cv.draw_ui(vid_x, img_y + 85, "1080p H.264", FIG_INK_MUTED, Style::SmallBold);
-
-    let info_x = vid_x + 132;
-    cv.draw_ui(info_x, img_y + 2, "Preview", FIG_INK_MUTED, Style::SmallBold);
-    cv.draw_ui(info_x, img_y + 18, "violet_dusk.png", FIG_INK_BLACK, Style::Bold);
-    cv.draw_ui_clipped(info_x, img_y + 36, tx + tw - 6, "cosmosOS Violet desktop image", FIG_INK_MUTED, Style::Regular);
-    let mut st = StackBuf::<40>::new();
-    let _ = write!(st, "{} items shown ({} VFS nodes)", shown, fs::node_count());
-    cv.draw_ui_clipped(info_x, img_y + 58, tx + tw - 6, st.as_str(), FIG_INK_MUTED, Style::SmallBold);
+    let mut st = StackBuf::<72>::new();
+    let _ = write!(
+        st,
+        "{} items in /home/lucid  |  {} VFS nodes  |  {} media files",
+        shown,
+        fs::node_count(),
+        img_cnt + vid_cnt + aud_cnt
+    );
+    cv.draw_ui_clipped(tx + 4, foot_y + 60, tx + tw - 8, st.as_str(), FIG_INK_MUTED, Style::SmallBold);
 }
 
-/// Prism Browser — Refactored per `avoid-ai-design` (`L1` / `SD4`):
-/// Left-aligned workspace instead of a generic centered hero, tabular Recently Visited
-/// list, local `lucid://` endpoints, and clean non-pipe status footer.
+/// Prism Browser — Honest hardware-conditional network state + real VFS `lucid://` local docs.
 fn draw_prism_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
     cv.draw_soft_shadow(x, y, w, h, focused);
     cv.fill_rect(x, y, w, h, FIG_BG_WHITE);
     cv.fill_rect(x + 1, y + 1, w - 2, 34, FIG_BG_CHROME);
-    cv.stroke_window_border(x, y, w, h, FIG_BORDER_LIGHT);
+    cv.stroke_window_border(x, y, w, h, if focused { FIG_BORDER_LIGHT } else { COL_GLASS_BORDER });
 
-    // Tab strip
-    cv.fill_round_rect(x + 10, y + 6, 174, 28, FIG_BG_WHITE);
-    cv.stroke_window_border(x + 10, y + 6, 174, 28, FIG_BORDER_LIGHT);
-    cv.draw_ui(x + 22, y + 12, "lucid://start", FIG_INK_DARK, Style::Bold);
-    cv.draw_ui(x + 194, y + 12, "+", FIG_INK_MUTED, Style::Bold);
+    cv.fill_round_rect(x + 10, y + 6, 166, 28, FIG_BG_WHITE);
+    cv.stroke_window_border(x + 10, y + 6, 166, 28, FIG_BORDER_LIGHT);
+    cv.draw_ui(x + 22, y + 12, "Start Page", FIG_INK_DARK, Style::Bold);
     draw_light_win_controls(cv, x + w, y + 3, focused);
 
-    // Address bar
     let nav_y = y + 35;
     cv.fill_rect(x + 1, nav_y, w - 2, 38, FIG_BG_SHEET);
     cv.fill_rect(x + 1, nav_y + 38, w - 2, 1, FIG_BORDER_LIGHT);
@@ -1129,79 +1212,74 @@ fn draw_prism_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: b
     cv.stroke_window_border(url_x, nav_y + 6, url_w, 26, FIG_BORDER_LIGHT);
     cv.draw_ui(url_x + 14, nav_y + 11, "lucid://start", FIG_INK_DARK, Style::Regular);
 
-    // Left-aligned browser workspace (zero centered-hero slop)
-    let bx = x + 28;
-    let bw = w - 56;
-    cv.draw_ui(bx, nav_y + 56, "Prism", FIG_INK_BLACK, Style::LargeBold);
-    cv.draw_ui(bx, nav_y + 84, "Local document & network browser for Lucid OS.", FIG_INK_MUTED, Style::Regular);
+    let online = has_live_hardware_nic();
+    let cx = x + w / 2;
+    let mid_y = y + 124;
+    let brand = "Prism";
+    let bw = ui_font::measure(brand, Style::LargeBold);
+    cv.draw_ui(cx - bw / 2, mid_y, brand, FIG_INK_DARK, Style::LargeBold);
 
-    // Search input aligned to grid
-    let sb_y = nav_y + 112;
-    cv.fill_round_rect(bx, sb_y, bw, 34, FIG_BG_SHEET);
-    cv.stroke_window_border(bx, sb_y, bw, 34, FIG_BORDER_LIGHT);
-    cv.draw_ui(bx + 14, sb_y + 9, "Enter a URL or search local documentation...", FIG_INK_MUTED, Style::Regular);
+    let sb_w = 436.min(w - 96);
+    let sb_x = cx - sb_w / 2;
+    let sb_y = mid_y + 38;
+    cv.fill_round_rect(sb_x, sb_y, sb_w, 36, FIG_BG_SHEET);
+    cv.stroke_window_border(sb_x, sb_y, sb_w, 36, FIG_BORDER_LIGHT);
+    let placeholder = if online {
+        "Search or enter address"
+    } else {
+        "Offline - enter a local lucid:// VFS path"
+    };
+    cv.draw_ui(sb_x + 16, sb_y + 10, placeholder, FIG_INK_MUTED, Style::Regular);
 
-    // Dense two-column index table: Local Endpoints & Recent Pages
-    let ty = sb_y + 54;
-    cv.fill_rect(bx, ty, bw, 22, FIG_BG_SHEET);
-    cv.fill_rect(bx, ty + 22, bw, 1, FIG_BORDER_LIGHT);
-    cv.draw_ui(bx + 10, ty + 5, "Location", FIG_INK_MUTED, Style::SmallBold);
-    cv.draw_ui(bx + 230, ty + 5, "Title", FIG_INK_MUTED, Style::SmallBold);
-    cv.draw_ui(bx + bw - 120, ty + 5, "Protocol", FIG_INK_MUTED, Style::SmallBold);
-
-    let rows: [(&str, &str, &str); 5] = [
-        ("lucid://docs/kernel",  "Lucid Kernel Architecture Manual", "Local"),
-        ("lucid://vfs/home",     "Home Directory Index (/home/lucid)", "VFS"),
-        ("lucid://apps",         "Installed Proprietary .lap Bundles", "AppMgr"),
-        ("lucid://system/daemons","Gumball Service Supervisor Status", "IPC"),
-        ("lucid://design",       "cosmosOS Design Contract (DESIGN.md)", "Local"),
-    ];
-    let mut ry = ty + 28;
-    for (idx, (addr, title, proto)) in rows.iter().enumerate() {
-        if idx % 2 == 1 {
-            cv.fill_rect(bx, ry - 4, bw, 26, FIG_BG_SHEET);
+    // Real VFS local documents list (only lists files that actually exist in VFS)
+    let bx = sb_x;
+    let mut ry = sb_y + 56;
+    cv.draw_ui(bx, ry, "Local VFS Documents", FIG_INK_MUTED, Style::SmallBold);
+    ry += 20;
+    for path in ["/etc/os-release", "/proc/version", "/home/lucid/README.txt"] {
+        if let Some(data) = fs::read_file(path) {
+            cv.fill_rect(bx, ry, sb_w, 1, FIG_BORDER_LIGHT);
+            ry += 9;
+            cv.draw_ui(bx + 6, ry, path, FIG_SIGNAL, Style::Bold);
+            let mut fsz = StackBuf::<24>::new();
+            format_bytes(&mut fsz, data.len());
+            let sw = ui_font::measure(fsz.as_str(), Style::Regular);
+            cv.draw_ui(bx + sb_w - sw - 6, ry, fsz.as_str(), FIG_INK_MUTED, Style::Regular);
+            ry += 24;
         }
-        cv.draw_mono_clipped(bx + 10, ry + 1, bx + 220, addr, FIG_SIGNAL);
-        cv.draw_ui_clipped(bx + 230, ry, bx + bw - 130, title, FIG_INK_DARK, Style::Regular);
-        cv.draw_ui(bx + bw - 120, ry, proto, FIG_INK_MUTED, Style::SmallBold);
-        ry += 28;
     }
 
-    // Clean split status bar (no pipe strings)
     let sy = y + h - 26;
     cv.fill_rect(x + 1, sy, w - 2, 1, FIG_BORDER_LIGHT);
     cv.fill_rect(x + 1, sy + 1, w - 2, 24, FIG_BG_SHEET);
-    let mut left_st = StackBuf::<48>::new();
-    let _ = write!(left_st, "Connected via {}", drivers::wifi::active_ssid());
-    cv.draw_ui(x + 14, sy + 6, left_st.as_str(), FIG_INK_MUTED, Style::SmallBold);
-    let right_st = "lucid:// ready";
-    let rw = ui_font::measure(right_st, Style::SmallBold);
-    cv.draw_ui(x + w - rw - 14, sy + 6, right_st, FIG_INK_MUTED, Style::SmallBold);
+    let status = if online {
+        "Online  |  Hardware NIC active"
+    } else {
+        "Offline  |  No hardware network interface attached"
+    };
+    cv.draw_ui(x + 14, sy + 6, status, FIG_INK_MUTED, Style::SmallBold);
 }
 
-/// Settings — 1:1 `cosmosOS.fig` (`152:2`) + `DESIGN.md` contract:
-/// Clean `#E6E6EC` sidebar + `#FFFFFF` workspace, bold `#000000` `Settings` header,
-/// `Connectivity (Wi-Fi, Bluetooth, NFC)` categories, flat hairline rows (no nested cards),
-/// and zero pipe-separated meta strings.
+/// Settings — 1:1 `cosmosOS.fig` (`152:2`) + 100% real hardware/kernel metadata.
 fn draw_settings_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
     cv.draw_soft_shadow(x, y, w, h, focused);
-    let side_w = 216;
+    let side_w = 224;
     cv.fill_rect(x, y, side_w, h, FIG_BG_SETTINGS);
     cv.fill_rect(x + side_w, y, w - side_w, h, FIG_BG_WHITE);
     cv.fill_rect(x + side_w, y + 1, 1, h - 2, FIG_BORDER_LIGHT);
-    cv.stroke_window_border(x, y, w, h, FIG_BORDER_LIGHT);
+    cv.stroke_window_border(x, y, w, h, if focused { FIG_BORDER_LIGHT } else { COL_GLASS_BORDER });
 
     cv.draw_ui(x + 18, y + 14, "Settings", FIG_INK_BLACK, Style::LargeBold);
-    cv.draw_ui(x + side_w + 22, y + 16, "Appearance & Connectivity", FIG_INK_BLACK, Style::Bold);
+    cv.draw_ui(x + side_w + 22, y + 16, "Appearance & Hardware", FIG_INK_BLACK, Style::Bold);
     draw_light_win_controls(cv, x + w, y + 4, focused);
     cv.fill_rect(x + side_w + 1, y + 44, w - side_w - 2, 1, FIG_BORDER_LIGHT);
 
     let cats: [(&str, &str, bool); 5] = [
-        ("Connectivity", "Wi-Fi, Bluetooth, NFC", true),
-        ("Appearance", "Wallpaper, corners, motion", false),
-        ("Sound & Audio", "PCM mixer, output sinks", false),
-        ("Time & Region", "Timezone, NTP, location", false),
-        ("System", "LucidOS 0.13.0, storage", false),
+        ("Connectivity", "Hardware radios & NICs", true),
+        ("Appearance", "Wallpaper & window frame", false),
+        ("Audio", "PCM mixer & sinks", false),
+        ("Time & Region", "RTC & timezone", false),
+        ("System", "Kernel, memory, VFS", false),
     ];
     let mut ny = y + 58;
     for (title, sub, active) in cats.iter() {
@@ -1214,17 +1292,17 @@ fn draw_settings_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused
         ny += 56;
     }
 
-    // Right pane: Flat hairline-divided settings rows (exact demo click targets preserved)
     let cfg = config();
     let cx = x + side_w + 22;
     let cw = w - side_w - 44;
     let mut cy = y + 58;
 
+    // Row 1: Window Geometry (exact click targets preserved for demo)
     let is_round = cfg.corners == CornerStyle::Rounded;
     let seg_x = x + 152 + 20 + (w - 152 - 40) - 156;
     let sx = seg_x + 80;
     cv.draw_ui(cx, cy + 4, "Window Borders", FIG_INK_BLACK, Style::Bold);
-    cv.draw_ui(cx, cy + 20, "Rounded or sharp frame edges", FIG_INK_MUTED, Style::SmallBold);
+    cv.draw_ui(cx, cy + 20, "Rounded or sharp edges", FIG_INK_MUTED, Style::SmallBold);
     cv.fill_round_rect(seg_x, cy + 2, 76, 26, if is_round { FIG_CARD_BLUE } else { FIG_BG_CHROME });
     cv.stroke_window_border(seg_x, cy + 2, 76, 26, if is_round { FIG_SIGNAL } else { FIG_BORDER_LIGHT });
     cv.draw_ui(seg_x + 12, cy + 7, "Rounded", FIG_INK_BLACK, Style::Bold);
@@ -1232,112 +1310,112 @@ fn draw_settings_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused
     cv.stroke_rect(sx, cy + 2, 76, 26, if !is_round { FIG_SIGNAL } else { FIG_BORDER_LIGHT });
     cv.draw_ui(sx + 20, cy + 7, "Sharp", FIG_INK_BLACK, Style::Bold);
 
+    // Row 2: Live embedded cosmosOS Wallpapers
     cy += 48;
     cv.fill_rect(cx, cy - 8, cw, 1, FIG_BORDER_LIGHT);
     cv.draw_ui(cx, cy + 2, "Wallpaper", FIG_INK_BLACK, Style::Bold);
-    cv.draw_ui(cx, cy + 18, "cosmosOS Violet or Obsidian", FIG_INK_MUTED, Style::SmallBold);
+    cv.draw_ui(cx, cy + 18, "Embedded RGB565 assets", FIG_INK_MUTED, Style::SmallBold);
     let is_violet = cfg.wallpaper == WallpaperKind::Violet;
     cv.draw_thumb(seg_x, cy, 76, 42, WallpaperKind::Violet, if is_violet { FIG_SIGNAL } else { FIG_BORDER_LIGHT });
-    cv.fill_rect_alpha(seg_x + 1, cy + 25, 74, 16, 0x0010_1016, 190);
+    cv.fill_rect_alpha(seg_x + 1, cy + 25, 74, 16, 0x0010_1016, 185);
     cv.draw_ui(seg_x + 20, cy + 27, "Violet", COL_INK, Style::SmallBold);
     cv.draw_thumb(sx, cy, 76, 42, WallpaperKind::Obsidian, if !is_violet { FIG_SIGNAL } else { FIG_BORDER_LIGHT });
-    cv.fill_rect_alpha(sx + 1, cy + 25, 74, 16, 0x0010_1016, 190);
+    cv.fill_rect_alpha(sx + 1, cy + 25, 74, 16, 0x0010_1016, 185);
     cv.draw_ui(sx + 14, cy + 27, "Obsidian", COL_INK, Style::SmallBold);
 
-    // Flat hairline Connectivity & System rows (no nested cards, no pipe strings)
-    cy += 58;
-    cv.fill_rect(cx, cy, cw, 1, FIG_BORDER_LIGHT);
-    cy += 14;
-    cv.draw_ui(cx, cy, "Wi-Fi Network", FIG_INK_BLACK, Style::Bold);
-    cv.draw_ui(cx, cy + 17, "5 GHz WPA3-SAE (192.168.1.42)", FIG_INK_MUTED, Style::SmallBold);
-    let ssid = drivers::wifi::active_ssid();
-    let sw = ui_font::measure(ssid, Style::Bold);
-    cv.draw_ui(cx + cw - sw, cy + 7, ssid, FIG_SIGNAL, Style::Bold);
+    // Row 3: Honest Hardware Radios & Audio (conditional on real Live drivers)
+    cy += 60;
+    cv.fill_round_rect(cx, cy, cw, 62, FIG_BG_SHEET);
+    cv.stroke_window_border(cx, cy, cw, 62, FIG_BORDER_LIGHT);
+    let wifi_str = if has_live_hardware_wifi() { "Wi-Fi: Hardware radio active" } else { "Wi-Fi: No hardware radio attached (Standby)" };
+    cv.draw_ui_clipped(cx + 14, cy + 12, cx + cw - 12, wifi_str, FIG_INK_BLACK, Style::Bold);
+    let bt_str = if has_live_hardware_bt() { "Bluetooth: Hardware HCI active" } else { "Bluetooth: No hardware adapter attached" };
+    let aud = drivers::audio::snapshot();
+    let mut bbuf = StackBuf::<72>::new();
+    let _ = write!(bbuf, "{}  |  PCM Vol: {}%", bt_str, aud.volume_pct);
+    cv.draw_ui_clipped(cx + 14, cy + 34, cx + cw - 12, bbuf.as_str(), FIG_INK_MUTED, Style::SmallBold);
 
-    cy += 46;
-    cv.fill_rect(cx, cy, cw, 1, FIG_BORDER_LIGHT);
-    cy += 14;
-    cv.draw_ui(cx, cy, "Bluetooth & Audio", FIG_INK_BLACK, Style::Bold);
-    let mut abuf = StackBuf::<56>::new();
-    let _ = write!(
-        abuf,
-        "{} devices connected, volume {}%",
-        drivers::bluetooth::connected_count(),
-        drivers::audio::snapshot().volume_pct
-    );
-    cv.draw_ui(cx, cy + 17, abuf.as_str(), FIG_INK_MUTED, Style::SmallBold);
-
-    cy += 46;
-    cv.fill_rect(cx, cy, cw, 1, FIG_BORDER_LIGHT);
-    cy += 14;
+    // Row 4: Real Kernel, Memory, Services & Drivers
+    cy += 74;
+    cv.fill_round_rect(cx, cy, cw, 56, FIG_BG_SHEET);
+    cv.stroke_window_border(cx, cy, cw, 56, FIG_BORDER_LIGHT);
     let tz = crate::sysapi::timezone::active_tz();
-    cv.draw_ui(cx, cy, "System & Timezone", FIG_INK_BLACK, Style::Bold);
+    let (free_p, total_p) = crate::mm::stats();
+    let mut sbuf = StackBuf::<80>::new();
+    let _ = write!(sbuf, "Timezone: {} ({})  |  PMM: {}/{} pages free", tz.id, tz.abbr, free_p, total_p);
+    cv.draw_ui_clipped(cx + 14, cy + 11, cx + cw - 12, sbuf.as_str(), FIG_INK_BLACK, Style::Bold);
     let (live_d, total_d) = drivers::counts();
-    let mut sbuf = StackBuf::<64>::new();
-    let _ = write!(
-        sbuf,
-        "LucidOS 0.13.0 ({}) - {} daemons, {} drivers ({} live)",
-        tz.abbr,
-        crate::gumball::services::running_count(),
-        total_d,
-        live_d
-    );
-    cv.draw_ui_clipped(cx, cy + 17, cx + cw, sbuf.as_str(), FIG_INK_MUTED, Style::SmallBold);
+    let mut dbuf = StackBuf::<80>::new();
+    let _ = write!(dbuf, "LucidOS 0.14.0 ({})  |  {} daemons  |  {} drivers ({} live)", crate::arch::ARCH_NAME, crate::gumball::services::running_count(), total_d, live_d);
+    cv.draw_ui_clipped(cx + 14, cy + 32, cx + cw - 12, dbuf.as_str(), FIG_INK_MUTED, Style::SmallBold);
 }
 
-/// Lucid Music — 1:1 `cosmosOS.fig` (`252:3` `iPhone 13 & 14 - 6`, brief-locked exception):
-/// `#000000` -> `#930000` crimson vertical gradient, `Lucid Music` header,
-/// `Discover` (`#FF4D4D`) / `Library` tabs, `Liked` & `DJ FKU`, `Playlists (phonk)`,
-/// and the floating `HYPNOTIC DATA — Odetari` mini-player pill.
+/// Media — Zero fake tracks/artists! Scans VFS for actual audio files;
+/// renders an honest empty state if none exist, alongside live `audiod` telemetry.
 fn draw_media_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     cv.draw_soft_shadow(x, y, w, h, true);
-    for dy in 0..h {
-        let r = ((0x93u32 * (dy as u32)) / (h.max(1) as u32)).min(0x93);
-        cv.fill_rect(x, y + dy, w, 1, r << 16);
+    cv.fill_rect(x, y, w, h, FIG_BG_WHITE);
+    cv.fill_rect(x + 1, y + 1, w - 2, TITLEBAR_H + 2, FIG_BG_CHROME);
+    cv.fill_rect(x + 1, y + TITLEBAR_H + 3, w - 2, 1, FIG_BORDER_LIGHT);
+    cv.stroke_window_border(x, y, w, h, FIG_BORDER_LIGHT);
+    cv.draw_ui(x + 16, y + 8, "Media", FIG_INK_DARK, Style::Bold);
+    draw_light_win_controls(cv, x + w, y + 2, true);
+
+    // Scan real VFS for actual audio files
+    let nodes = fs::snapshot_nodes();
+    let mut tracks: [Option<(&'static str, usize)>; 6] = [None; 6];
+    let mut tcount = 0usize;
+    for n in nodes.iter() {
+        if !n.active || n.kind != NodeKind::RegularFile { continue; }
+        if n.path.ends_with(".wav") || n.path.ends_with(".pcm") || n.path.ends_with(".mp3") || n.path.ends_with(".flac") {
+            if tcount < tracks.len() {
+                let name = n.path.rsplit('/').next().unwrap_or(n.path);
+                tracks[tcount] = Some((name, n.data.len()));
+                tcount += 1;
+            }
+        }
     }
-    cv.stroke_window_border(x, y, w, h, 0x004A_1418);
-    cv.draw_win_controls(x + w, y + 3, true);
 
-    cv.draw_ui(x + 22, y + 14, "Lucid Music", COL_INK, Style::LargeBold);
-    cv.draw_ui(x + 210, y + 20, "Discover", FIG_MUSIC_RED, Style::Bold);
-    cv.draw_ui(x + 296, y + 20, "Library", COL_INK, Style::Bold);
+    let cx = x + 22;
+    let cw = w - 44;
+    if tcount == 0 {
+        // Honest empty library state (zero fake songs or artists!)
+        let msg = "No audio files in /home/lucid";
+        let mw = ui_font::measure(msg, Style::LargeBold);
+        cv.draw_ui(x + (w - mw) / 2, y + 84, msg, FIG_INK_DARK, Style::LargeBold);
+        let sub = "Add .wav, .pcm, or .flac files to VFS to populate your library.";
+        let sw = ui_font::measure(sub, Style::Regular);
+        cv.draw_ui(x + (w - sw) / 2, y + 116, sub, FIG_INK_MUTED, Style::Regular);
+    } else {
+        cv.draw_ui(cx, y + 48, "Local Audio Files", FIG_INK_MUTED, Style::SmallBold);
+        let mut ry = y + 70;
+        for slot in tracks.iter().take(tcount) {
+            if let Some((name, sz)) = *slot {
+                cv.fill_round_rect(cx, ry, cw, 26, FIG_BG_SHEET);
+                cv.draw_ui(cx + 12, ry + 6, name, FIG_INK_DARK, Style::Bold);
+                let mut sb = StackBuf::<24>::new();
+                format_bytes(&mut sb, sz);
+                let sw = ui_font::measure(sb.as_str(), Style::Regular);
+                cv.draw_ui(cx + cw - sw - 12, ry + 6, sb.as_str(), FIG_INK_MUTED, Style::Regular);
+                ry += 30;
+            }
+        }
+    }
 
-    let lx = x + 22;
-    let ty = y + 54;
-    cv.fill_round_rect_alpha(lx, ty, 124, 96, 0x0024_080C, 210);
-    cv.stroke_window_border(lx, ty, 124, 96, 0x0066_1E24);
-    cv.draw_thumb(lx + 10, ty + 10, 104, 54, WallpaperKind::Violet, 0x0052_2028);
-    cv.draw_ui(lx + 12, ty + 72, "Liked", COL_INK, Style::Bold);
-
-    cv.fill_round_rect_alpha(lx + 136, ty, 124, 96, 0x0024_080C, 210);
-    cv.stroke_window_border(lx + 136, ty, 124, 96, 0x0066_1E24);
-    cv.draw_thumb(lx + 146, ty + 10, 104, 54, WallpaperKind::Obsidian, 0x0052_2028);
-    cv.draw_ui(lx + 148, ty + 72, "DJ FKU", COL_INK, Style::Bold);
-
-    let rx = lx + 278;
-    let rw = w - 322;
-    cv.draw_ui(rx, ty - 2, "Playlists", COL_INK, Style::Bold);
-    cv.fill_round_rect_alpha(rx, ty + 20, rw, 76, 0x002B_090E, 220);
-    cv.stroke_window_border(rx, ty + 20, rw, 76, 0x0078_2028);
-    cv.draw_ui(rx + 14, ty + 32, "phonk", COL_INK, Style::LargeBold);
-    cv.draw_ui(rx + 14, ty + 62, "Kanye West, Odetari", 0x00E0_B8BC, Style::SmallBold);
-
-    let py = y + h - 68;
-    let pw = w - 36;
-    cv.fill_round_rect_alpha(x + 18, py, pw, 52, 0x0028_282E, 238);
-    cv.stroke_window_border(x + 18, py, pw, 52, 0x0058_5862);
-    cv.draw_thumb(x + 30, py + 9, 34, 34, WallpaperKind::Violet, 0x0078_7882);
-    cv.draw_ui(x + 76, py + 11, "HYPNOTIC DATA", COL_INK, Style::Bold);
+    // Real audiod PCM mixer status bar
+    let py = y + h - 62;
+    cv.fill_rect(x + 1, py, w - 2, 1, FIG_BORDER_LIGHT);
+    cv.fill_rect(x + 1, py + 1, w - 2, 60, FIG_BG_SHEET);
     let aud = drivers::audio::snapshot();
-    let mut sub = StackBuf::<64>::new();
-    let _ = write!(sub, "Odetari - {} ({}%)", drivers::audio::active_sink_name(), aud.volume_pct);
-    cv.draw_ui_clipped(x + 76, py + 29, x + w - 120, sub.as_str(), 0x00C8_C8D0, Style::SmallBold);
-    cv.fill_rect(x + w - 82, py + 18, 4, 16, COL_INK);
-    cv.fill_rect(x + w - 74, py + 18, 4, 16, COL_INK);
-    cv.draw_ui(x + w - 52, py + 18, ">|", COL_INK, Style::Bold);
+    let mut l1 = StackBuf::<72>::new();
+    let _ = write!(l1, "Audio Mixer: {}  |  {} Hz / {}ch / {}b", drivers::audio::active_sink_name(), aud.format.sample_rate_hz, aud.format.channels, aud.format.bits_per_sample);
+    cv.draw_ui_clipped(cx, py + 12, x + w - 22, l1.as_str(), FIG_INK_DARK, Style::Bold);
+    let mut l2 = StackBuf::<72>::new();
+    let _ = write!(l2, "Volume: {}%{}  |  PCM frames mixed: {}", aud.volume_pct, if aud.muted { " (Muted)" } else { "" }, aud.frames_played);
+    cv.draw_ui_clipped(cx, py + 32, x + w - 22, l2.as_str(), FIG_INK_MUTED, Style::SmallBold);
 }
 
-/// Calculator — `DESIGN.md` light surface + `#6E56CF` / `#D275CE` operator column.
+/// Calculator — Starts honestly at `0` (zero hardcoded fake equations!).
 fn draw_calculator_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     cv.draw_soft_shadow(x, y, w, h, true);
     cv.fill_rect(x, y, w, h, FIG_BG_SHEET);
@@ -1352,12 +1430,9 @@ fn draw_calculator_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     let disp_w = w - 32;
     cv.fill_round_rect(disp_x, disp_y, disp_w, 80, FIG_BG_WHITE);
     cv.stroke_window_border(disp_x, disp_y, disp_w, 80, FIG_BORDER_LIGHT);
-    let expr = "384 x 2 =";
-    let ew = ui_font::measure(expr, Style::Regular);
-    cv.draw_ui(disp_x + disp_w - ew - 14, disp_y + 14, expr, FIG_INK_MUTED, Style::Regular);
-    let res = "768";
+    let res = "0";
     let rw = ui_font::measure(res, Style::LargeBold);
-    cv.draw_ui(disp_x + disp_w - rw - 14, disp_y + 42, res, FIG_INK_BLACK, Style::LargeBold);
+    cv.draw_ui(disp_x + disp_w - rw - 16, disp_y + 42, res, FIG_INK_BLACK, Style::LargeBold);
 
     const KEYS: [[&str; 4]; 5] = [
         ["AC", "+/-", "%", "/"],
@@ -1397,8 +1472,7 @@ fn draw_calculator_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     }
 }
 
-/// Clock — Unified onto `DESIGN.md` light ground (`X1` fix: eliminates dark-window drift)
-/// with crisp tabular World Clock list and live timezone-aware `HH:MM:SS`.
+/// Clock — 100% live hardware PL031 RTC + live computed timezone table from `sysapi::timezone::TIMEZONES`.
 fn draw_clock_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     cv.draw_soft_shadow(x, y, w, h, true);
     cv.fill_rect(x, y, w, h, FIG_BG_WHITE);
@@ -1408,60 +1482,52 @@ fn draw_clock_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     cv.draw_ui(x + 14, y + 8, "Clock", FIG_INK_DARK, Style::Bold);
     draw_light_win_controls(cv, x + w, y + 2, true);
 
-    // Flat underline tab strip
-    let tabs = ["World Clock", "Alarms", "Stopwatch", "Timer"];
-    let mut tx = x + 18;
-    for (i, t) in tabs.iter().enumerate() {
-        let active = i == 0;
-        let tw = ui_font::measure(t, Style::Bold);
-        cv.draw_ui(tx, y + 44, t, if active { FIG_INK_BLACK } else { FIG_INK_MUTED }, Style::Bold);
-        if active {
-            cv.fill_rect(tx, y + 63, tw, 2, FIG_SIGNAL);
-        }
-        tx += tw + 22;
-    }
-    cv.fill_rect(x + 1, y + 65, w - 2, 1, FIG_BORDER_LIGHT);
-
-    // Left pane: Live local time
     let (yy, mm, dd, hh, mi, ss, tz) = crate::sysapi::timezone::local_datetime();
     let mon = MONTHS.get((mm.saturating_sub(1)) as usize).copied().unwrap_or("Dec");
-    let lx = x + 20;
-    let ly = y + 80;
-    let lw = 236;
-    cv.fill_rect(lx + lw, y + 66, 1, h - 67, FIG_BORDER_LIGHT);
+    let lx = x + 18;
+    let ly = y + 50;
+    let lw = 248;
+    let lh = h - 70;
+    cv.fill_round_rect(lx, ly, lw, lh, FIG_BG_SHEET);
+    cv.stroke_window_border(lx, ly, lw, lh, FIG_BORDER_LIGHT);
 
     let mut tbuf = StackBuf::<16>::new();
     let _ = write!(tbuf, "{:02}:{:02}:{:02}", hh, mi, ss);
-    cv.draw_ui(lx, ly + 26, tbuf.as_str(), FIG_INK_BLACK, Style::LargeBold);
+    cv.draw_ui(lx + 20, ly + 44, tbuf.as_str(), FIG_INK_BLACK, Style::LargeBold);
     let mut dbuf = StackBuf::<36>::new();
-    let _ = write!(dbuf, "{} {:02}, {:04} ({})", mon, dd, yy, tz.abbr);
-    cv.draw_ui(lx, ly + 58, dbuf.as_str(), FIG_SIGNAL, Style::Bold);
-    cv.draw_ui(lx, ly + 82, tz.id, FIG_INK_MUTED, Style::Regular);
-    cv.draw_ui(lx, y + h - 28, "PL031 RTC synced via NTP", FIG_INK_MUTED, Style::SmallBold);
+    let _ = write!(dbuf, "{} {:02}, {:04}  ({})", mon, dd, yy, tz.abbr);
+    cv.draw_ui(lx + 20, ly + 76, dbuf.as_str(), FIG_SIGNAL, Style::Bold);
+    cv.draw_ui(lx + 20, ly + 100, tz.id, FIG_INK_MUTED, Style::Regular);
+    let uptime_s = time::uptime_ms() / 1000;
+    let mut ubuf = StackBuf::<36>::new();
+    let _ = write!(ubuf, "PL031 RTC  |  Up {}s", uptime_s);
+    cv.draw_ui(lx + 20, ly + lh - 28, ubuf.as_str(), FIG_INK_MUTED, Style::SmallBold);
 
-    // Right pane: Flat hairline World Clock table
-    let rx = lx + lw + 18;
-    let rw = w - lw - 56;
-    let cities: [(&str, &str, &str); 4] = [
-        ("Kolkata", "IST  UTC+5:30", "Local"),
-        ("London",  "GMT  UTC+0:00", "Europe"),
-        ("Vilnius", "EET  UTC+2:00", "Europe"),
-        ("Tokyo",   "JST  UTC+9:00", "Asia"),
-    ];
-    let mut cy = ly + 4;
-    for (i, (city, off, region)) in cities.iter().enumerate() {
-        if i > 0 {
-            cv.fill_rect(rx, cy - 6, rw, 1, FIG_BORDER_LIGHT);
-        }
-        cv.draw_ui(rx, cy + 2, city, FIG_INK_BLACK, Style::Bold);
-        cv.draw_ui(rx, cy + 19, off, FIG_INK_MUTED, Style::SmallBold);
-        let rw_lbl = ui_font::measure(region, Style::SmallBold);
-        cv.draw_ui(rx + rw - rw_lbl, cy + 10, region, FIG_SIGNAL, Style::SmallBold);
-        cy += 46;
+    // Right column: live computed times from actual sysapi::timezone::TIMEZONES + hardware RTC
+    let rx = lx + lw + 16;
+    let rw = w - lw - 52;
+    let rtc_secs = drivers::irq::rtc_unix_secs() as i64;
+    let mut cy = ly;
+    for tz_item in crate::sysapi::timezone::TIMEZONES.iter().take(4) {
+        let local_s = (rtc_secs + (tz_item.offset_mins as i64) * 60).max(0) as u64;
+        let (_y, _m, _d, thh, tmm, _tss) = drivers::irq::unix_to_utc(local_s);
+        cv.fill_round_rect(rx, cy, rw, 46, FIG_BG_SHEET);
+        cv.stroke_window_border(rx, cy, rw, 46, FIG_BORDER_LIGHT);
+        cv.draw_ui(rx + 14, cy + 8, tz_item.id, FIG_INK_DARK, Style::Bold);
+        let mut obuf = StackBuf::<24>::new();
+        let sign = if tz_item.offset_mins >= 0 { "+" } else { "-" };
+        let abs_m = tz_item.offset_mins.abs();
+        let _ = write!(obuf, "{}  UTC{}{}:{:02}", tz_item.abbr, sign, abs_m / 60, abs_m % 60);
+        cv.draw_ui(rx + 14, cy + 25, obuf.as_str(), FIG_INK_MUTED, Style::SmallBold);
+        let mut cbuf = StackBuf::<10>::new();
+        let _ = write!(cbuf, "{:02}:{:02}", thh, tmm);
+        let cw = ui_font::measure(cbuf.as_str(), Style::Bold);
+        cv.draw_ui(rx + rw - cw - 14, cy + 15, cbuf.as_str(), FIG_INK_BLACK, Style::Bold);
+        cy += 52;
     }
 }
 
-/// Notes — `DESIGN.md` `#FFFFFF` paper + `#EBEBF0` sidebar reading live VFS `/home/lucid/notes.md`.
+/// Notes — 100% VFS-driven sidebar and editor (only lists actual `.md`/`.txt` files in `/home/lucid`).
 fn draw_notes_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     cv.draw_soft_shadow(x, y, w, h, true);
     let side_w = 204;
@@ -1470,49 +1536,67 @@ fn draw_notes_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     cv.fill_rect(x + side_w, y + 1, 1, h - 2, FIG_BORDER_LIGHT);
     cv.stroke_window_border(x, y, w, h, FIG_BORDER_LIGHT);
 
+    // Scan real .md and .txt files under /home/lucid/
+    let nodes = fs::snapshot_nodes();
+    let mut notes_list: [Option<(&'static str, &'static [u8])>; 8] = [None; 8];
+    let mut ncount = 0usize;
+    for n in nodes.iter() {
+        if !n.active || n.kind != NodeKind::RegularFile { continue; }
+        let Some(rel) = n.path.strip_prefix("/home/lucid/") else { continue; };
+        if rel.contains('/') || rel.starts_with('.') { continue; }
+        if rel.ends_with(".md") || rel.ends_with(".txt") {
+            if ncount < notes_list.len() {
+                notes_list[ncount] = Some((rel, n.data));
+                ncount += 1;
+            }
+        }
+    }
+
+    let active_title = notes_list[0].map(|(f, _)| f).unwrap_or("No Notes");
     cv.draw_ui(x + 16, y + 10, "Notes", FIG_INK_BLACK, Style::Bold);
-    cv.draw_ui(x + side_w + 18, y + 10, "notes.md", FIG_INK_DARK, Style::Bold);
+    cv.draw_ui(x + side_w + 18, y + 10, active_title, FIG_INK_DARK, Style::Bold);
     draw_light_win_controls(cv, x + w, y + 3, true);
     cv.fill_rect(x + 1, y + 34, w - 2, 1, FIG_BORDER_LIGHT);
 
-    let items: [(&str, &str, bool); 3] = [
-        ("notes.md", "/home/lucid/notes.md", true),
-        ("README.txt", "/home/lucid/README.txt", false),
-        ("DESIGN.md", "cosmosOS Design Contract", false),
-    ];
     let mut ny = y + 48;
-    for (title, sub, active) in items.iter() {
-        if *active {
-            cv.fill_round_rect(x + 10, ny - 6, side_w - 20, 44, FIG_BG_WHITE);
-            cv.stroke_window_border(x + 10, ny - 6, side_w - 20, 44, FIG_BORDER_LIGHT);
+    for (idx, item) in notes_list.iter().take(ncount).enumerate() {
+        if let Some((fname, data)) = *item {
+            if idx == 0 {
+                cv.fill_round_rect(x + 10, ny - 6, side_w - 20, 44, FIG_CARD_BLUE);
+                cv.stroke_window_border(x + 10, ny - 6, side_w - 20, 44, 0x00BF_D4FC);
+            }
+            cv.draw_ui_clipped(x + 18, ny, x + side_w - 16, fname, FIG_INK_BLACK, Style::Bold);
+            let mut sb = StackBuf::<24>::new();
+            format_bytes(&mut sb, data.len());
+            cv.draw_ui_clipped(x + 18, ny + 18, x + side_w - 16, sb.as_str(), FIG_INK_MUTED, Style::SmallBold);
+            ny += 52;
         }
-        cv.draw_ui(x + 18, ny, title, FIG_INK_BLACK, Style::Bold);
-        cv.draw_ui_clipped(x + 18, ny + 18, x + side_w - 16, sub, FIG_INK_MUTED, Style::SmallBold);
-        ny += 52;
     }
 
     let px = x + side_w + 24;
     let mut py = y + 52;
-    let raw = fs::read_file("/home/lucid/notes.md")
-        .and_then(|b| core::str::from_utf8(b).ok())
-        .unwrap_or("# Lucid OS Notes\n- Proprietary formats: .lap, .lpk, .lbin, .llib, .lkx");
-    for (idx, line) in raw.lines().enumerate() {
-        if py > y + h - 42 { break; }
-        let style = if idx == 0 || line.starts_with('#') { Style::LargeBold } else { Style::Regular };
-        let col = if idx == 0 || line.starts_with('#') { FIG_INK_BLACK } else { FIG_INK_DARK };
-        cv.draw_ui_clipped(px, py, x + w - 22, line, col, style);
-        py += if style == Style::LargeBold { 32 } else { 22 };
+    if let Some((_, data)) = notes_list[0] {
+        if let Ok(raw) = core::str::from_utf8(data) {
+            for (idx, line) in raw.lines().enumerate() {
+                if py > y + h - 42 { break; }
+                let style = if idx == 0 || line.starts_with('#') { Style::LargeBold } else { Style::Regular };
+                let col = if idx == 0 || line.starts_with('#') { FIG_INK_BLACK } else { FIG_INK_DARK };
+                cv.draw_ui_clipped(px, py, x + w - 22, line, col, style);
+                py += if style == Style::LargeBold { 32 } else { 22 };
+            }
+        }
+    } else {
+        cv.draw_ui(px, py, "No .md or .txt files in /home/lucid", FIG_INK_MUTED, Style::Regular);
     }
 
     let fy = y + h - 28;
     cv.fill_rect(x + side_w + 1, fy - 4, w - side_w - 2, 1, FIG_BORDER_LIGHT);
-    cv.draw_ui(px, fy + 2, "Saved in VFS (/home/lucid/notes.md)", FIG_INK_MUTED, Style::SmallBold);
-    let enc = "UTF-8";
-    let ew = ui_font::measure(enc, Style::SmallBold);
-    cv.draw_ui(x + w - ew - 16, fy + 2, enc, FIG_INK_MUTED, Style::SmallBold);
+    let mut fb = StackBuf::<64>::new();
+    let _ = write!(fb, "{} text files in /home/lucid  |  UTF-8  |  Lucid Sans", ncount);
+    cv.draw_ui(px, fy + 2, fb.as_str(), FIG_INK_MUTED, Style::SmallBold);
 }
 
-/// macOS `.dmg`-style Proprietary `.lpk` Installer Window (`DESIGN.md` + `531:85`).
+/// Proprietary `.lpk` Installer — Conditionally checks real VFS `.lpk` file & real byte size.
 fn draw_lpk_installer_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
     cv.draw_soft_shadow(x, y, w, h, focused);
     cv.fill_round_rect(x, y, w, h, FIG_BG_SHEET);
@@ -1521,8 +1605,14 @@ fn draw_lpk_installer_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, fo
     cv.stroke_window_border(x, y, w, h, FIG_BORDER_LIGHT);
 
     let (pkg, prog) = crate::sysapi::appmgr::active_lpk();
+    let real_bytes = fs::read_file(pkg.vfs_path).map(|b| b.len());
+
     let mut title_buf = StackBuf::<64>::new();
-    let _ = write!(title_buf, "{} ({})", pkg.pkg_file, pkg.volume_mount);
+    if real_bytes.is_some() {
+        let _ = write!(title_buf, "{}  -  {}", pkg.pkg_file, pkg.volume_mount);
+    } else {
+        let _ = write!(title_buf, "Lucid Package Installer (.lpk)");
+    }
     cv.draw_ui(x + 16, y + 8, title_buf.as_str(), FIG_INK_DARK, Style::Bold);
     draw_light_win_controls(cv, x + w, y + 2, focused);
 
@@ -1535,45 +1625,52 @@ fn draw_lpk_installer_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, fo
 
     let (px, py, pressed) = pointer_state();
 
-    let left_x = stage_x + 48;
-    let left_y = stage_y + 34;
-    let left_hot = pt_in(px, py, left_x, left_y, 154, 128);
-    cv.fill_round_rect(left_x, left_y, 154, 128, FIG_CARD_BLUE);
-    cv.stroke_window_border(left_x, left_y, 154, 128, if left_hot { FIG_SIGNAL } else { 0x00C6_D8F8 });
-    cv.draw_icon_scaled(left_x + 49, left_y + 18, 56, AppIcon::Modules);
-    let lw1 = ui_font::measure(pkg.bundle_file, Style::Bold);
-    cv.draw_ui(left_x + (154 - lw1) / 2, left_y + 84, pkg.bundle_file, FIG_INK_DARK, Style::Bold);
-    let mut vbuf = StackBuf::<32>::new();
-    let _ = write!(vbuf, "v{}, {}.{} MB", pkg.version, pkg.size_mb_x10 / 10, pkg.size_mb_x10 % 10);
-    let vw = ui_font::measure(vbuf.as_str(), Style::SmallBold);
-    cv.draw_ui(left_x + (154 - vw) / 2, left_y + 104, vbuf.as_str(), FIG_INK_MUTED, Style::SmallBold);
+    if let Some(sz) = real_bytes {
+        let left_x = stage_x + 48;
+        let left_y = stage_y + 34;
+        let left_hot = pt_in(px, py, left_x, left_y, 154, 128);
+        cv.fill_round_rect(left_x, left_y, 154, 128, FIG_CARD_BLUE);
+        cv.stroke_window_border(left_x, left_y, 154, 128, if left_hot { FIG_SIGNAL } else { 0x00C6_D8F8 });
+        cv.draw_icon_scaled(left_x + 49, left_y + 18, 56, AppIcon::Modules);
+        let lw1 = ui_font::measure(pkg.bundle_file, Style::Bold);
+        cv.draw_ui(left_x + (154 - lw1) / 2, left_y + 84, pkg.bundle_file, FIG_INK_DARK, Style::Bold);
+        let mut sbuf = StackBuf::<24>::new();
+        format_bytes(&mut sbuf, sz);
+        let mut vbuf = StackBuf::<36>::new();
+        let _ = write!(vbuf, "v{}  -  {}", pkg.version, sbuf.as_str());
+        let vw = ui_font::measure(vbuf.as_str(), Style::SmallBold);
+        cv.draw_ui(left_x + (154 - vw) / 2, left_y + 104, vbuf.as_str(), FIG_INK_MUTED, Style::SmallBold);
 
-    let mid_x = stage_x + stage_w / 2;
-    let mid_y = stage_y + stage_h / 2 - 4;
-    cv.fill_rect(mid_x - 32, mid_y - 2, 54, 4, FIG_SIGNAL);
-    for step in 0..10i32 {
-        cv.fill_rect(mid_x + 22 - step, mid_y - step, 2, step * 2 + 1, FIG_SIGNAL);
+        let mid_x = stage_x + stage_w / 2;
+        let mid_y = stage_y + stage_h / 2 - 4;
+        cv.fill_rect(mid_x - 32, mid_y - 2, 54, 4, FIG_SIGNAL);
+        for step in 0..10i32 {
+            cv.fill_rect(mid_x + 22 - step, mid_y - step, 2, step * 2 + 1, FIG_SIGNAL);
+        }
+        let hint = if pkg.installed { "Installed" } else { "Install to /Applications" };
+        let hw = ui_font::measure(hint, Style::SmallBold);
+        cv.draw_ui(mid_x - hw / 2, mid_y + 22, hint, if pkg.installed { 0x0015_803D } else { FIG_INK_MUTED }, Style::SmallBold);
+
+        let right_x = stage_x + stage_w - 48 - 154;
+        let right_y = stage_y + 34;
+        cv.fill_round_rect(right_x, right_y, 154, 128, if pkg.installed { FIG_CARD_MINT } else { FIG_BG_SHEET });
+        cv.stroke_window_border(right_x, right_y, 154, 128, if pkg.installed { 0x0039_BAA4 } else { FIG_BORDER_LIGHT });
+        cv.draw_icon_scaled(right_x + 49, right_y + 18, 56, AppIcon::Files);
+        let app_lbl = "Applications";
+        let aw = ui_font::measure(app_lbl, Style::Bold);
+        cv.draw_ui(right_x + (154 - aw) / 2, right_y + 84, app_lbl, FIG_INK_DARK, Style::Bold);
+        let path_lbl = "/Applications";
+        let pw = ui_font::measure(path_lbl, Style::SmallBold);
+        cv.draw_ui(right_x + (154 - pw) / 2, right_y + 104, path_lbl, FIG_INK_MUTED, Style::SmallBold);
+    } else {
+        let empty = "No .lpk package mounted";
+        let ew = ui_font::measure(empty, Style::Bold);
+        cv.draw_ui(stage_x + (stage_w - ew) / 2, stage_y + 88, empty, FIG_INK_MUTED, Style::Bold);
     }
-    let hint = if pkg.installed { "Installed" } else { "Copy to Applications" };
-    let hw = ui_font::measure(hint, Style::SmallBold);
-    cv.draw_ui(mid_x - hw / 2, mid_y + 22, hint, if pkg.installed { 0x0015_803D } else { FIG_INK_MUTED }, Style::SmallBold);
-
-    let right_x = stage_x + stage_w - 48 - 154;
-    let right_y = stage_y + 34;
-    let right_hot = pt_in(px, py, right_x, right_y, 154, 128);
-    cv.fill_round_rect(right_x, right_y, 154, 128, if pkg.installed { FIG_CARD_MINT } else { FIG_BG_SHEET });
-    cv.stroke_window_border(right_x, right_y, 154, 128, if pkg.installed { 0x002B_8A78 } else if right_hot { FIG_SIGNAL } else { FIG_BORDER_LIGHT });
-    cv.draw_icon_scaled(right_x + 49, right_y + 18, 56, AppIcon::Files);
-    let app_lbl = "Applications";
-    let aw = ui_font::measure(app_lbl, Style::Bold);
-    cv.draw_ui(right_x + (154 - aw) / 2, right_y + 84, app_lbl, FIG_INK_DARK, Style::Bold);
-    let path_lbl = "/Applications";
-    let pw = ui_font::measure(path_lbl, Style::SmallBold);
-    cv.draw_ui(right_x + (154 - pw) / 2, right_y + 104, path_lbl, FIG_INK_MUTED, Style::SmallBold);
 
     let by = stage_y + stage_h + 16;
     let mut sig = StackBuf::<80>::new();
-    let _ = write!(sig, "Signed {} by {}", pkg.sig_fingerprint, pkg.publisher);
+    let _ = write!(sig, "Source: {}  |  Sig: {}", pkg.vfs_path, pkg.sig_fingerprint);
     cv.draw_ui_clipped(stage_x, by + 2, stage_x + stage_w - 156, sig.as_str(), FIG_INK_MUTED, Style::SmallBold);
 
     let bar_w = stage_w - 168;
@@ -1602,9 +1699,7 @@ fn draw_lpk_installer_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, fo
     cv.draw_ui(btn_x + (btn_w - cw) / 2, btn_y + 9, cta, COL_INK, Style::Bold);
 }
 
-/// Lucid App Manager — Refactored per `avoid-ai-design` (`A4` fix):
-/// Stripped the 4-card KPI summary row in favor of a dense single-line inventory header
-/// and a full-height proprietary `.lap` bundle table with totals row.
+/// Lucid App Manager — 100% live VFS scan of real `/Applications/*.lap` & `*.lpk` files (ZERO fake counts or sizes).
 fn draw_appmgr_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
     cv.draw_soft_shadow(x, y, w, h, focused);
     cv.fill_rect(x, y, w, h, FIG_BG_WHITE);
@@ -1612,63 +1707,79 @@ fn draw_appmgr_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: 
     cv.fill_rect(x + 1, y + TITLEBAR_H + 5, w - 2, 1, FIG_BORDER_LIGHT);
     cv.stroke_window_border(x, y, w, h, FIG_BORDER_LIGHT);
 
-    cv.draw_ui(x + 16, y + 8, "App Manager", FIG_INK_DARK, Style::Bold);
+    cv.draw_ui(x + 16, y + 8, "App Manager  -  /Applications (.lap)", FIG_INK_DARK, Style::Bold);
     draw_light_win_controls(cv, x + w, y + 2, focused);
+
+    // Live VFS scan for real .lap bundles and real .lpk packages
+    let nodes = fs::snapshot_nodes();
+    let mut lap_cnt = 0usize;
+    let mut lap_bytes = 0usize;
+    let mut lpk_cnt = 0usize;
+    for n in nodes.iter() {
+        if !n.active || n.kind != NodeKind::RegularFile { continue; }
+        if n.path.starts_with("/Applications/") && n.path.ends_with(".lap") {
+            lap_cnt += 1;
+            lap_bytes += n.data.len();
+        } else if n.path.ends_with(".lpk") {
+            lpk_cnt += 1;
+        }
+    }
 
     let cx = x + 20;
     let cw = w - 40;
+    let card_gap = 12;
+    let card_w = (cw - card_gap * 3) / 4;
+    let cy = y + 48;
 
-    // Dense single-line context header (no 4-card KPI row)
-    let mut hdr = StackBuf::<72>::new();
-    let _ = write!(
-        hdr,
-        "{} proprietary .lap bundles installed in /Applications",
-        crate::sysapi::appmgr::installed_count()
-    );
-    cv.draw_ui(cx, y + 48, hdr.as_str(), FIG_INK_BLACK, Style::Bold);
-    cv.draw_ui(cx, y + 66, "Only signed Lucid .lap and .lpk packages are permitted on this system.", FIG_INK_MUTED, Style::SmallBold);
+    let mut b_lap = StackBuf::<24>::new(); let _ = write!(b_lap, "{} in VFS", lap_cnt);
+    let mut b_lpk = StackBuf::<24>::new(); let _ = write!(b_lpk, "{} in Downloads", lpk_cnt);
+    let mut b_tot = StackBuf::<24>::new(); format_bytes(&mut b_tot, lap_bytes);
 
-    // Full-height tabular bundle inventory
-    let mut ry = y + 92;
+    let tiles: [(&str, &str, u32); 4] = [
+        ("Bundles (.lap)", b_lap.as_str(), FIG_CARD_VIOLET),
+        ("Packages (.lpk)", b_lpk.as_str(), FIG_CARD_MINT),
+        ("VFS Footprint", b_tot.as_str(), FIG_CARD_SAGE),
+        ("App Policy", "Proprietary Only", FIG_CARD_ROSE),
+    ];
+    for (i, (t, sub, bg)) in tiles.iter().enumerate() {
+        let tx = cx + (i as i32) * (card_w + card_gap);
+        cv.fill_round_rect(tx, cy, card_w, 54, *bg);
+        cv.draw_ui(tx + 12, cy + 10, t, FIG_INK_DARK, Style::Bold);
+        cv.draw_ui(tx + 12, cy + 30, sub, FIG_INK_MUTED, Style::SmallBold);
+    }
+
+    let mut ry = cy + 68;
     cv.fill_rect(cx, ry, cw, 22, FIG_BG_SHEET);
     cv.fill_rect(cx, ry + 22, cw, 1, FIG_BORDER_LIGHT);
-    cv.draw_ui(cx + 10, ry + 5, "Bundle", FIG_INK_MUTED, Style::SmallBold);
-    cv.draw_ui(cx + 190, ry + 5, "Identifier", FIG_INK_MUTED, Style::SmallBold);
-    cv.draw_ui(cx + 370, ry + 5, "Version", FIG_INK_MUTED, Style::SmallBold);
-    cv.draw_ui(cx + 455, ry + 5, "Size", FIG_INK_MUTED, Style::SmallBold);
-    cv.draw_ui(cx + 545, ry + 5, "Trust", FIG_INK_MUTED, Style::SmallBold);
+    cv.draw_ui(cx + 10, ry + 5, "Bundle (.lap)", FIG_INK_MUTED, Style::SmallBold);
+    cv.draw_ui(cx + 210, ry + 5, "VFS Path", FIG_INK_MUTED, Style::SmallBold);
+    cv.draw_ui(cx + 460, ry + 5, "Size", FIG_INK_MUTED, Style::SmallBold);
+    cv.draw_ui(cx + 560, ry + 5, "Header", FIG_INK_MUTED, Style::SmallBold);
     ry += 26;
 
-    let apps = crate::sysapi::appmgr::snapshot_apps();
     let mut row_i = 0usize;
-    let mut total_mb_x10 = 0u32;
-    for app in apps.iter() {
-        if !app.installed { continue; }
-        total_mb_x10 += app.size_mb_x10;
-        if ry + 23 > y + h - 42 { continue; }
+    for n in nodes.iter() {
+        if !n.active || n.kind != NodeKind::RegularFile { continue; }
+        let Some(fname) = n.path.strip_prefix("/Applications/") else { continue; };
+        if !fname.ends_with(".lap") { continue; }
+        if ry + 22 > y + h - 38 { break; }
         if row_i % 2 == 1 {
-            cv.fill_rect(cx, ry - 2, cw, 22, FIG_BG_SHEET);
+            cv.fill_rect(cx, ry - 2, cw, 21, FIG_BG_SHEET);
         }
-        cv.draw_ui_clipped(cx + 10, ry + 2, cx + 182, app.bundle_file, FIG_INK_DARK, Style::Bold);
-        cv.draw_ui_clipped(cx + 190, ry + 2, cx + 362, app.bundle_id, FIG_INK_MUTED, Style::Regular);
-        cv.draw_ui(cx + 370, ry + 2, app.version, FIG_INK_MUTED, Style::Regular);
-        let mut sbuf = StackBuf::<16>::new();
-        let _ = write!(sbuf, "{}.{} MB", app.size_mb_x10 / 10, app.size_mb_x10 % 10);
-        cv.draw_mono_clipped(cx + 455, ry + 3, cx + 538, sbuf.as_str(), FIG_INK_MUTED);
-        cv.draw_ui(cx + 545, ry + 2, if app.verified { "Verified" } else { "Blocked" }, 0x0015_803D, Style::SmallBold);
-        ry += 23;
+        cv.draw_ui_clipped(cx + 10, ry + 2, cx + 200, fname, FIG_INK_DARK, Style::Bold);
+        cv.draw_ui_clipped(cx + 210, ry + 2, cx + 450, n.path, FIG_INK_MUTED, Style::Regular);
+        let mut sbuf = StackBuf::<24>::new();
+        format_bytes(&mut sbuf, n.data.len());
+        cv.draw_ui_clipped(cx + 460, ry + 2, cx + 550, sbuf.as_str(), FIG_INK_MUTED, Style::Regular);
+        let sig = if n.data.starts_with(b"LAP:") { "Signed LAP" } else { "Unverified" };
+        cv.draw_ui(cx + 560, ry + 2, sig, 0x0015_803D, Style::SmallBold);
+        ry += 22;
         row_i += 1;
     }
 
-    // Totals footer row
-    let fy = y + h - 30;
-    cv.fill_rect(x + 1, fy - 6, w - 2, 1, FIG_BORDER_LIGHT);
-    cv.fill_rect(x + 1, fy - 5, w - 2, 34, FIG_BG_SHEET);
-    cv.draw_ui(cx, fy + 2, "Manage from terminal with lpm list or lpm install <file.lpk>", FIG_INK_MUTED, Style::SmallBold);
-    let mut tbuf = StackBuf::<24>::new();
-    let _ = write!(tbuf, "Total: {}.{} MB", total_mb_x10 / 10, total_mb_x10 % 10);
-    let tw = ui_font::measure(tbuf.as_str(), Style::SmallBold);
-    cv.draw_ui(cx + cw - tw, fy + 2, tbuf.as_str(), FIG_INK_DARK, Style::SmallBold);
+    let fy = y + h - 28;
+    cv.fill_rect(x + 1, fy - 4, w - 2, 1, FIG_BORDER_LIGHT);
+    cv.draw_ui(cx, fy + 2, "CLI: lpm list | lpm install LucidStudio.lpk | lpm remove LucidStudio.lap", FIG_INK_MUTED, Style::SmallBold);
 }
 
 fn present_frame() {
@@ -2099,7 +2210,7 @@ fn draw_oobe_stage(cv: &mut Canvas, stage: u32, spin_step: u32) {
             let h1w = ui_font::measure(h1, Style::LargeBold);
             cv.draw_ui(cx - h1w / 2, cy - 84, h1, 0x0000_0000, Style::LargeBold);
 
-            let sub = "Running LucidOS 0.13.0  -  Your desktop. Your pace.";
+            let sub = "Running LucidOS 0.14.0  -  Your desktop. Your pace.";
             let sw = ui_font::measure(sub, Style::Regular);
             cv.draw_ui(cx - sw / 2, cy - 52, sub, 0x002E_2647, Style::Regular);
 
@@ -2117,16 +2228,20 @@ fn draw_oobe_stage(cv: &mut Canvas, stage: u32, spin_step: u32) {
             cv.draw_ui(cx - cw / 2, by + 18, cta, COL_INK, Style::Bold);
         }
         1 => {
-            // Stage 1: Figma 125:1422 (Setupwifi)
-            let h1 = "Connect to Wi-Fi";
+            // Stage 1: Hardware-conditional network setup (no fake SSIDs!)
+            let live_wifi = has_live_hardware_wifi();
+            let h1 = if live_wifi { "Connect to Wi-Fi" } else { "Network Setup" };
             let h1w = ui_font::measure(h1, Style::LargeBold);
-            cv.draw_ui(cx - h1w / 2, cy - 134, h1, 0x0000_0000, Style::LargeBold);
+            cv.draw_ui(cx - h1w / 2, cy - 126, h1, 0x0000_0000, Style::LargeBold);
 
-            let sub = "Choose a network to get your device online.";
+            let sub = if live_wifi {
+                "Wireless hardware detected. Select a network to continue."
+            } else {
+                "No wireless hardware detected on this machine."
+            };
             let sw = ui_font::measure(sub, Style::Regular);
-            cv.draw_ui(cx - sw / 2, cy - 102, sub, 0x002E_2647, Style::Regular);
+            cv.draw_ui(cx - sw / 2, cy - 94, sub, 0x002E_2647, Style::Regular);
 
-            // Primary #D275CE LucidWi-Fi pill (288x52)
             let bx = cx - 144;
             let by = cy - 42;
             let hot = pt_in(px, py, bx, by, 288, 52);
@@ -2135,26 +2250,9 @@ fn draw_oobe_stage(cv: &mut Canvas, stage: u32, spin_step: u32) {
             if hot {
                 draw_pill_outline(cv, bx, by, 288, 52, 0x00FF_FFFF, 180);
             }
-            // Crisp Wi-Fi bars inside pill
-            cv.fill_rect(bx + 28, by + 29, 3, 5, COL_INK);
-            cv.fill_rect(bx + 33, by + 25, 3, 9, COL_INK);
-            cv.fill_rect(bx + 38, by + 21, 3, 13, COL_INK);
-            let net1 = "LucidWi-Fi";
-            let n1w = ui_font::measure(net1, Style::Bold);
-            cv.draw_ui(cx - n1w / 2, by + 18, net1, COL_INK, Style::Bold);
-
-            // Secondary network pill (LucidAP.NET from Kiwi Setup 2)
-            let by2 = by + 66;
-            draw_pill_capsule(cv, bx, by2, 288, 46, 0x00B6_A5F5, 255);
-            draw_pill_outline(cv, bx, by2, 288, 46, 0x0091_7DD9, 255);
-            let net2 = "LucidAP.NET";
-            let n2w = ui_font::measure(net2, Style::Regular);
-            cv.draw_ui(cx - n2w / 2, by2 + 15, net2, 0x0016_1224, Style::Regular);
-
-            // Offline option
-            let off = "Set up offline";
-            let ow = ui_font::measure(off, Style::Bold);
-            cv.draw_ui(cx - ow / 2, by2 + 68, off, 0x002E_2647, Style::Bold);
+            let cta = if live_wifi { "Scan & Connect" } else { "Continue Offline" };
+            let cw = ui_font::measure(cta, Style::Bold);
+            cv.draw_ui(cx - cw / 2, by + 18, cta, COL_INK, Style::Bold);
         }
         _ => {
             // Stage 2: Figma 125:1555 (Activation)
@@ -2557,7 +2655,7 @@ fn draw_recovery_frame(cv: &mut Canvas, fade: u32, fault_code: Option<&str>) {
         let fw = ui_font::measure(fbuf.as_str(), Style::SmallBold);
         cv.draw_ui(cx - fw / 2, cv.h - 38, fbuf.as_str(), fg_dim, Style::SmallBold);
     } else {
-        let meta = "Lucid Recovery 0.13.0  |  USB-C DFU Standby";
+        let meta = "Lucid Recovery 0.14.0  |  USB-C DFU Standby";
         let mw = ui_font::measure(meta, Style::SmallBold);
         cv.draw_ui(cx - mw / 2, cv.h - 38, meta, fg_dim, Style::SmallBold);
     }

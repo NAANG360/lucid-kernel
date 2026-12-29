@@ -33,16 +33,13 @@ pub fn init() {
     register_node("/home/lucid/Downloads", NodeKind::Directory, b"");
     register_node("/home/lucid/Pictures", NodeKind::Directory, b"");
     register_node("/home/lucid/Videos", NodeKind::Directory, b"");
-    register_node("/home/lucid/violet_dusk.png", NodeKind::RegularFile, b"PNG:cosmosOS-Violet-1280x720");
-    register_node("/home/lucid/lucid_demo.mp4", NodeKind::RegularFile, b"MP4:LucidOS-Preview-01:42");
-    register_node("/home/lucid/LucidStudio.lpk", NodeKind::RegularFile, b"LPK:LUCD-PROPRIETARY-2.4.0");
     register_node("/home/lucid/Downloads/LucidStudio.lpk", NodeKind::RegularFile, b"LPK:LUCD-PROPRIETARY-2.4.0");
     register_node("/home/lucid/Downloads/CosmosCanvas.lpk", NodeKind::RegularFile, b"LPK:LUCD-PROPRIETARY-1.8.2");
     register_node("/home/lucid/.Trash", NodeKind::Directory, b"");
     register_node(
         "/home/lucid/README.txt",
         NodeKind::RegularFile,
-        b"Welcome to Lucid OS 0.13.0.\nNative frosted-glass desktop with Start popover, Files, Prism, and Settings.\n",
+        b"Welcome to Lucid OS 0.14.0.\nNative frosted-glass desktop with Start popover, Files, Prism, and Settings.\n",
     );
     register_node(
         "/home/lucid/notes.md",
@@ -60,13 +57,13 @@ pub fn init() {
     register_node(
         "/etc/os-release",
         NodeKind::RegularFile,
-        b"NAME=\"Lucid\"\nINIT=\"Gumball\"\nVERSION=\"0.13.0\"\nID=lucid\nFORMATS=\"lap,lpk,lkx,llib,lbin\"\n",
+        b"NAME=\"Lucid\"\nINIT=\"Gumball\"\nVERSION=\"0.14.0\"\nID=lucid\nFORMATS=\"lap,lpk,lkx,llib,lbin\"\n",
     );
     register_node("/etc/hostname", NodeKind::RegularFile, b"lucid\n");
     register_node(
         "/proc/version",
         NodeKind::RegularFile,
-        b"Lucid Kernel 0.13.0 (Gumball PID 1)\n",
+        b"Lucid Kernel 0.14.0 (Gumball PID 1)\n",
     );
     register_node("/dev/console", NodeKind::CharDevice, b"");
     register_node("/dev/null", NodeKind::CharDevice, b"");
