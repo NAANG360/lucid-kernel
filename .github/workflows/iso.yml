@@ -70,7 +70,7 @@ jobs:
           qemu-system-x86_64 \
             -m 512M \
             -cdrom lucid-os-0.16.0-x86_64.iso \
-            -device intel-hda -device hda-duplex \
+            -audiodev none,id=snd0 -device intel-hda -device hda-duplex,audiodev=snd0 \
             -device rtl8139 \
             -display none \
             -serial stdio \

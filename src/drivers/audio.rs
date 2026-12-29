@@ -458,7 +458,8 @@ pub fn hda_stream_tone(freq_hz: u32, duration_ms: u64) -> bool {
     unsafe {
         core::ptr::write_volatile((osb + 0x00) as *mut u32, 0);
     }
-    AUDIO_STATE.lock().frames_played = AUDIO_STATE.lock().frames_played.saturating_add(frames as u64);
+    let mut st = AUDIO_STATE.lock();
+    st.frames_played = st.frames_played.saturating_add(frames as u64);
     true
 }
 
