@@ -1,0 +1,43 @@
+name: Parse cosmosOS Figma Cache
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'design/cosmosOS.fig'
+      - 'tools/parse_fig.mjs'
+      - '.github/workflows/parse-fig.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  parse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install kiwi-schema & fzstd
+        run: npm install --no-save kiwi-schema fzstd
+
+      - name: Parse design/cosmosOS.fig
+        run: |
+          node tools/parse_fig.mjs design/cosmosOS.fig
+          ls -lh design/FIGMA_*
+
+      - name: Commit parsed Figma cache to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add design/FIGMA_CACHE.md design/FIGMA_FRAMES_SUMMARY.json design/FIGMA_APP_DETAILS.json
+          if ! git diff --cached --quiet; then
+            git commit -m "design: cache parsed cosmosOS.fig frame specs [skip ci]"
+            git push origin main
+          fi
