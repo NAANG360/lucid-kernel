@@ -226,15 +226,18 @@ pub fn mount_lpk(query: &str) -> Result<LpkPackage, &'static str> {
         return Err("Rejected: Lucid OS only mounts signed proprietary .lpk images");
     }
     let mut mgr = APP_MGR.lock();
-    for (idx, pkg) in mgr.packages.iter_mut().enumerate() {
-        if pkg.pkg_file.eq_ignore_ascii_case(query) || pkg.app_name.eq_ignore_ascii_case(query) {
-            pkg.mounted = true;
-            mgr.active_lpk = idx;
-            mgr.install_progress = if pkg.installed { 100 } else { 0 };
-            return Ok(*pkg);
-        }
-    }
-    Err("Package .lpk not found in /home/lucid/Downloads")
+    let Some(idx) = mgr
+        .packages
+        .iter()
+        .position(|p| p.pkg_file.eq_ignore_ascii_case(query) || p.app_name.eq_ignore_ascii_case(query))
+    else {
+        return Err("Package .lpk not found in /home/lucid/Downloads");
+    };
+    mgr.packages[idx].mounted = true;
+    let pkg = mgr.packages[idx];
+    mgr.active_lpk = idx;
+    mgr.install_progress = if pkg.installed { 100 } else { 0 };
+    Ok(pkg)
 }
 
 /// Verify signature and install a `.lpk` package into `/Applications/<Name>.lap`.
@@ -254,7 +257,7 @@ pub fn install_lpk(query: &str) -> Result<LapBundle, &'static str> {
     mgr.active_lpk = pidx;
     let pkg = mgr.packages[pidx];
 
-    if let Some(existing) = mgr.apps.iter().find(|a| a.installed && a.bundle_file == pkg.bundle_file) {
+    if let Some(existing) = mgr.apps.iter().find(|a| a.installed && a.bundle_file == pkg.bundle_file).copied() {
         mgr.packages[pidx].installed = true;
         mgr.install_progress = 100;
         return Ok(*existing);
