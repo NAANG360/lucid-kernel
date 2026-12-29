@@ -260,7 +260,7 @@ pub fn install_lpk(query: &str) -> Result<LapBundle, &'static str> {
     if let Some(existing) = mgr.apps.iter().find(|a| a.installed && a.bundle_file == pkg.bundle_file).copied() {
         mgr.packages[pidx].installed = true;
         mgr.install_progress = 100;
-        return Ok(*existing);
+        return Ok(existing);
     }
 
     let Some(slot) = mgr.apps.iter_mut().find(|a| !a.installed) else {
