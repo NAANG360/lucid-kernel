@@ -1252,7 +1252,7 @@ fn draw_settings_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused
     cv.stroke_window_border(cx, cy, cw, 56, FIG_BORDER_LIGHT);
     let tz = crate::sysapi::timezone::active_tz();
     let mut sbuf = StackBuf::<72>::new();
-    let _ = write!(sbuf, "Timezone: {} ({})  |  Proprietary .lap/.lpk Policy: Enforced", tz.name, tz.abbr);
+    let _ = write!(sbuf, "Timezone: {} ({})  |  Proprietary .lap/.lpk Policy: Enforced", tz.id, tz.abbr);
     cv.draw_ui_clipped(cx + 14, cy + 11, cx + cw - 12, sbuf.as_str(), FIG_INK_BLACK, Style::Bold);
     let (live_d, total_d) = drivers::counts();
     let mut dbuf = StackBuf::<72>::new();
@@ -1423,7 +1423,7 @@ fn draw_clock_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     let mut dbuf = StackBuf::<36>::new();
     let _ = write!(dbuf, "{} {:02}, {:04}  ({})", mon, dd, yy, tz.abbr);
     cv.draw_ui(lx + 24, ly + 78, dbuf.as_str(), COL_ACCENT_SOFT, Style::Bold);
-    cv.draw_ui(lx + 24, ly + 104, tz.name, COL_SECONDARY, Style::Regular);
+    cv.draw_ui(lx + 24, ly + 104, tz.id, COL_SECONDARY, Style::Regular);
     cv.draw_ui(lx + 24, ly + lh - 28, "NTP Synced  |  PL031 RTC", COL_META, Style::SmallBold);
 
     // Right column: World Clock rows
