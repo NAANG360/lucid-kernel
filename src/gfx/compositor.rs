@@ -988,6 +988,12 @@ fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: b
         } else if rel.ends_with(".mp4") || rel.ends_with(".mov") {
             cv.draw_small_video(tx + 8, ry, COL_ACCENT_CYAN);
             "MP4 Video"
+        } else if rel.ends_with(".lpk") {
+            cv.draw_small_file(tx + 9, ry, COL_ACCENT_SOFT);
+            "Lucid Package (.lpk)"
+        } else if rel.ends_with(".lap") {
+            cv.draw_small_file(tx + 9, ry, COL_ACCENT);
+            "Lucid App (.lap)"
         } else {
             match n.kind {
                 NodeKind::Directory => { cv.draw_small_folder(tx + 8, ry + 1, COL_FOLDER_ICON); "Folder" }
@@ -1002,6 +1008,8 @@ fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: b
             let _ = write!(sz, "450 KB");
         } else if rel.ends_with(".mp4") {
             let _ = write!(sz, "4.2 MB");
+        } else if rel.ends_with(".lpk") {
+            let _ = write!(sz, "42.6 MB");
         } else {
             let _ = write!(sz, "{} B", n.data.len());
         }
@@ -1126,7 +1134,7 @@ fn draw_settings_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused
         ("Connectivity", "Wi-Fi, Bluetooth, NFC"),
         ("Display", "1280x720 ramfb, 60 Hz"),
         ("Input", "Keyboard & VirtIO mouse"),
-        ("About Lucid", "Kernel 0.10.0, Gumball"),
+        ("About Lucid", "Kernel 0.11.0, Gumball"),
     ];
     let mut sy = y + 78;
     for (idx, (title, sub)) in cats.iter().enumerate() {
@@ -1415,7 +1423,7 @@ fn draw_notes_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     // Sidebar note cards with preview snippets
     let items = [
         ("notes.md", "Lucid OS Notes - .lbin, .llib", "Today"),
-        ("README.txt", "Welcome to Lucid OS 0.10.0", "Dec 28"),
+        ("README.txt", "Welcome to Lucid OS 0.11.0", "Dec 28"),
         ("os-release", "NAME=\"Lucid\" INIT=\"Gumball\"", "System"),
     ];
     let mut sy = y + 44;
@@ -1451,6 +1459,201 @@ fn draw_notes_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
 
 fn present_frame() {
     unsafe { gfx::blit_buffer(&COMPOSITOR_FB.pixels, MAX_W as u32); }
+}
+
+/// macOS `.dmg`-style Proprietary `.lpk` Installer Window (`LucidStudio.lpk` -> `/Applications`).
+fn draw_lpk_installer_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
+    cv.draw_soft_shadow(x, y, w, h, focused);
+    cv.fill_round_rect_alpha(x, y, w, h, COL_WIN_BODY, 250);
+    cv.fill_rect(x + 1, y + 1, w - 2, TITLEBAR_H + 4, COL_WIN_TITLE);
+    cv.fill_rect(x + 1, y + TITLEBAR_H + 5, w - 2, 1, COL_GLASS_BORDER);
+    cv.stroke_window_border(x, y, w, h, if focused { COL_WIN_BORDER } else { COL_GLASS_BORDER });
+
+    let (pkg, prog) = crate::sysapi::appmgr::active_lpk();
+    let mut title_buf = StackBuf::<64>::new();
+    let _ = write!(title_buf, "{}  -  Mounted at {}", pkg.pkg_file, pkg.volume_mount);
+    cv.draw_ui(x + 16, y + 8, title_buf.as_str(), COL_INK, Style::Bold);
+    cv.draw_win_controls(x + w, y + 2, focused);
+
+    // Subtle brushed installer canvas (like a macOS DMG drag-to-Applications sheet)
+    let stage_x = x + 22;
+    let stage_y = y + 48;
+    let stage_w = w - 44;
+    let stage_h = 196;
+    cv.fill_round_rect_alpha(stage_x, stage_y, stage_w, stage_h, 0x0011_1118, 240);
+    cv.stroke_window_border(stage_x, stage_y, stage_w, stage_h, COL_GLASS_BORDER);
+
+    let (px, py, pressed) = pointer_state();
+
+    // Left drop source: Proprietary .lap bundle card
+    let left_x = stage_x + 48;
+    let left_y = stage_y + 34;
+    let left_hot = pt_in(px, py, left_x, left_y, 154, 128);
+    cv.fill_round_rect_alpha(left_x, left_y, 154, 128, if left_hot { COL_ACCENT_PILL } else { COL_ROW_ALT }, 235);
+    cv.stroke_window_border(left_x, left_y, 154, 128, if left_hot { COL_ACCENT } else { COL_GLASS_BORDER });
+    cv.draw_icon_scaled(left_x + 49, left_y + 18, 56, AppIcon::Modules);
+    let lw1 = ui_font::measure(pkg.bundle_file, Style::Bold);
+    cv.draw_ui(left_x + (154 - lw1) / 2, left_y + 84, pkg.bundle_file, COL_INK, Style::Bold);
+    let mut vbuf = StackBuf::<32>::new();
+    let _ = write!(vbuf, "v{}  |  {}.{} MB", pkg.version, pkg.size_mb_x10 / 10, pkg.size_mb_x10 % 10);
+    let vw = ui_font::measure(vbuf.as_str(), Style::SmallBold);
+    cv.draw_ui(left_x + (154 - vw) / 2, left_y + 104, vbuf.as_str(), COL_SECONDARY, Style::SmallBold);
+
+    // Center: Crisp violet directional arrow (Drag to Applications)
+    let mid_x = stage_x + stage_w / 2;
+    let mid_y = stage_y + stage_h / 2 - 4;
+    cv.fill_rect(mid_x - 32, mid_y - 2, 54, 4, COL_ACCENT_SOFT);
+    for step in 0..10i32 {
+        cv.fill_rect(mid_x + 22 - step, mid_y - step, 2, step * 2 + 1, COL_ACCENT_SOFT);
+    }
+    let hint = if pkg.installed { "Installed" } else { "Drag to install" };
+    let hw = ui_font::measure(hint, Style::SmallBold);
+    cv.draw_ui(mid_x - hw / 2, mid_y + 22, hint, if pkg.installed { COL_LIVE } else { COL_META }, Style::SmallBold);
+
+    // Right drop target: /Applications folder
+    let right_x = stage_x + stage_w - 48 - 154;
+    let right_y = stage_y + 34;
+    let right_hot = pt_in(px, py, right_x, right_y, 154, 128);
+    cv.fill_round_rect_alpha(right_x, right_y, 154, 128, if right_hot || pkg.installed { COL_ACCENT_PILL } else { COL_ROW_ALT }, 235);
+    cv.stroke_window_border(right_x, right_y, 154, 128, if pkg.installed { COL_LIVE } else if right_hot { COL_ACCENT } else { COL_GLASS_BORDER });
+    cv.draw_icon_scaled(right_x + 49, right_y + 18, 56, AppIcon::Files);
+    let app_lbl = "Applications";
+    let aw = ui_font::measure(app_lbl, Style::Bold);
+    cv.draw_ui(right_x + (154 - aw) / 2, right_y + 84, app_lbl, COL_INK, Style::Bold);
+    let path_lbl = "/Applications";
+    let pw = ui_font::measure(path_lbl, Style::SmallBold);
+    cv.draw_ui(right_x + (154 - pw) / 2, right_y + 104, path_lbl, COL_SECONDARY, Style::SmallBold);
+
+    // Bottom proprietary code-signature & action bar
+    let by = stage_y + stage_h + 16;
+    let mut sig = StackBuf::<80>::new();
+    let _ = write!(sig, "Signature: {}  |  {} (Closed-Source)", pkg.sig_fingerprint, pkg.publisher);
+    cv.draw_ui_clipped(stage_x, by + 2, stage_x + stage_w - 156, sig.as_str(), COL_SECONDARY, Style::SmallBold);
+
+    // Progress bar when installing or installed
+    let bar_w = stage_w - 168;
+    cv.fill_round_rect_alpha(stage_x, by + 24, bar_w, 8, COL_GLASS_PILL, 230);
+    if prog > 0 {
+        let fw = ((bar_w as u32 * prog as u32) / 100).max(10) as i32;
+        cv.fill_round_rect_alpha(stage_x, by + 24, fw, 8, if prog >= 100 { COL_LIVE } else { COL_ACCENT }, 255);
+    }
+
+    // Install / Installed button
+    let btn_w = 148;
+    let btn_x = stage_x + stage_w - btn_w;
+    let btn_y = by + 4;
+    let btn_hot = pt_in(px, py, btn_x, btn_y, btn_w, 32);
+    let btn_bg = if pkg.installed {
+        0x001E_402B
+    } else if btn_hot && pressed {
+        0x005B_3EE0
+    } else if btn_hot {
+        0x008A_6DFF
+    } else {
+        COL_ACCENT
+    };
+    let btn_bd = if pkg.installed { COL_LIVE } else { COL_ACCENT_SOFT };
+    cv.fill_round_rect_alpha(btn_x, btn_y, btn_w, 32, btn_bg, 255);
+    cv.stroke_window_border(btn_x, btn_y, btn_w, 32, btn_bd);
+    let cta = if pkg.installed { "Installed" } else { "Install .lap" };
+    let cw = ui_font::measure(cta, Style::Bold);
+    cv.draw_ui(btn_x + (btn_w - cw) / 2, btn_y + 9, cta, COL_INK, Style::Bold);
+}
+
+/// Proprietary Lucid App Manager Window (lists installed `.lap` bundles & `.lpk` packages).
+fn draw_appmgr_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
+    cv.draw_soft_shadow(x, y, w, h, focused);
+    cv.fill_round_rect_alpha(x, y, w, h, COL_WIN_BODY, 250);
+    cv.fill_rect(x + 1, y + 1, w - 2, TITLEBAR_H + 4, COL_WIN_TITLE);
+    cv.fill_rect(x + 1, y + TITLEBAR_H + 5, w - 2, 1, COL_GLASS_BORDER);
+    cv.stroke_window_border(x, y, w, h, if focused { COL_WIN_BORDER } else { COL_GLASS_BORDER });
+
+    cv.draw_ui(x + 16, y + 8, "Lucid App Manager  -  Proprietary .lap / .lpk", COL_INK, Style::Bold);
+    cv.draw_win_controls(x + w, y + 2, focused);
+
+    let cx = x + 20;
+    let cw = w - 40;
+    let mut hdr = StackBuf::<80>::new();
+    let _ = write!(
+        hdr,
+        "{} installed .lap bundles  |  Foreign Linux/macOS apps blocked by policy",
+        crate::sysapi::appmgr::installed_count()
+    );
+    cv.draw_ui(cx, y + 46, hdr.as_str(), COL_SECONDARY, Style::Regular);
+
+    // Column headers
+    let mut ry = y + 74;
+    cv.fill_rect(cx, ry, cw, 22, COL_ROW_ALT);
+    cv.fill_rect(cx, ry + 22, cw, 1, COL_GLASS_BORDER);
+    cv.draw_ui(cx + 10, ry + 5, "Bundle (.lap)", COL_MENU_INK, Style::SmallBold);
+    cv.draw_ui(cx + 190, ry + 5, "Bundle ID", COL_MENU_INK, Style::SmallBold);
+    cv.draw_ui(cx + 370, ry + 5, "Version", COL_MENU_INK, Style::SmallBold);
+    cv.draw_ui(cx + 455, ry + 5, "Size", COL_MENU_INK, Style::SmallBold);
+    cv.draw_ui(cx + 545, ry + 5, "Signature", COL_MENU_INK, Style::SmallBold);
+    ry += 26;
+
+    let apps = crate::sysapi::appmgr::snapshot_apps();
+    let mut row_i = 0usize;
+    for app in apps.iter() {
+        if !app.installed { continue; }
+        if ry + 24 > y + h - 42 { break; }
+        if row_i % 2 == 1 {
+            cv.fill_rect(cx, ry - 2, cw, 22, COL_ROW_ALT);
+        }
+        cv.draw_ui_clipped(cx + 10, ry + 2, cx + 182, app.bundle_file, COL_INK, Style::Bold);
+        cv.draw_ui_clipped(cx + 190, ry + 2, cx + 362, app.bundle_id, COL_SECONDARY, Style::Regular);
+        cv.draw_ui(cx + 370, ry + 2, app.version, COL_META, Style::Regular);
+        let mut sbuf = StackBuf::<16>::new();
+        let _ = write!(sbuf, "{}.{} MB", app.size_mb_x10 / 10, app.size_mb_x10 % 10);
+        cv.draw_mono_clipped(cx + 455, ry + 3, cx + 538, sbuf.as_str(), COL_META);
+        cv.draw_ui(cx + 545, ry + 2, if app.verified { "Verified" } else { "Blocked" }, COL_LIVE, Style::SmallBold);
+        ry += 23;
+        row_i += 1;
+    }
+
+    let fy = y + h - 30;
+    cv.fill_rect(x + 1, fy - 6, w - 2, 1, COL_GLASS_BORDER);
+    cv.draw_ui(cx, fy + 2, "CLI: lpm list | lpm install LucidStudio.lpk | lpm remove LucidStudio.lap", COL_META, Style::SmallBold);
+}
+
+pub fn launch_lpk_installer() {
+    let Some(fb) = gfx::info() else { return };
+    if fb.base_addr == 0 { return; }
+    let cfg = config();
+    let frames = if cfg.animations { 5u32 } else { 1u32 };
+    for step in 1..=frames {
+        let t = ease_figma(step, frames);
+        let dy = (((26 * (256 - t)) >> 8) as i32);
+        let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
+        cv.draw_alpine_wallpaper();
+        draw_lpk_installer_window(&mut cv, 310, 174 + dy, 660, 322, true);
+        draw_topbar(&mut cv, "Lucid Installer", &["Package", "Verify", "Window"], 0);
+        draw_taskbar(&mut cv, Some(AppIcon::Modules), false, 0);
+        let (px, py, _) = pointer_state();
+        cv.draw_cursor(px, py);
+        present_frame();
+        if step < frames { pace_frame(14); }
+    }
+}
+
+pub fn launch_app_manager() {
+    let Some(fb) = gfx::info() else { return };
+    if fb.base_addr == 0 { return; }
+    let cfg = config();
+    let frames = if cfg.animations { 5u32 } else { 1u32 };
+    for step in 1..=frames {
+        let t = ease_figma(step, frames);
+        let dy = (((26 * (256 - t)) >> 8) as i32);
+        let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: cfg.corners };
+        cv.draw_alpine_wallpaper();
+        draw_appmgr_window(&mut cv, 260, 114 + dy, 760, 444, true);
+        draw_topbar(&mut cv, "App Manager", &["Bundles", "Packages", "Security"], 0);
+        draw_taskbar(&mut cv, Some(AppIcon::Modules), false, 0);
+        let (px, py, _) = pointer_state();
+        cv.draw_cursor(px, py);
+        present_frame();
+        if step < frames { pace_frame(14); }
+    }
 }
 
 pub fn launch_desktop() {
@@ -1839,7 +2042,7 @@ fn draw_oobe_stage(cv: &mut Canvas, stage: u32, spin_step: u32) {
             let h1w = ui_font::measure(h1, Style::LargeBold);
             cv.draw_ui(cx - h1w / 2, cy - 84, h1, 0x0000_0000, Style::LargeBold);
 
-            let sub = "Running LucidOS 0.10.0  -  Your desktop. Your pace.";
+            let sub = "Running LucidOS 0.11.0  -  Your desktop. Your pace.";
             let sw = ui_font::measure(sub, Style::Regular);
             cv.draw_ui(cx - sw / 2, cy - 52, sub, 0x002E_2647, Style::Regular);
 
@@ -2168,6 +2371,45 @@ pub fn run_interactive_walkthrough() {
     render_demo_frame(&st, 256);
     pace_frame(200);
 
+    // 7b. Interactive macOS .dmg-style .lpk Installer (LucidStudio.lpk -> /Applications/LucidStudio.lap)
+    let _ = crate::sysapi::appmgr::mount_lpk("LucidStudio.lpk");
+    set_pointer(640, 360, false);
+    launch_lpk_installer();
+    // Glide cursor to "Install .lap" button at (310 + 22 + 616 - 74 = 874, 174 + 48 + 196 + 16 + 20 = 454)
+    for step in 1..=10u32 {
+        let t = ease_figma(step, 10);
+        let nx = 640 + (((874 - 640) * (t as i32)) >> 8);
+        let ny = 360 + (((454 - 360) * (t as i32)) >> 8);
+        set_pointer(nx, ny, false);
+        let Some(fb) = gfx::info() else { break };
+        let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: config().corners };
+        cv.draw_alpine_wallpaper();
+        draw_lpk_installer_window(&mut cv, 310, 174, 660, 322, true);
+        draw_topbar(&mut cv, "Lucid Installer", &["Package", "Verify", "Window"], 0);
+        draw_taskbar(&mut cv, Some(AppIcon::Modules), false, 0);
+        cv.draw_cursor(nx, ny);
+        present_frame();
+        pace_frame(20);
+    }
+    demo_shot("14b-lpk-installer");
+    set_pointer(874, 454, true);
+    let _ = crate::sysapi::appmgr::install_lpk("LucidStudio.lpk");
+    for pct in [25u8, 55, 85, 100] {
+        crate::sysapi::appmgr::set_install_progress(pct);
+        set_pointer(874, 454, pct < 50);
+        if let Some(fb) = gfx::info() {
+            let mut cv = Canvas { w: (fb.width as i32).min(MAX_W as i32), h: (fb.height as i32).min(MAX_H as i32), corners: config().corners };
+            cv.draw_alpine_wallpaper();
+            draw_lpk_installer_window(&mut cv, 310, 174, 660, 322, true);
+            draw_topbar(&mut cv, "Lucid Installer", &["Package", "Verify", "Window"], 0);
+            draw_taskbar(&mut cv, Some(AppIcon::Modules), false, 0);
+            cv.draw_cursor(874, 454);
+            present_frame();
+        }
+        pace_frame(45);
+    }
+    demo_shot("14c-lpk-installed");
+
     // 8. Apple iTunes / DFU-style Recovery Mode
     launch_recovery_mode();
     demo_shot("15-recovery-dfu");
@@ -2258,7 +2500,7 @@ fn draw_recovery_frame(cv: &mut Canvas, fade: u32, fault_code: Option<&str>) {
         let fw = ui_font::measure(fbuf.as_str(), Style::SmallBold);
         cv.draw_ui(cx - fw / 2, cv.h - 38, fbuf.as_str(), fg_dim, Style::SmallBold);
     } else {
-        let meta = "Lucid Recovery 0.10.0  |  USB-C DFU Standby";
+        let meta = "Lucid Recovery 0.11.0  |  USB-C DFU Standby";
         let mw = ui_font::measure(meta, Style::SmallBold);
         cv.draw_ui(cx - mw / 2, cv.h - 38, meta, fg_dim, Style::SmallBold);
     }

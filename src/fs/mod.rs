@@ -2,7 +2,7 @@
 
 use crate::kernel::sync::SpinLock;
 
-pub const MAX_NODES: usize = 32;
+pub const MAX_NODES: usize = 48;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NodeKind {
@@ -35,35 +35,38 @@ pub fn init() {
     register_node("/home/lucid/Videos", NodeKind::Directory, b"");
     register_node("/home/lucid/violet_dusk.png", NodeKind::RegularFile, b"PNG:cosmosOS-Violet-1280x720");
     register_node("/home/lucid/lucid_demo.mp4", NodeKind::RegularFile, b"MP4:LucidOS-Preview-01:42");
+    register_node("/home/lucid/LucidStudio.lpk", NodeKind::RegularFile, b"LPK:LUCD-PROPRIETARY-2.4.0");
+    register_node("/home/lucid/Downloads/LucidStudio.lpk", NodeKind::RegularFile, b"LPK:LUCD-PROPRIETARY-2.4.0");
+    register_node("/home/lucid/Downloads/CosmosCanvas.lpk", NodeKind::RegularFile, b"LPK:LUCD-PROPRIETARY-1.8.2");
     register_node("/home/lucid/.Trash", NodeKind::Directory, b"");
     register_node(
         "/home/lucid/README.txt",
         NodeKind::RegularFile,
-        b"Welcome to Lucid OS 0.9.7.\nNative frosted-glass desktop with Start popover, Files, Prism, and Settings.\n",
+        b"Welcome to Lucid OS 0.11.0.\nNative frosted-glass desktop with Start popover, Files, Prism, and Settings.\n",
     );
     register_node(
         "/home/lucid/notes.md",
         NodeKind::RegularFile,
-        b"# Lucid OS Notes\n- Native formats: .lbin, .llib, .lkx\n- Shell: gsh (PID 1 Gumball)\n",
+        b"# Lucid OS Notes\n- Proprietary formats: .lap, .lpk, .lbin, .llib, .lkx\n- Shell: gsh (PID 1 Gumball)\n",
     );
 
-    register_node("/Applications/Files.lbin", NodeKind::RegularFile, b"LBIN:lucid-files");
-    register_node("/Applications/Prism.lbin", NodeKind::RegularFile, b"LBIN:lucid-prism");
-    register_node("/Applications/Terminal.lbin", NodeKind::RegularFile, b"LBIN:gsh-term");
-    register_node("/Applications/Monitor.lbin", NodeKind::RegularFile, b"LBIN:lucid-monitor");
-    register_node("/Applications/Modules.lbin", NodeKind::RegularFile, b"LBIN:lucid-modules");
-    register_node("/Applications/Settings.lbin", NodeKind::RegularFile, b"LBIN:lucid-settings");
+    register_node("/Applications/Files.lap", NodeKind::RegularFile, b"LAP:PROPRIETARY:lucid-files");
+    register_node("/Applications/Prism.lap", NodeKind::RegularFile, b"LAP:PROPRIETARY:lucid-prism");
+    register_node("/Applications/Terminal.lap", NodeKind::RegularFile, b"LAP:PROPRIETARY:gsh-term");
+    register_node("/Applications/Monitor.lap", NodeKind::RegularFile, b"LAP:PROPRIETARY:lucid-monitor");
+    register_node("/Applications/Modules.lap", NodeKind::RegularFile, b"LAP:PROPRIETARY:lucid-modules");
+    register_node("/Applications/Settings.lap", NodeKind::RegularFile, b"LAP:PROPRIETARY:lucid-settings");
 
     register_node(
         "/etc/os-release",
         NodeKind::RegularFile,
-        b"NAME=\"Lucid\"\nINIT=\"Gumball\"\nVERSION=\"0.9.7\"\nID=lucid\nFORMATS=\"lkx,llib,lbin\"\n",
+        b"NAME=\"Lucid\"\nINIT=\"Gumball\"\nVERSION=\"0.11.0\"\nID=lucid\nFORMATS=\"lap,lpk,lkx,llib,lbin\"\n",
     );
     register_node("/etc/hostname", NodeKind::RegularFile, b"lucid\n");
     register_node(
         "/proc/version",
         NodeKind::RegularFile,
-        b"Lucid Kernel 0.9.7 (Gumball PID 1)\n",
+        b"Lucid Kernel 0.11.0 (Gumball PID 1)\n",
     );
     register_node("/dev/console", NodeKind::CharDevice, b"");
     register_node("/dev/null", NodeKind::CharDevice, b"");

@@ -7,6 +7,7 @@
 //! - [`diskutil`]  — Disk Utility, GPT Partitions & SMART API (`org.lucid.diskd`)
 //! - [`clipboard`] — Pasteboard, Power Policy & Keychain APIs
 
+pub mod appmgr;
 pub mod clipboard;
 pub mod diskutil;
 pub mod location;
@@ -26,6 +27,8 @@ pub fn init() {
     notify::init();
     time::sleep_ms(60);
     clipboard::init();
+    time::sleep_ms(45);
+    appmgr::init();
 
     crate::kprintln!(
         "[PASS] System APIs       : notifyd ({} msgs) | locationd | clockd ({}) | diskd ({} vols) | pasteboardd | powerd",
@@ -33,4 +36,5 @@ pub fn init() {
         timezone::active_tz().abbr,
         diskutil::volume_count()
     );
+    crate::kprintln!("[PASS] App Manager       : {} proprietary .lap bundles | {} signed .lpk images ready", appmgr::installed_count(), appmgr::MAX_PACKAGES);
 }

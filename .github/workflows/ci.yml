@@ -35,7 +35,7 @@ jobs:
       - name: Build AArch64 raw Image
         run: cargo objcopy --release --target aarch64-unknown-none-softfloat -- -O binary target/lucid-aarch64-Image
 
-      - name: Boot Lucid Kernel v0.10.0 in QEMU & capture screenshots
+      - name: Boot Lucid Kernel v0.11.0 in QEMU & capture screenshots
         run: |
           mkfifo /tmp/qemu-in
           qemu-system-aarch64 \
@@ -119,6 +119,16 @@ jobs:
           printf "screendump qemu-settings.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
           sleep 0.4
 
+          printf "lpm list\nlpm install LucidStudio.lpk\nlpk\n" >&3
+          sleep 1.4
+          printf "screendump qemu-lpk.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
+          sleep 0.4
+
+          printf "appmgr\n" >&3
+          sleep 1.4
+          printf "screendump qemu-appmgr.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
+          sleep 0.4
+
           printf "recovery\n" >&3
           sleep 1.4
           printf "screendump qemu-recovery.ppm\n" | socat - UNIX-CONNECT:/tmp/qemu-mon
@@ -131,7 +141,9 @@ jobs:
           wait $QEMU_PID 2>/dev/null || true
 
           cat qemu.log
-          grep -q "Lucid Kernel 0.10.0 (AArch64)" qemu.log
+          grep -q "Lucid Kernel 0.11.0 (AArch64)" qemu.log
+          grep -q "App Manager" qemu.log
+          grep -q "LucidStudio.lap" qemu.log
           grep -q "Gumball Services" qemu.log
           grep -q "\[wifid\]" qemu.log
           grep -q "\[bluetoothd\]" qemu.log
@@ -144,7 +156,7 @@ jobs:
 
           python3 -c "
           from PIL import Image
-          for name in ('qemu-boot-fetch', 'qemu-bootanim', 'qemu-bootanim2', 'qemu-oobe', 'qemu-desktop', 'qemu-launchpad', 'qemu-files', 'qemu-prism', 'qemu-calc', 'qemu-clock', 'qemu-notes', 'qemu-media', 'qemu-settings', 'qemu-recovery'):
+          for name in ('qemu-boot-fetch', 'qemu-bootanim', 'qemu-bootanim2', 'qemu-oobe', 'qemu-desktop', 'qemu-launchpad', 'qemu-files', 'qemu-prism', 'qemu-calc', 'qemu-clock', 'qemu-notes', 'qemu-media', 'qemu-settings', 'qemu-lpk', 'qemu-appmgr', 'qemu-recovery'):
               im = Image.open(f'{name}.ppm')
               im.save(f'{name}.png')
           "
@@ -169,5 +181,5 @@ jobs:
           git rm -rf . >/dev/null 2>&1 || true
           cp /tmp/shots/* .
           git add qemu-*.png qemu.log
-          git commit -m "ci: Lucid v0.10.0 screenshots for ${GITHUB_SHA::7}"
+          git commit -m "ci: Lucid v0.11.0 screenshots for ${GITHUB_SHA::7}"
           git push --force origin screenshots
