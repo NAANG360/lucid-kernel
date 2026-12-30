@@ -757,7 +757,7 @@ impl Canvas {
 /// Network, volume, power, and live UTC clock on top-right).
 fn draw_topbar(cv: &mut Canvas, active_app: &str, menus: &[&str], y_off: i32) {
     let y = y_off;
-    cv.frosted_glass_rect(0, y, cv.w, TOPBAR_H, COL_GLASS_BAR, 185, 6);
+    cv.fill_rect_alpha(0, y, cv.w, TOPBAR_H, COL_GLASS_BAR, 224);
     cv.fill_rect_alpha(0, y + TOPBAR_H - 1, cv.w, 1, COL_GLASS_BORDER, 185);
 
     cv.draw_moon_topbar(12, y + 4, COL_INK);
@@ -768,7 +768,7 @@ fn draw_topbar(cv: &mut Canvas, active_app: &str, menus: &[&str], y_off: i32) {
         mx += ui_font::measure(item, Style::Regular) + 16;
     }
 
-    // Top-right: Clickable Quick Settings tray + live timezone clock
+    // Top-right: Quick Settings trigger (tray icons + live timezone clock)
     let (_y, m, d, hh, mm, _ss, tz) = crate::sysapi::timezone::local_datetime();
     let mon = MONTHS.get((m.saturating_sub(1)) as usize).copied().unwrap_or("Dec");
     let mut clk = StackBuf::<28>::new();
@@ -784,7 +784,7 @@ fn draw_topbar(cv: &mut Canvas, active_app: &str, menus: &[&str], y_off: i32) {
 /// Centered Moon Launchpad button + pinned apps.
 fn draw_taskbar(cv: &mut Canvas, active_icon: Option<AppIcon>, launchpad_open: bool, y_off: i32) {
     let ty = TASKBAR_Y + y_off;
-    cv.frosted_glass_rect(0, ty, cv.w, TASKBAR_H, COL_GLASS_BAR, 185, 8);
+    cv.fill_rect_alpha(0, ty, cv.w, TASKBAR_H, COL_GLASS_BAR, 224);
     cv.fill_rect_alpha(0, ty, cv.w, 1, COL_SPECULAR, 90);
 
     const PINNED: [AppIcon; 6] = [
@@ -833,8 +833,8 @@ fn draw_taskbar(cv: &mut Canvas, active_icon: Option<AppIcon>, launchpad_open: b
 
 /// Full-screen frosted-glass Launchpad with 10 real apps in a balanced 5x2 grid.
 fn draw_launchpad_overlay(cv: &mut Canvas, t: u32) {
-    let alpha = (182 * t) >> 8;
-    cv.darken_rect(0, TOPBAR_H, cv.w, TASKBAR_Y - TOPBAR_H, alpha.min(185));
+    let alpha = (212 * t) >> 8;
+    cv.fill_rect_alpha(0, TOPBAR_H, cv.w, TASKBAR_Y - TOPBAR_H, COL_GLASS_BAR, alpha);
 
     let sx = (cv.w - 320) / 2;
     let sy = TOPBAR_H + 34;
@@ -903,6 +903,365 @@ const FIG_CARD_VIOLET: u32 = 0x00F5_F2FD;
 const FIG_CARD_ROSE: u32 = 0x00FC_F0F3;
 const FIG_ORCHID: u32 = 0x00D2_75CE;
 const FIG_MUSIC_RED: u32 = 0x00FF_4D4D;
+
+
+static FILES_DIR_IDX: SpinLock<usize> = SpinLock::new(0);
+const FILES_DIRS: [(&str, &str); 4] = [
+    ("Home",         "/home/lucid/"),
+    ("Downloads",    "/home/lucid/Downloads/"),
+    ("Applications", "/Applications/"),
+    ("System (/etc)","/etc/"),
+];
+
+#[derive(Clone, Copy)]
+struct CalcState {
+    acc: i64,
+    cur: i64,
+    op: u8, // 0=none, b'+', b'-', b'x', b'/'
+    fresh: bool,
+    has_expr: bool,
+}
+
+static CALC_STATE: SpinLock<CalcState> = SpinLock::new(CalcState {
+    acc: 0,
+    cur: 0,
+    op: 0,
+    fresh: true,
+    has_expr: false,
+});
+
+fn calc_press(lbl: &str) {
+    let mut st = CALC_STATE.lock();
+    match lbl {
+        "AC" => {
+            *st = CalcState { acc: 0, cur: 0, op: 0, fresh: true, has_expr: false };
+        }
+        "+/-" => {
+            st.cur = st.cur.saturating_neg();
+        }
+        "%" => {
+            st.cur /= 100;
+        }
+        "DEL" => {
+            st.cur /= 10;
+        }
+        "+" | "-" | "x" | "/" => {
+            if st.op != 0 && !st.fresh {
+                st.acc = match st.op {
+                    b'+' => st.acc.saturating_add(st.cur),
+                    b'-' => st.acc.saturating_sub(st.cur),
+                    b'x' => st.acc.saturating_mul(st.cur),
+                    b'/' => if st.cur != 0 { st.acc / st.cur } else { 0 },
+                    _ => st.cur,
+                };
+                st.cur = st.acc;
+            } else {
+                st.acc = st.cur;
+            }
+            st.op = lbl.as_bytes()[0];
+            st.fresh = true;
+            st.has_expr = true;
+        }
+        "=" => {
+            if st.op != 0 {
+                st.cur = match st.op {
+                    b'+' => st.acc.saturating_add(st.cur),
+                    b'-' => st.acc.saturating_sub(st.cur),
+                    b'x' => st.acc.saturating_mul(st.cur),
+                    b'/' => if st.cur != 0 { st.acc / st.cur } else { 0 },
+                    _ => st.cur,
+                };
+                st.acc = st.cur;
+                st.op = 0;
+                st.fresh = true;
+                st.has_expr = false;
+            }
+        }
+        _ => {
+            if let Some(d) = lbl.as_bytes().first().copied() {
+                if d.is_ascii_digit() {
+                    let digit = (d - b'0') as i64;
+                    if st.fresh {
+                        st.cur = digit;
+                        st.fresh = false;
+                    } else {
+                        st.cur = st.cur.saturating_mul(10).saturating_add(digit);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Interactive GUI Userspace Terminal state (18 lines x 84 cols + live input line)
+const TERM_ROWS: usize = 18;
+const TERM_COLS: usize = 84;
+
+struct GuiTermState {
+    lines: [[u8; TERM_COLS]; TERM_ROWS],
+    lens: [usize; TERM_ROWS],
+    count: usize,
+    input: [u8; 64],
+    input_len: usize,
+    inited: bool,
+}
+
+impl GuiTermState {
+    const fn new() -> Self {
+        Self {
+            lines: [[0; TERM_COLS]; TERM_ROWS],
+            lens: [0; TERM_ROWS],
+            count: 0,
+            input: [0; 64],
+            input_len: 0,
+            inited: false,
+        }
+    }
+
+    fn push_line(&mut self, s: &str) {
+        if self.count >= TERM_ROWS {
+            for i in 1..TERM_ROWS {
+                self.lines[i - 1] = self.lines[i];
+                self.lens[i - 1] = self.lens[i];
+            }
+            self.count = TERM_ROWS - 1;
+        }
+        let idx = self.count;
+        let bytes = s.as_bytes();
+        let n = bytes.len().min(TERM_COLS);
+        self.lines[idx][..n].copy_from_slice(&bytes[..n]);
+        self.lens[idx] = n;
+        self.count += 1;
+    }
+
+    fn clear(&mut self) {
+        self.count = 0;
+    }
+}
+
+static GUI_TERM: SpinLock<GuiTermState> = SpinLock::new(GuiTermState::new());
+
+fn gui_term_ensure_init() {
+    let mut t = GUI_TERM.lock();
+    if !t.inited {
+        t.inited = true;
+        t.push_line("Lucid OS 0.18.0 Userspace Terminal (gsh-gui)");
+        t.push_line("Type 'help' for commands, 'exit' to close window.");
+    }
+}
+
+/// Returns `true` if the user ran `exit` to close the Terminal window.
+fn gui_term_exec(raw: &str) -> bool {
+    let cmd = raw.trim();
+    {
+        let mut t = GUI_TERM.lock();
+        let mut echo = StackBuf::<84>::new();
+        let _ = write!(echo, "lucid@gumball:~$ {}", cmd);
+        t.push_line(echo.as_str());
+    }
+    if cmd.is_empty() {
+        return false;
+    }
+    if cmd == "exit" {
+        return true;
+    }
+    if cmd == "clear" {
+        GUI_TERM.lock().clear();
+        return false;
+    }
+    if let Some(msg) = cmd.strip_prefix("notify send ") {
+        let id = crate::sysapi::notify::push("Terminal", "Notification", msg.trim(), crate::sysapi::notify::Urgency::Normal);
+        let mut b = StackBuf::<80>::new();
+        let _ = write!(b, "[notifyd] Posted toast #{} ('{}')", id, msg.trim());
+        GUI_TERM.lock().push_line(b.as_str());
+        return false;
+    }
+    if let Some(tzq) = cmd.strip_prefix("tz set ") {
+        let mut b = StackBuf::<80>::new();
+        if let Some(tz) = crate::sysapi::timezone::set_timezone(tzq.trim()) {
+            let _ = write!(b, "[clockd] Timezone set to {} ({})", tz.id, tz.abbr);
+        } else {
+            let _ = write!(b, "[clockd] Unknown timezone '{}'. Try 'tz list'.", tzq.trim());
+        }
+        GUI_TERM.lock().push_line(b.as_str());
+        return false;
+    }
+    if let Some(path) = cmd.strip_prefix("cat ") {
+        let mut t = GUI_TERM.lock();
+        if let Some(bytes) = fs::read_file(path.trim()) {
+            if let Ok(txt) = core::str::from_utf8(bytes) {
+                for l in txt.lines().take(6) {
+                    t.push_line(l);
+                }
+            } else {
+                t.push_line("[binary file]");
+            }
+        } else {
+            t.push_line("cat: file not found in VFS");
+        }
+        return false;
+    }
+    if let Some(arg) = cmd.strip_prefix("vol ") {
+        if let Ok(v) = arg.trim().parse::<u8>() {
+            drivers::audio::set_volume(v);
+            let mut b = StackBuf::<64>::new();
+            let _ = write!(b, "[audiod] Volume set to {}%", drivers::audio::snapshot().volume_pct);
+            GUI_TERM.lock().push_line(b.as_str());
+        }
+        return false;
+    }
+    if let Some(pkg) = cmd.strip_prefix("lpm install ") {
+        let mut b = StackBuf::<84>::new();
+        match crate::sysapi::appmgr::install_lpk(pkg.trim()) {
+            Ok(app) => { let _ = write!(b, "[appmgrd] Installed /Applications/{} (v{})", app.bundle_file, app.version); }
+            Err(e) => { let _ = write!(b, "[appmgrd] {}", e); }
+        }
+        GUI_TERM.lock().push_line(b.as_str());
+        return false;
+    }
+
+    match cmd {
+        "help" => {
+            let mut t = GUI_TERM.lock();
+            t.push_line("Commands: uname | uptime | date | mem | ps | services | drivers");
+            t.push_line("  ls | cat <path> | audio | chime | vol <0-100> | mute | tz | tz set <id>");
+            t.push_line("  notify send <msg> | notify clear | lpm list | lpm install LucidStudio.lpk");
+            t.push_line("  diskutil | location | wallpaper violet|obsidian | clear | reboot | exit");
+        }
+        "uname" => {
+            let mut b = StackBuf::<80>::new();
+            let _ = write!(b, "Lucid OS 0.18.0 {} (Gumball PID 1)", crate::arch::ARCH_NAME);
+            GUI_TERM.lock().push_line(b.as_str());
+        }
+        "uptime" => {
+            let ms = time::uptime_ms();
+            let mut b = StackBuf::<64>::new();
+            let _ = write!(b, "Uptime: {}.{:03}s ({} Hz)", ms / 1000, ms % 1000, time::freq_hz());
+            GUI_TERM.lock().push_line(b.as_str());
+        }
+        "date" | "tz" => {
+            let (y, m, d, hh, mm, ss, tz) = crate::sysapi::timezone::local_datetime();
+            let mut b = StackBuf::<80>::new();
+            let _ = write!(b, "{:04}-{:02}-{:02} {:02}:{:02}:{:02} {} ({})", y, m, d, hh, mm, ss, tz.abbr, tz.id);
+            GUI_TERM.lock().push_line(b.as_str());
+        }
+        "tz list" => {
+            let mut t = GUI_TERM.lock();
+            for tz in crate::sysapi::timezone::TIMEZONES.iter().take(6) {
+                let mut b = StackBuf::<64>::new();
+                let _ = write!(b, "  {:<20} {}", tz.id, tz.abbr);
+                t.push_line(b.as_str());
+            }
+        }
+        "mem" => {
+            let (free, total) = crate::mm::stats();
+            let mut b = StackBuf::<80>::new();
+            let _ = write!(b, "PMM: {}/{} 4KB pages free ({} KiB used / {} KiB total)", free, total, (total - free) * 4, total * 4);
+            GUI_TERM.lock().push_line(b.as_str());
+        }
+        "drivers" => {
+            let (live, total) = drivers::counts();
+            let mut t = GUI_TERM.lock();
+            let mut hdr = StackBuf::<64>::new();
+            let _ = write!(hdr, "Drivers: {} registered ({} live hardware)", total, live);
+            t.push_line(hdr.as_str());
+            let mut shown = 0usize;
+            for d in drivers::snapshot().iter() {
+                if d.active && d.state == drivers::DriverState::Live {
+                    let mut b = StackBuf::<72>::new();
+                    let _ = write!(b, "  [LIVE] {:<18} {:?}", d.name, d.class);
+                    t.push_line(b.as_str());
+                    shown += 1;
+                    if shown >= 6 { break; }
+                }
+            }
+        }
+        "services" | "ps" => {
+            let mut t = GUI_TERM.lock();
+            let mut hdr = StackBuf::<64>::new();
+            let _ = write!(hdr, "Running daemons: {} | Active IPC ports: {}", crate::gumball::services::running_count(), crate::kernel::ipc::active_port_count());
+            t.push_line(hdr.as_str());
+            for s in crate::gumball::services::snapshot().iter().take(6) {
+                if s.state != crate::gumball::services::ServiceState::Unused {
+                    let mut b = StackBuf::<80>::new();
+                    let _ = write!(b, "  pid={:<2} {:<24} {}", s.pid, s.domain, s.binary);
+                    t.push_line(b.as_str());
+                }
+            }
+        }
+        "ls" => {
+            let mut t = GUI_TERM.lock();
+            for n in fs::snapshot_nodes().iter() {
+                if n.active && n.path.starts_with("/home/lucid/") {
+                    let mut b = StackBuf::<76>::new();
+                    let _ = write!(b, "  {:>6} B  {}", n.data.len(), n.path);
+                    t.push_line(b.as_str());
+                }
+            }
+        }
+        "audio" => {
+            let a = drivers::audio::snapshot();
+            let mut b = StackBuf::<80>::new();
+            let _ = write!(b, "[audiod] sink={} vol={}% muted={} frames={}", drivers::audio::active_sink_name(), a.volume_pct, a.muted, a.frames_played);
+            GUI_TERM.lock().push_line(b.as_str());
+        }
+        "chime" | "beep" => {
+            let f = drivers::audio::play_chime();
+            let mut b = StackBuf::<64>::new();
+            let _ = write!(b, "[audiod] HDA chime played ({} frames)", f);
+            GUI_TERM.lock().push_line(b.as_str());
+        }
+        "mute" => {
+            let m = drivers::audio::toggle_mute();
+            let mut b = StackBuf::<48>::new();
+            let _ = write!(b, "[audiod] Muted = {}", m);
+            GUI_TERM.lock().push_line(b.as_str());
+        }
+        "notify clear" => {
+            crate::sysapi::notify::clear_all();
+            GUI_TERM.lock().push_line("[notifyd] Cleared all notifications.");
+        }
+        "diskutil" => {
+            let mut t = GUI_TERM.lock();
+            for v in crate::sysapi::diskutil::volumes().iter().take(4) {
+                let mut b = StackBuf::<80>::new();
+                let _ = write!(b, "  {:<8} {:<12} {:<6} {}/{} MiB", v.id, v.label, v.fs_type, v.used_mib, v.total_mib);
+                t.push_line(b.as_str());
+            }
+        }
+        "location" => {
+            let l = crate::sysapi::location::snapshot();
+            let mut b = StackBuf::<80>::new();
+            let _ = write!(b, "[locationd] enabled={} provider={:?} acc=+-{}m", l.enabled, l.provider, l.accuracy_m);
+            GUI_TERM.lock().push_line(b.as_str());
+        }
+        "lpm list" => {
+            let mut t = GUI_TERM.lock();
+            for a in crate::sysapi::appmgr::snapshot_apps().iter().take(6) {
+                if a.installed {
+                    let mut b = StackBuf::<72>::new();
+                    let _ = write!(b, "  /Applications/{:<18} v{}", a.bundle_file, a.version);
+                    t.push_line(b.as_str());
+                }
+            }
+        }
+        "wallpaper violet" => {
+            set_wallpaper(WallpaperKind::Violet);
+            GUI_TERM.lock().push_line("[desktop] Wallpaper set to Violet.");
+        }
+        "wallpaper obsidian" => {
+            set_wallpaper(WallpaperKind::Obsidian);
+            GUI_TERM.lock().push_line("[desktop] Wallpaper set to Obsidian.");
+        }
+        "reboot" => drivers::power::reboot(),
+        _ => {
+            let mut b = StackBuf::<80>::new();
+            let _ = write!(b, "gsh: unknown command '{}' (try 'help')", cmd);
+            GUI_TERM.lock().push_line(b.as_str());
+        }
+    }
+    false
+}
 
 fn draw_light_win_controls(cv: &mut Canvas, right_x: i32, top_y: i32, focused: bool) {
     let btn_w = 34;
@@ -1007,11 +1366,12 @@ fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: b
 
     cv.draw_ui(x + 16, y + 11, "Files", FIG_INK_BLACK, Style::Bold);
 
-    let (active_dir, selected_row) = crate::gfx::desktop_state::files_state();
-    let active_prefix = crate::gfx::desktop_state::FILE_DIRS[active_dir].1;
+    let active_dir_idx = *FILES_DIR_IDX.lock();
+    let active_prefix = FILES_DIRS.get(active_dir_idx).map(|d| d.1).unwrap_or("/home/lucid/");
+    // Interactive sidebar places (clicking switches live VFS directory!)
     let mut sy = y + 48;
-    for (idx, &(item, _)) in crate::gfx::desktop_state::FILE_DIRS.iter().enumerate() {
-        if idx == active_dir {
+    for (idx, (item, _)) in FILES_DIRS.iter().enumerate() {
+        if idx == active_dir_idx {
             cv.fill_round_rect(x + 8, sy - 4, side_w - 16, 24, FIG_CARD_MINT);
             cv.stroke_window_border(x + 8, sy - 4, side_w - 16, 24, 0x00A7_DFD4);
             cv.draw_small_folder(x + 16, sy + 1, 0x0039_BAA4);
@@ -1036,7 +1396,7 @@ fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: b
     let bc_x = nav_x + 84;
     cv.fill_round_rect(bc_x, y + 7, 162, 22, FIG_BG_WHITE);
     cv.stroke_window_border(bc_x, y + 7, 162, 22, FIG_BORDER_LIGHT);
-    cv.draw_ui_clipped(bc_x + 10, y + 11, bc_x + 156, active_prefix, FIG_INK_DARK, Style::Regular);
+    cv.draw_ui(bc_x + 10, y + 11, active_prefix, FIG_INK_DARK, Style::Regular);
     draw_light_win_controls(cv, x + w, y + 3, focused);
 
     // Live VFS category aggregation (ZERO fake capacities!)
@@ -1114,14 +1474,12 @@ fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: b
 
     let prefix = active_prefix;
     let mut shown = 0usize;
-    let mut sel_item: Option<(&'static str, &'static [u8])> = None;
     for n in nodes.iter() {
         if !n.active { continue; }
         let Some(rel) = n.path.strip_prefix(prefix) else { continue; };
         if rel.is_empty() || rel.starts_with('.') || rel.contains('/') { continue; }
         if ry + 20 > y + h - 94 { break; }
-        let is_selected = shown == selected_row;
-        if is_selected { sel_item = Some((rel, n.data)); }
+        let is_selected = first_regular.map(|(f, _)| f == rel).unwrap_or(false);
         if is_selected {
             cv.fill_rect(tx, ry - 2, tw, 20, FIG_CARD_BLUE);
         } else if shown % 2 == 1 {
@@ -1161,7 +1519,7 @@ fn draw_files_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: b
     cv.fill_rect(x + side_w + 1, foot_y, w - side_w - 2, 1, FIG_BORDER_LIGHT);
     cv.fill_rect(x + side_w + 1, foot_y + 1, w - side_w - 2, 86, FIG_BG_SHEET);
 
-    if let Some((fname, data)) = sel_item.or(first_regular) {
+    if let Some((fname, data)) = first_regular {
         let mut fsz = StackBuf::<24>::new();
         format_bytes(&mut fsz, data.len());
         let mut hdr = StackBuf::<64>::new();
@@ -1413,8 +1771,17 @@ fn draw_media_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     let _ = write!(l1, "Audio Mixer: {}  |  {} Hz / {}ch / {}b", drivers::audio::active_sink_name(), aud.format.sample_rate_hz, aud.format.channels, aud.format.bits_per_sample);
     cv.draw_ui_clipped(cx, py + 12, x + w - 22, l1.as_str(), FIG_INK_DARK, Style::Bold);
     let mut l2 = StackBuf::<72>::new();
-    let _ = write!(l2, "Volume: {}%{}  |  PCM frames mixed: {}", aud.volume_pct, if aud.muted { " (Muted)" } else { "" }, aud.frames_played);
-    cv.draw_ui_clipped(cx, py + 32, x + w - 22, l2.as_str(), FIG_INK_MUTED, Style::SmallBold);
+    let _ = write!(l2, "Vol: {}%{}  |  Frames: {}", aud.volume_pct, if aud.muted { " (Muted)" } else { "" }, aud.frames_played);
+    cv.draw_ui_clipped(cx, py + 34, x + w - 230, l2.as_str(), FIG_INK_MUTED, Style::SmallBold);
+
+    // Interactive Audio Controls: Vol-, Vol+, Mute, Chime
+    let btns: [(&str, i32, i32); 4] = [("Vol -", x + w - 224, 46), ("Vol +", x + w - 172, 46), ("Mute", x + w - 120, 48), ("Chime", x + w - 66, 52)];
+    for (lbl, bx, bw) in btns.iter() {
+        cv.fill_round_rect(*bx, py + 24, *bw, 24, FIG_BG_WHITE);
+        cv.stroke_window_border(*bx, py + 24, *bw, 24, FIG_BORDER_LIGHT);
+        let lw = ui_font::measure(lbl, Style::SmallBold);
+        cv.draw_ui(*bx + (*bw - lw) / 2, py + 30, lbl, FIG_INK_DARK, Style::SmallBold);
+    }
 }
 
 /// Calculator — Starts honestly at `0` (zero hardcoded fake equations!).
@@ -1432,19 +1799,15 @@ fn draw_calculator_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     let disp_w = w - 32;
     cv.fill_round_rect(disp_x, disp_y, disp_w, 80, FIG_BG_WHITE);
     cv.stroke_window_border(disp_x, disp_y, disp_w, 80, FIG_BORDER_LIGHT);
-    let cs = crate::gfx::desktop_state::calc_snapshot();
-    if cs.op != 0 {
-        let mut expr = StackBuf::<32>::new();
-        let _ = write!(expr, "{} {}", cs.acc, cs.op as char);
-        let ew = ui_font::measure(expr.as_str(), Style::Regular);
-        cv.draw_ui(disp_x + disp_w - ew - 16, disp_y + 14, expr.as_str(), FIG_INK_MUTED, Style::Regular);
+    let cst = *CALC_STATE.lock();
+    if cst.has_expr && cst.op != 0 {
+        let mut ebuf = StackBuf::<32>::new();
+        let _ = write!(ebuf, "{} {}", cst.acc, cst.op as char);
+        let ew = ui_font::measure(ebuf.as_str(), Style::Regular);
+        cv.draw_ui(disp_x + disp_w - ew - 16, disp_y + 14, ebuf.as_str(), FIG_INK_MUTED, Style::Regular);
     }
-    let mut rbuf = StackBuf::<32>::new();
-    if cs.div_zero {
-        let _ = write!(rbuf, "Div/0 Error");
-    } else {
-        let _ = write!(rbuf, "{}", cs.cur);
-    }
+    let mut rbuf = StackBuf::<28>::new();
+    let _ = write!(rbuf, "{}", cst.cur);
     let rw = ui_font::measure(rbuf.as_str(), Style::LargeBold);
     cv.draw_ui(disp_x + disp_w - rw - 16, disp_y + 42, rbuf.as_str(), FIG_INK_BLACK, Style::LargeBold);
 
@@ -1589,19 +1952,18 @@ fn draw_notes_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
 
     let px = x + side_w + 24;
     let mut py = y + 52;
-    let (nbuf, nlen) = crate::gfx::desktop_state::notes_snapshot();
-    let raw = core::str::from_utf8(&nbuf[..nlen]).unwrap_or("");
-    if raw.is_empty() {
-        cv.draw_ui(px, py, "Start typing to write a note...", FIG_INK_MUTED, Style::Regular);
-    } else {
-        for (idx, line) in raw.lines().enumerate() {
-            if py > y + h - 42 { break; }
-            let style = if idx == 0 || line.starts_with('#') { Style::LargeBold } else { Style::Regular };
-            let col = if idx == 0 || line.starts_with('#') { FIG_INK_BLACK } else { FIG_INK_DARK };
-            cv.draw_ui_clipped(px, py, x + w - 22, line, col, style);
-            py += if style == Style::LargeBold { 32 } else { 22 };
+    if let Some((_, data)) = notes_list[0] {
+        if let Ok(raw) = core::str::from_utf8(data) {
+            for (idx, line) in raw.lines().enumerate() {
+                if py > y + h - 42 { break; }
+                let style = if idx == 0 || line.starts_with('#') { Style::LargeBold } else { Style::Regular };
+                let col = if idx == 0 || line.starts_with('#') { FIG_INK_BLACK } else { FIG_INK_DARK };
+                cv.draw_ui_clipped(px, py, x + w - 22, line, col, style);
+                py += if style == Style::LargeBold { 32 } else { 22 };
+            }
         }
-        cv.fill_rect(px, py, 2, 16, FIG_SIGNAL);
+    } else {
+        cv.draw_ui(px, py, "No .md or .txt files in /home/lucid", FIG_INK_MUTED, Style::Regular);
     }
 
     let fy = y + h - 28;
@@ -1795,6 +2157,239 @@ fn draw_appmgr_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: 
     let fy = y + h - 28;
     cv.fill_rect(x + 1, fy - 4, w - 2, 1, FIG_BORDER_LIGHT);
     cv.draw_ui(cx, fy + 2, "CLI: lpm list | lpm install LucidStudio.lpk | lpm remove LucidStudio.lap", FIG_INK_MUTED, Style::SmallBold);
+}
+
+
+/// Floating GUI Userspace Terminal Window (`AppIcon::Terminal`).
+fn draw_terminal_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
+    gui_term_ensure_init();
+    cv.draw_soft_shadow(x, y, w, h, focused);
+    cv.fill_rect(x, y, w, h, 0x0010_1117);
+    cv.fill_rect(x + 1, y + 1, w - 2, TITLEBAR_H + 2, 0x0018_1922);
+    cv.fill_rect(x + 1, y + TITLEBAR_H + 3, w - 2, 1, COL_GLASS_BORDER);
+    cv.stroke_window_border(x, y, w, h, if focused { COL_WIN_BORDER } else { COL_GLASS_BORDER });
+
+    cv.draw_ui(x + 14, y + 8, "Terminal  -  lucid@gumball (gsh)", COL_INK, Style::Bold);
+    cv.draw_win_controls(x + w, y + 2, focused);
+
+    let t = GUI_TERM.lock();
+    let mut ty = y + 46;
+    for i in 0..t.count {
+        if ty + 18 > y + h - 40 { break; }
+        let s = core::str::from_utf8(&t.lines[i][..t.lens[i]]).unwrap_or("");
+        let col = if s.starts_with("lucid@gumball") { COL_ACCENT_SOFT } else if s.starts_with('[') { COL_LIVE } else { COL_INK };
+        cv.draw_ui_clipped(x + 14, ty, x + w - 14, s, col, Style::Regular);
+        ty += 19;
+    }
+
+    // Active prompt line at bottom of terminal
+    let py = y + h - 32;
+    cv.fill_rect(x + 1, py - 6, w - 2, 1, COL_GLASS_BORDER);
+    let inp = core::str::from_utf8(&t.input[..t.input_len]).unwrap_or("");
+    let mut pbuf = StackBuf::<96>::new();
+    let _ = write!(pbuf, "lucid@gumball:~$ {}_", inp);
+    cv.draw_ui_clipped(x + 14, py + 2, x + w - 14, pbuf.as_str(), COL_INK, Style::Bold);
+}
+
+/// 100% Real, Hardware/Kernel-Backed System Monitor (`AppIcon::Monitor`).
+/// ZERO fake metrics — every number is read live from PMM, task table, daemons, IPC & drivers.
+fn draw_monitor_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
+    cv.draw_soft_shadow(x, y, w, h, focused);
+    cv.fill_rect(x, y, w, h, FIG_BG_WHITE);
+    cv.fill_rect(x + 1, y + 1, w - 2, TITLEBAR_H + 4, FIG_BG_CHROME);
+    cv.fill_rect(x + 1, y + TITLEBAR_H + 5, w - 2, 1, FIG_BORDER_LIGHT);
+    cv.stroke_window_border(x, y, w, h, FIG_BORDER_LIGHT);
+
+    cv.draw_ui(x + 16, y + 8, "System Monitor  -  Live Kernel Telemetry", FIG_INK_DARK, Style::Bold);
+    draw_light_win_controls(cv, x + w, y + 2, focused);
+
+    let (free_p, total_p) = crate::mm::stats();
+    let used_p = total_p.saturating_sub(free_p);
+    let used_pct = if total_p > 0 { (used_p * 100) / total_p } else { 0 };
+    let (live_d, total_d) = drivers::counts();
+    let daemons = crate::gumball::services::running_count();
+    let ports = crate::kernel::ipc::active_port_count();
+    let up_s = time::uptime_ms() / 1000;
+
+    let cx = x + 20;
+    let cw = w - 40;
+    let gap = 12;
+    let card_w = (cw - gap * 3) / 4;
+    let cy = y + 48;
+
+    let mut m_sub = StackBuf::<32>::new(); let _ = write!(m_sub, "{}/{} KiB ({}%)", used_p * 4, total_p * 4, used_pct);
+    let mut d_sub = StackBuf::<32>::new(); let _ = write!(d_sub, "{} running", daemons);
+    let mut h_sub = StackBuf::<32>::new(); let _ = write!(h_sub, "{} live / {} total", live_d, total_d);
+    let mut u_sub = StackBuf::<32>::new(); let _ = write!(u_sub, "{}s  |  {} IPC", up_s, ports);
+
+    let cards: [(&str, &str, u32); 4] = [
+        ("Kernel PMM",  m_sub.as_str(), FIG_CARD_VIOLET),
+        ("Daemons",     d_sub.as_str(), FIG_CARD_MINT),
+        ("HW Drivers",  h_sub.as_str(), FIG_CARD_SAGE),
+        ("Uptime / IPC",u_sub.as_str(), FIG_CARD_BLUE),
+    ];
+    for (i, (t, sub, bg)) in cards.iter().enumerate() {
+        let tx = cx + (i as i32) * (card_w + gap);
+        cv.fill_round_rect(tx, cy, card_w, 54, *bg);
+        cv.draw_ui(tx + 12, cy + 10, t, FIG_INK_DARK, Style::Bold);
+        cv.draw_ui_clipped(tx + 12, cy + 30, tx + card_w - 8, sub, FIG_INK_MUTED, Style::SmallBold);
+    }
+
+    // Real PMM Memory bar
+    let bar_y = cy + 64;
+    cv.fill_round_rect(cx, bar_y, cw, 10, FIG_BG_CHROME);
+    let fill_w = ((cw as usize * used_pct.max(2)) / 100).min(cw as usize) as i32;
+    cv.fill_round_rect(cx, bar_y, fill_w, 10, FIG_SIGNAL);
+
+    // Live Kernel Tasks & Daemons table from task::snapshot_tasks()
+    let mut ry = bar_y + 20;
+    cv.fill_rect(cx, ry, cw, 22, FIG_BG_SHEET);
+    cv.fill_rect(cx, ry + 22, cw, 1, FIG_BORDER_LIGHT);
+    cv.draw_ui(cx + 10, ry + 5, "PID", FIG_INK_MUTED, Style::SmallBold);
+    cv.draw_ui(cx + 70, ry + 5, "Process / Daemon", FIG_INK_MUTED, Style::SmallBold);
+    cv.draw_ui(cx + 280, ry + 5, "State", FIG_INK_MUTED, Style::SmallBold);
+    cv.draw_ui(cx + 390, ry + 5, "IPC Port", FIG_INK_MUTED, Style::SmallBold);
+    cv.draw_ui(cx + 500, ry + 5, "ABI", FIG_INK_MUTED, Style::SmallBold);
+    ry += 26;
+
+    let tasks = crate::kernel::task::snapshot_tasks();
+    let mut row_i = 0usize;
+    for t in tasks.iter() {
+        if t.state == crate::kernel::task::TaskState::Unused { continue; }
+        if ry + 21 > y + h - 36 { break; }
+        if row_i % 2 == 1 {
+            cv.fill_rect(cx, ry - 2, cw, 20, FIG_BG_SHEET);
+        }
+        let mut pbuf = StackBuf::<12>::new(); let _ = write!(pbuf, "{}", t.pid);
+        let mut sbuf = StackBuf::<16>::new(); let _ = write!(sbuf, "{:?}", t.state);
+        let mut ibuf = StackBuf::<12>::new(); let _ = write!(ibuf, "port {}", t.task_port);
+        let mut abuf = StackBuf::<16>::new(); let _ = write!(abuf, "{:?}", t.personality);
+        cv.draw_ui(cx + 10, ry + 1, pbuf.as_str(), FIG_INK_MUTED, Style::Regular);
+        cv.draw_ui_clipped(cx + 70, ry + 1, cx + 270, t.name, FIG_INK_DARK, Style::Bold);
+        cv.draw_ui(cx + 280, ry + 1, sbuf.as_str(), 0x0015_803D, Style::SmallBold);
+        cv.draw_ui(cx + 390, ry + 1, ibuf.as_str(), FIG_INK_MUTED, Style::Regular);
+        cv.draw_ui(cx + 500, ry + 1, abuf.as_str(), FIG_INK_MUTED, Style::SmallBold);
+        ry += 21;
+        row_i += 1;
+    }
+
+    let fy = y + h - 28;
+    cv.fill_rect(x + 1, fy - 4, w - 2, 1, FIG_BORDER_LIGHT);
+    let mut fb = StackBuf::<80>::new();
+    let _ = write!(fb, "Arch: {}  |  Clock: {} Hz  |  Live kernel snapshot (zero mocked metrics)", crate::arch::ARCH_NAME, time::freq_hz());
+    cv.draw_ui_clipped(cx, fy + 2, x + w - 20, fb.as_str(), FIG_INK_MUTED, Style::SmallBold);
+}
+
+/// Interactive Quick Settings Flyout Panel (top-right topbar click).
+fn draw_quick_settings_flyout(cv: &mut Canvas) {
+    let fw = 304;
+    let fh = 314;
+    let fx = cv.w - fw - 12;
+    let fy = TOPBAR_H + 8;
+
+    cv.draw_soft_shadow(fx, fy, fw, fh, true);
+    cv.fill_round_rect(fx, fy, fw, fh, FIG_BG_WHITE);
+    cv.stroke_window_border(fx, fy, fw, fh, FIG_BORDER_LIGHT);
+
+    cv.draw_ui(fx + 16, fy + 12, "Quick Settings", FIG_INK_BLACK, Style::Bold);
+    let mut up = StackBuf::<24>::new();
+    let _ = write!(up, "Up {}s", time::uptime_ms() / 1000);
+    let uw = ui_font::measure(up.as_str(), Style::SmallBold);
+    cv.draw_ui(fx + fw - uw - 14, fy + 14, up.as_str(), FIG_INK_MUTED, Style::SmallBold);
+    cv.fill_rect(fx + 1, fy + 36, fw - 2, 1, FIG_BORDER_LIGHT);
+
+    // Row 1: Audio volume + Mute + Test Chime
+    let aud = drivers::audio::snapshot();
+    let mut ab = StackBuf::<40>::new();
+    let _ = write!(ab, "Audio: {}%{}", aud.volume_pct, if aud.muted { " (Muted)" } else { "" });
+    cv.draw_ui(fx + 16, fy + 48, ab.as_str(), FIG_INK_DARK, Style::Bold);
+    let a_btns: [(&str, i32, i32); 4] = [("-", fx + 16, 42), ("+", fx + 64, 42), ("Mute", fx + 112, 68), ("Chime", fx + 186, 102)];
+    for (lbl, bx, bw) in a_btns.iter() {
+        cv.fill_round_rect(*bx, fy + 68, *bw, 28, FIG_BG_SHEET);
+        cv.stroke_window_border(*bx, fy + 68, *bw, 28, FIG_BORDER_LIGHT);
+        let lw = ui_font::measure(lbl, Style::Bold);
+        cv.draw_ui(*bx + (*bw - lw) / 2, fy + 75, lbl, FIG_INK_DARK, Style::Bold);
+    }
+
+    // Row 2: DND & Wallpaper toggles
+    let (_, dnd) = crate::sysapi::notify::snapshot();
+    let cfg = config();
+    cv.fill_round_rect(fx + 16, fy + 108, 130, 42, if dnd { FIG_CARD_VIOLET } else { FIG_BG_SHEET });
+    cv.stroke_window_border(fx + 16, fy + 108, 130, 42, if dnd { FIG_SIGNAL } else { FIG_BORDER_LIGHT });
+    cv.draw_ui(fx + 26, fy + 115, "Do Not Disturb", FIG_INK_DARK, Style::Bold);
+    cv.draw_ui(fx + 26, fy + 132, if dnd { "On" } else { "Off" }, FIG_INK_MUTED, Style::SmallBold);
+
+    cv.fill_round_rect(fx + 158, fy + 108, 130, 42, FIG_CARD_BLUE);
+    cv.stroke_window_border(fx + 158, fy + 108, 130, 42, FIG_BORDER_LIGHT);
+    cv.draw_ui(fx + 168, fy + 115, "Wallpaper", FIG_INK_DARK, Style::Bold);
+    cv.draw_ui(fx + 168, fy + 132, if cfg.wallpaper == WallpaperKind::Violet { "Violet" } else { "Obsidian" }, FIG_INK_MUTED, Style::SmallBold);
+
+    // Row 3: Power Profile (Low / Balanced / Perf)
+    let pwr = crate::sysapi::clipboard::power_snapshot();
+    cv.draw_ui(fx + 16, fy + 164, "Power Profile", FIG_INK_DARK, Style::Bold);
+    let profs = [
+        ("Low", crate::sysapi::clipboard::PowerProfile::LowPower),
+        ("Balanced", crate::sysapi::clipboard::PowerProfile::Balanced),
+        ("Perf", crate::sysapi::clipboard::PowerProfile::Performance),
+    ];
+    for (i, (lbl, prof)) in profs.iter().enumerate() {
+        let bx = fx + 16 + (i as i32) * 92;
+        let active = pwr.profile == *prof;
+        cv.fill_round_rect(bx, fy + 184, 86, 28, if active { FIG_CARD_VIOLET } else { FIG_BG_SHEET });
+        cv.stroke_window_border(bx, fy + 184, 86, 28, if active { FIG_SIGNAL } else { FIG_BORDER_LIGHT });
+        let lw = ui_font::measure(lbl, Style::Bold);
+        cv.draw_ui(bx + (86 - lw) / 2, fy + 191, lbl, FIG_INK_DARK, Style::Bold);
+    }
+
+    // Row 4: Real Hardware & Memory summary
+    let (live_d, total_d) = drivers::counts();
+    let (free_p, total_p) = crate::mm::stats();
+    cv.fill_round_rect(fx + 16, fy + 224, fw - 32, 36, FIG_BG_SHEET);
+    let mut sb = StackBuf::<64>::new();
+    let _ = write!(sb, "Drivers: {}/{} live  |  PMM: {} KiB free", live_d, total_d, free_p * 4);
+    cv.draw_ui_clipped(fx + 26, fy + 235, fx + fw - 22, sb.as_str(), FIG_INK_MUTED, Style::SmallBold);
+
+    // Bottom buttons: Settings | Reboot
+    cv.fill_round_rect(fx + 16, fy + 272, 130, 28, FIG_BG_CHROME);
+    cv.draw_ui(fx + 46, fy + 279, "Settings", FIG_INK_DARK, Style::Bold);
+    cv.fill_round_rect(fx + 158, fy + 272, 130, 28, FIG_CARD_ROSE);
+    cv.draw_ui(fx + 196, fy + 279, "Reboot", 0x0099_1B1B, Style::Bold);
+}
+
+const CTX_ITEMS: [&str; 9] = [
+    "Open Terminal",
+    "Open Files",
+    "System Monitor",
+    "App Manager (.lap)",
+    "Settings",
+    "Switch Wallpaper",
+    "Send Test Notification",
+    "Play HDA Chime",
+    "Reboot System",
+];
+
+/// Interactive Right-Click Desktop Context Menu.
+fn draw_context_menu(cv: &mut Canvas, mx: i32, my: i32) {
+    let mw = 196;
+    let row_h = 26;
+    let mh = (CTX_ITEMS.len() as i32) * row_h + 10;
+    let x = mx.min(cv.w - mw - 8).max(4);
+    let y = my.min(TASKBAR_Y - mh - 4).max(TOPBAR_H + 4);
+
+    cv.draw_soft_shadow(x, y, mw, mh, true);
+    cv.fill_round_rect(x, y, mw, mh, FIG_BG_WHITE);
+    cv.stroke_window_border(x, y, mw, mh, FIG_BORDER_LIGHT);
+
+    let (px, py, _) = pointer_state();
+    for (i, &label) in CTX_ITEMS.iter().enumerate() {
+        let ry = y + 5 + (i as i32) * row_h;
+        let hot = pt_in(px, py, x + 4, ry, mw - 8, row_h);
+        if hot {
+            cv.fill_round_rect(x + 4, ry, mw - 8, row_h, FIG_CARD_BLUE);
+        }
+        let col = if i == 8 { 0x00B9_1C1C } else { FIG_INK_DARK };
+        cv.draw_ui(x + 14, ry + 6, label, col, if hot { Style::Bold } else { Style::Regular });
+    }
 }
 
 fn present_frame() {
@@ -2750,295 +3345,10 @@ pub fn launch_recovery_mode() {
 }
 
 
-/// Real Windowed Userspace Terminal (`AppIcon::Terminal`).
-/// Runs commands right on the desktop without dropping to the full-screen kernel TTY.
-fn draw_terminal_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
-    cv.draw_soft_shadow(x, y, w, h, focused);
-    cv.fill_rect(x, y, w, h, 0x0010_1117);
-    cv.fill_rect(x + 1, y + 1, w - 2, TITLEBAR_H + 2, 0x0019_1B24);
-    cv.fill_rect(x + 1, y + TITLEBAR_H + 3, w - 2, 1, COL_GLASS_BORDER);
-    cv.stroke_window_border(x, y, w, h, if focused { COL_WIN_BORDER } else { COL_GLASS_BORDER });
-    cv.draw_ui(x + 14, y + 8, "Terminal  -  gsh (Userspace)", COL_INK, Style::Bold);
-    cv.draw_win_controls(x + w, y + 2, focused);
-
-    let (lines, count, in_buf, in_len) = crate::gfx::desktop_state::term_snapshot();
-    let mut ty = y + 42;
-    for i in 0..count {
-        if ty > y + h - 44 { break; }
-        let s = lines[i].as_str();
-        let col = if s.starts_with("lucid@gumball") {
-            COL_ACCENT_SOFT
-        } else if s.starts_with("[PASS]") || s.starts_with("  [LIVE]") {
-            COL_LIVE
-        } else if s.starts_with("gsh:") {
-            0x00F8_7171
-        } else {
-            0x00E2_E4EE
-        };
-        cv.draw_ui_clipped(x + 14, ty, x + w - 14, s, col, Style::Regular);
-        ty += 20;
-    }
-
-    // Active prompt line at bottom
-    let py = y + h - 32;
-    cv.fill_rect(x + 1, py - 6, w - 2, 1, COL_GLASS_BORDER);
-    let in_str = core::str::from_utf8(&in_buf[..in_len]).unwrap_or("");
-    let mut prompt = StackBuf::<96>::new();
-    let _ = write!(prompt, "lucid@gumball:~$ {}", in_str);
-    cv.draw_ui_clipped(x + 14, py + 2, x + w - 20, prompt.as_str(), COL_INK, Style::Bold);
-    let cur_x = (x + 14 + ui_font::measure(prompt.as_str(), Style::Bold) + 2).min(x + w - 16);
-    cv.fill_rect(cur_x, py + 2, 7, 15, COL_ACCENT_SOFT);
-}
-
-/// Real Activity Monitor (`AppIcon::Monitor`) — 100% live kernel telemetry, ZERO fake graphs.
-fn draw_monitor_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused: bool) {
-    cv.draw_soft_shadow(x, y, w, h, focused);
-    cv.fill_rect(x, y, w, h, FIG_BG_WHITE);
-    cv.fill_rect(x + 1, y + 1, w - 2, TITLEBAR_H + 4, FIG_BG_CHROME);
-    cv.fill_rect(x + 1, y + TITLEBAR_H + 5, w - 2, 1, FIG_BORDER_LIGHT);
-    cv.stroke_window_border(x, y, w, h, FIG_BORDER_LIGHT);
-    cv.draw_ui(x + 16, y + 8, "Activity Monitor  -  Live Kernel Telemetry", FIG_INK_DARK, Style::Bold);
-    draw_light_win_controls(cv, x + w, y + 2, focused);
-
-    let tab = crate::gfx::desktop_state::monitor_tab();
-    let tabs = ["Processes", "Services", "Hardware", "Memory"];
-    let mut tx = x + 18;
-    for (i, name) in tabs.iter().enumerate() {
-        let active = tab == i as u8;
-        let tw = 112;
-        cv.fill_round_rect(tx, y + 44, tw, 26, if active { FIG_CARD_BLUE } else { FIG_BG_SHEET });
-        cv.stroke_window_border(tx, y + 44, tw, 26, if active { FIG_SIGNAL } else { FIG_BORDER_LIGHT });
-        let lw = ui_font::measure(name, Style::Bold);
-        cv.draw_ui(tx + (tw - lw) / 2, y + 49, name, if active { FIG_SIGNAL } else { FIG_INK_DARK }, Style::Bold);
-        tx += tw + 10;
-    }
-
-    let cx = x + 18;
-    let cw = w - 36;
-    let mut ry = y + 82;
-
-    match tab {
-        0 => {
-            // Live Kernel Tasks (task::snapshot_tasks)
-            cv.fill_rect(cx, ry, cw, 22, FIG_BG_SHEET);
-            cv.fill_rect(cx, ry + 22, cw, 1, FIG_BORDER_LIGHT);
-            cv.draw_ui(cx + 10, ry + 5, "PID", FIG_INK_MUTED, Style::SmallBold);
-            cv.draw_ui(cx + 80, ry + 5, "Process Name", FIG_INK_MUTED, Style::SmallBold);
-            cv.draw_ui(cx + 340, ry + 5, "Mach Port", FIG_INK_MUTED, Style::SmallBold);
-            cv.draw_ui(cx + 460, ry + 5, "State", FIG_INK_MUTED, Style::SmallBold);
-            ry += 26;
-            let tasks = crate::kernel::task::snapshot_tasks();
-            let mut row_i = 0usize;
-            for tk in tasks.iter() {
-                if tk.state == crate::kernel::task::TaskState::Unused { continue; }
-                if ry + 20 > y + h - 34 { break; }
-                if row_i % 2 == 1 { cv.fill_rect(cx, ry - 2, cw, 20, FIG_BG_SHEET); }
-                let mut pb = StackBuf::<12>::new(); let _ = write!(pb, "{}", tk.pid);
-                let mut mb = StackBuf::<12>::new(); let _ = write!(mb, "{}", tk.task_port);
-                let mut sb = StackBuf::<16>::new(); let _ = write!(sb, "{:?}", tk.state);
-                cv.draw_ui(cx + 10, ry + 1, pb.as_str(), FIG_INK_MUTED, Style::Regular);
-                cv.draw_ui_clipped(cx + 80, ry + 1, cx + 330, tk.name, FIG_INK_DARK, Style::Bold);
-                cv.draw_ui(cx + 340, ry + 1, mb.as_str(), FIG_INK_MUTED, Style::Regular);
-                cv.draw_ui(cx + 460, ry + 1, sb.as_str(), 0x0015_803D, Style::SmallBold);
-                ry += 21;
-                row_i += 1;
-            }
-        }
-        1 => {
-            // Live Gumball Background Daemons
-            cv.fill_rect(cx, ry, cw, 22, FIG_BG_SHEET);
-            cv.fill_rect(cx, ry + 22, cw, 1, FIG_BORDER_LIGHT);
-            cv.draw_ui(cx + 10, ry + 5, "PID", FIG_INK_MUTED, Style::SmallBold);
-            cv.draw_ui(cx + 68, ry + 5, "Service Domain", FIG_INK_MUTED, Style::SmallBold);
-            cv.draw_ui(cx + 320, ry + 5, "Description", FIG_INK_MUTED, Style::SmallBold);
-            ry += 26;
-            let svcs = crate::gumball::services::snapshot();
-            let mut row_i = 0usize;
-            for s in svcs.iter() {
-                if s.state == crate::gumball::services::ServiceState::Unused { continue; }
-                if ry + 20 > y + h - 34 { break; }
-                if row_i % 2 == 1 { cv.fill_rect(cx, ry - 2, cw, 20, FIG_BG_SHEET); }
-                let mut pb = StackBuf::<10>::new(); let _ = write!(pb, "{}", s.pid);
-                cv.draw_ui(cx + 10, ry + 1, pb.as_str(), FIG_INK_MUTED, Style::Regular);
-                cv.draw_ui_clipped(cx + 68, ry + 1, cx + 312, s.domain, FIG_INK_DARK, Style::Bold);
-                cv.draw_ui_clipped(cx + 320, ry + 1, cx + cw - 8, s.desc, FIG_INK_MUTED, Style::Regular);
-                ry += 21;
-                row_i += 1;
-            }
-        }
-        2 => {
-            // Real Live Hardware Drivers
-            cv.fill_rect(cx, ry, cw, 22, FIG_BG_SHEET);
-            cv.fill_rect(cx, ry + 22, cw, 1, FIG_BORDER_LIGHT);
-            cv.draw_ui(cx + 10, ry + 5, "Driver", FIG_INK_MUTED, Style::SmallBold);
-            cv.draw_ui(cx + 210, ry + 5, "Class", FIG_INK_MUTED, Style::SmallBold);
-            cv.draw_ui(cx + 340, ry + 5, "MMIO / I/O Base", FIG_INK_MUTED, Style::SmallBold);
-            cv.draw_ui(cx + 520, ry + 5, "State", FIG_INK_MUTED, Style::SmallBold);
-            ry += 26;
-            let drvs = drivers::snapshot();
-            let mut row_i = 0usize;
-            for d in drvs.iter() {
-                if !d.active || d.state != drivers::DriverState::Live { continue; }
-                if ry + 20 > y + h - 34 { break; }
-                if row_i % 2 == 1 { cv.fill_rect(cx, ry - 2, cw, 20, FIG_BG_SHEET); }
-                let mut cb = StackBuf::<16>::new(); let _ = write!(cb, "{:?}", d.class);
-                let mut ab = StackBuf::<24>::new(); let _ = write!(ab, "{:#x}", d.base_addr);
-                cv.draw_ui_clipped(cx + 10, ry + 1, cx + 200, d.name, FIG_INK_DARK, Style::Bold);
-                cv.draw_ui(cx + 210, ry + 1, cb.as_str(), FIG_INK_MUTED, Style::Regular);
-                cv.draw_ui(cx + 340, ry + 1, ab.as_str(), FIG_INK_MUTED, Style::Regular);
-                cv.draw_ui(cx + 520, ry + 1, "Live Hardware", 0x0015_803D, Style::SmallBold);
-                ry += 21;
-                row_i += 1;
-            }
-        }
-        _ => {
-            // Real Physical Memory & Kernel Subsystems
-            let (free_p, total_p) = crate::mm::stats();
-            let used_p = total_p.saturating_sub(free_p);
-            cv.fill_round_rect(cx, ry, cw, 82, FIG_BG_SHEET);
-            cv.stroke_window_border(cx, ry, cw, 82, FIG_BORDER_LIGHT);
-            let mut mb = StackBuf::<72>::new();
-            let _ = write!(mb, "Kernel PMM Pool: {} KiB used / {} KiB total ({} free 4KB pages)", used_p * 4, total_p * 4, free_p);
-            cv.draw_ui(cx + 16, ry + 16, mb.as_str(), FIG_INK_BLACK, Style::Bold);
-            let bw = cw - 32;
-            cv.fill_round_rect(cx + 16, ry + 46, bw, 14, FIG_BG_CHROME);
-            let fw = ((bw as usize * used_p) / total_p.max(1)).max(8) as i32;
-            cv.fill_round_rect(cx + 16, ry + 46, fw, 14, FIG_SIGNAL);
-
-            let (live_d, total_d) = drivers::counts();
-            let ms = time::uptime_ms();
-            let mut sb = StackBuf::<84>::new();
-            let _ = write!(sb, "Uptime: {}.{:03}s  |  Mach IPC Ports: {}  |  VFS Nodes: {}", ms / 1000, ms % 1000, crate::kernel::ipc::active_port_count(), fs::node_count());
-            cv.draw_ui(cx + 4, ry + 104, sb.as_str(), FIG_INK_DARK, Style::Bold);
-            let mut db = StackBuf::<84>::new();
-            let _ = write!(db, "Architecture: {}  |  Daemons: {}  |  Drivers: {} live / {} total", crate::arch::ARCH_NAME, crate::gumball::services::running_count(), live_d, total_d);
-            cv.draw_ui(cx + 4, ry + 128, db.as_str(), FIG_INK_MUTED, Style::Regular);
-        }
-    }
-
-    let fy = y + h - 28;
-    cv.fill_rect(x + 1, fy - 4, w - 2, 1, FIG_BORDER_LIGHT);
-    let (live_d, total_d) = drivers::counts();
-    let mut ft = StackBuf::<84>::new();
-    let _ = write!(ft, "100% Live Kernel Data  |  {} running daemons  |  {} live / {} registered drivers", crate::gumball::services::running_count(), live_d, total_d);
-    cv.draw_ui(cx, fy + 2, ft.as_str(), FIG_INK_MUTED, Style::SmallBold);
-}
-
-/// Real Quick Settings / Control Center Flyout (top-right tray click).
-fn draw_quick_settings_flyout(cv: &mut Canvas) {
-    let w = 316;
-    let h = 326;
-    let x = cv.w - w - 12;
-    let y = TOPBAR_H + 8;
-    cv.draw_soft_shadow(x, y, w, h, true);
-    cv.fill_round_rect(x, y, w, h, FIG_BG_WHITE);
-    cv.stroke_window_border(x, y, w, h, FIG_BORDER_LIGHT);
-
-    cv.draw_ui(x + 16, y + 12, "Control Center", FIG_INK_BLACK, Style::Bold);
-    let mut ub = StackBuf::<24>::new();
-    let _ = write!(ub, "Up {}s", time::uptime_ms() / 1000);
-    let uw = ui_font::measure(ub.as_str(), Style::SmallBold);
-    cv.draw_ui(x + w - uw - 14, y + 14, ub.as_str(), FIG_INK_MUTED, Style::SmallBold);
-    cv.fill_rect(x + 12, y + 36, w - 24, 1, FIG_BORDER_LIGHT);
-
-    // Row 1: Audio Volume - / + / Mute / Chime
-    let aud = drivers::audio::snapshot();
-    let mut vb = StackBuf::<40>::new();
-    let _ = write!(vb, "Audio: {}%{}", aud.volume_pct, if aud.muted { " (Muted)" } else { "" });
-    cv.draw_ui(x + 16, y + 48, vb.as_str(), FIG_INK_DARK, Style::Bold);
-    let btns = [("-", x + 16), ("+", x + 64), ("Mute", x + 112), ("Chime", x + 198)];
-    let bws = [42, 42, 80, 102];
-    for (i, &(lbl, bx)) in btns.iter().enumerate() {
-        let bw = bws[i];
-        let active = (i == 2 && aud.muted) || i == 3;
-        cv.fill_round_rect(bx, y + 68, bw, 28, if active { FIG_CARD_BLUE } else { FIG_BG_SHEET });
-        cv.stroke_window_border(bx, y + 68, bw, 28, if active { FIG_SIGNAL } else { FIG_BORDER_LIGHT });
-        let lw = ui_font::measure(lbl, Style::Bold);
-        cv.draw_ui(bx + (bw - lw) / 2, y + 75, lbl, FIG_INK_DARK, Style::Bold);
-    }
-
-    // Row 2: Do Not Disturb + Power Profile
-    let (_, dnd) = crate::sysapi::notify::snapshot();
-    cv.fill_round_rect(x + 16, y + 108, w - 32, 32, if dnd { FIG_CARD_VIOLET } else { FIG_BG_SHEET });
-    cv.stroke_window_border(x + 16, y + 108, w - 32, 32, if dnd { FIG_SIGNAL } else { FIG_BORDER_LIGHT });
-    cv.draw_ui(x + 28, y + 117, if dnd { "Do Not Disturb: ON" } else { "Do Not Disturb: OFF" }, FIG_INK_DARK, Style::Bold);
-
-    let pwr = crate::sysapi::clipboard::power_snapshot();
-    cv.draw_ui(x + 16, y + 150, "Power Profile", FIG_INK_MUTED, Style::SmallBold);
-    let profiles = [
-        ("Low", crate::sysapi::clipboard::PowerProfile::LowPower),
-        ("Balanced", crate::sysapi::clipboard::PowerProfile::Balanced),
-        ("Perf", crate::sysapi::clipboard::PowerProfile::Performance),
-    ];
-    for (i, &(lbl, prof)) in profiles.iter().enumerate() {
-        let bx = x + 16 + (i as i32) * 96;
-        let active = pwr.profile == prof;
-        cv.fill_round_rect(bx, y + 168, 90, 28, if active { FIG_CARD_MINT } else { FIG_BG_SHEET });
-        cv.stroke_window_border(bx, y + 168, 90, 28, if active { 0x0039_BAA4 } else { FIG_BORDER_LIGHT });
-        let lw = ui_font::measure(lbl, Style::Bold);
-        cv.draw_ui(bx + (90 - lw) / 2, y + 175, lbl, FIG_INK_DARK, Style::Bold);
-    }
-
-    // Row 3: Quick Theme & Corners
-    let cfg = config();
-    cv.draw_ui(x + 16, y + 206, "Desktop Theme & Frame", FIG_INK_MUTED, Style::SmallBold);
-    let wp_lbl = if cfg.wallpaper == WallpaperKind::Violet { "Wallpaper: Violet" } else { "Wallpaper: Obsidian" };
-    cv.fill_round_rect(x + 16, y + 224, 140, 28, FIG_BG_SHEET);
-    cv.stroke_window_border(x + 16, y + 224, 140, 28, FIG_BORDER_LIGHT);
-    cv.draw_ui(x + 24, y + 231, wp_lbl, FIG_INK_DARK, Style::SmallBold);
-
-    let cr_lbl = if cfg.corners == CornerStyle::Rounded { "Corners: Round" } else { "Corners: Sharp" };
-    cv.fill_round_rect(x + 164, y + 224, 136, 28, FIG_BG_SHEET);
-    cv.stroke_window_border(x + 164, y + 224, 136, 28, FIG_BORDER_LIGHT);
-    cv.draw_ui(x + 176, y + 231, cr_lbl, FIG_INK_DARK, Style::SmallBold);
-
-    // Row 4: Real Hardware Radio Status + Kernel TTY button
-    let net_s = if has_live_hardware_nic() { "NIC: Hardware Live" } else { "NIC: Standby (No HW)" };
-    cv.draw_ui(x + 16, y + 264, net_s, FIG_INK_MUTED, Style::SmallBold);
-    cv.fill_round_rect(x + 16, y + 284, w - 32, 30, FIG_BG_CHROME);
-    cv.stroke_window_border(x + 16, y + 284, w - 32, 30, FIG_BORDER_LIGHT);
-    let tty_lbl = "Drop to Kernel Console (gsh)";
-    let tw = ui_font::measure(tty_lbl, Style::Bold);
-    cv.draw_ui(x + (w - tw) / 2, y + 292, tty_lbl, FIG_INK_DARK, Style::Bold);
-}
-
-/// Real Right-Click Context Menu on the Desktop.
-const CTX_ITEMS: [&str; 7] = [
-    "Open Terminal",
-    "Open Files",
-    "Activity Monitor",
-    "App Manager (.lap)",
-    "Switch Wallpaper",
-    "Settings",
-    "Send Test Notification",
-];
-
-fn draw_context_menu(cv: &mut Canvas, mx: i32, my: i32) {
-    let w = 204;
-    let row_h = 28;
-    let h = (CTX_ITEMS.len() as i32) * row_h + 12;
-    let x = mx.clamp(6, cv.w - w - 6);
-    let y = my.clamp(TOPBAR_H + 6, TASKBAR_Y - h - 6);
-
-    cv.draw_soft_shadow(x, y, w, h, true);
-    cv.fill_round_rect(x, y, w, h, FIG_BG_WHITE);
-    cv.stroke_window_border(x, y, w, h, FIG_BORDER_LIGHT);
-
-    let (px, py, _) = pointer_state();
-    for (i, &lbl) in CTX_ITEMS.iter().enumerate() {
-        let ry = y + 6 + (i as i32) * row_h;
-        let hot = pt_in(px, py, x + 4, ry, w - 8, row_h);
-        if hot {
-            cv.fill_round_rect(x + 4, ry, w - 8, row_h, FIG_CARD_BLUE);
-        }
-        cv.draw_ui(x + 14, ry + 7, lbl, if hot { FIG_SIGNAL } else { FIG_INK_DARK }, if hot { Style::Bold } else { Style::Regular });
-    }
-}
-
 /// Live interactive PS/2 mouse + keyboard desktop session (x86_64 / HP 15-bw094au).
-/// Full left-click, right-click context menu, Quick Settings flyout, windowed Terminal,
-/// real Activity Monitor, interactive Calculator/Files/Notes/Clock/App Manager/Settings,
-/// and 28x28 dirty-rect zero-lag cursor blitting.
+/// Full left-click, right-click context menu, Quick Settings flyout, interactive GUI Terminal,
+/// working Calculator, live System Monitor, clickable Files/Clock/Media/Settings/AppMgr,
+/// and zero-lag 28x28 dirty-rect cursor updates.
 #[cfg(target_arch = "x86_64")]
 pub fn run_live_desktop() {
     let Some(fb) = gfx::info() else { return };
@@ -3054,8 +3364,9 @@ pub fn run_live_desktop() {
         oobe_stage: None,
         oobe_spin: 0,
     };
-    let mut quick_settings = false;
+    let mut quick_settings_open = false;
     let mut ctx_menu: Option<(i32, i32)> = None;
+
     let mut cx = w / 2;
     let mut cy = h / 2;
     let mut prev_left = false;
@@ -3108,7 +3419,7 @@ pub fn run_live_desktop() {
         }
     };
 
-    let render_scene = |st: &DemoState, qs: bool, cm: Option<(i32, i32)>| {
+    let render_scene_no_cursor = |st: &DemoState, qs_open: bool, ctx_m: Option<(i32, i32)>| {
         let cfg = config();
         let mut cv = Canvas { w, h, corners: cfg.corners };
         cv.draw_alpine_wallpaper();
@@ -3124,43 +3435,23 @@ pub fn run_live_desktop() {
                 }
                 Some(AppIcon::Files) => {
                     draw_files_window(&mut cv, 260, 84, 760, 504, true);
-                    draw_topbar(&mut cv, "Files", &["File", "Edit", "View", "Go", "Window"], 0);
+                    draw_topbar(&mut cv, "Files", &["File", "Edit", "View", "Go"], 0);
                     draw_taskbar(&mut cv, Some(AppIcon::Files), false, 0);
                 }
                 Some(AppIcon::Prism) => {
                     draw_prism_window(&mut cv, 230, 88, 820, 488, true);
-                    draw_topbar(&mut cv, "Prism", &["File", "Edit", "View", "History", "Window"], 0);
+                    draw_topbar(&mut cv, "Prism", &["File", "Edit", "View", "History"], 0);
                     draw_taskbar(&mut cv, Some(AppIcon::Prism), false, 0);
                 }
                 Some(AppIcon::Terminal) => {
-                    draw_terminal_window(&mut cv, 280, 120, 720, 420, true);
-                    draw_topbar(&mut cv, "Terminal", &["Shell", "Edit", "View", "Window"], 0);
+                    draw_terminal_window(&mut cv, 260, 110, 760, 444, true);
+                    draw_topbar(&mut cv, "Terminal", &["Shell", "Edit", "View"], 0);
                     draw_taskbar(&mut cv, Some(AppIcon::Terminal), false, 0);
                 }
                 Some(AppIcon::Monitor) => {
-                    draw_monitor_window(&mut cv, 250, 102, 780, 464, true);
-                    draw_topbar(&mut cv, "Activity Monitor", &["Processes", "Services", "Hardware", "Memory"], 0);
+                    draw_monitor_window(&mut cv, 260, 108, 760, 452, true);
+                    draw_topbar(&mut cv, "System Monitor", &["Processes", "Memory", "Drivers"], 0);
                     draw_taskbar(&mut cv, Some(AppIcon::Monitor), false, 0);
-                }
-                Some(AppIcon::Calculator) => {
-                    draw_calculator_window(&mut cv, 460, 108, 360, 432);
-                    draw_topbar(&mut cv, "Calculator", &["Mode", "Edit", "View"], 0);
-                    draw_taskbar(&mut cv, Some(AppIcon::Calculator), false, 0);
-                }
-                Some(AppIcon::Media) => {
-                    draw_media_window(&mut cv, 340, 150, 600, 276);
-                    draw_topbar(&mut cv, "Media", &["Playback", "Library", "Window"], 0);
-                    draw_taskbar(&mut cv, Some(AppIcon::Media), false, 0);
-                }
-                Some(AppIcon::Clock) => {
-                    draw_clock_window(&mut cv, 360, 154, 560, 286);
-                    draw_topbar(&mut cv, "Clock", &["World", "Alarms", "Timer"], 0);
-                    draw_taskbar(&mut cv, Some(AppIcon::Clock), false, 0);
-                }
-                Some(AppIcon::Notes) => {
-                    draw_notes_window(&mut cv, 260, 128, 760, 360);
-                    draw_topbar(&mut cv, "Notes", &["File", "Edit", "Format"], 0);
-                    draw_taskbar(&mut cv, Some(AppIcon::Notes), false, 0);
                 }
                 Some(AppIcon::Modules) => {
                     draw_appmgr_window(&mut cv, 260, 114, 760, 444, true);
@@ -3172,31 +3463,47 @@ pub fn run_live_desktop() {
                     draw_topbar(&mut cv, "Settings", &["System", "Display", "Network"], 0);
                     draw_taskbar(&mut cv, Some(AppIcon::Settings), false, 0);
                 }
-                _ => {
-                    draw_topbar(&mut cv, "Lucid", &[], 0);
-                    draw_taskbar(&mut cv, st.active_app, false, 0);
+                Some(AppIcon::Media) => {
+                    draw_media_window(&mut cv, 340, 150, 600, 276);
+                    draw_topbar(&mut cv, "Media", &["Playback", "Library"], 0);
+                    draw_taskbar(&mut cv, Some(AppIcon::Media), false, 0);
+                }
+                Some(AppIcon::Calculator) => {
+                    draw_calculator_window(&mut cv, 460, 108, 360, 432);
+                    draw_topbar(&mut cv, "Calculator", &["Mode", "Edit"], 0);
+                    draw_taskbar(&mut cv, Some(AppIcon::Calculator), false, 0);
+                }
+                Some(AppIcon::Clock) => {
+                    draw_clock_window(&mut cv, 360, 154, 560, 286);
+                    draw_topbar(&mut cv, "Clock", &["World", "Timezone"], 0);
+                    draw_taskbar(&mut cv, Some(AppIcon::Clock), false, 0);
+                }
+                Some(AppIcon::Notes) => {
+                    draw_notes_window(&mut cv, 260, 128, 760, 360);
+                    draw_topbar(&mut cv, "Notes", &["File", "Edit"], 0);
+                    draw_taskbar(&mut cv, Some(AppIcon::Notes), false, 0);
                 }
             }
         }
-        if qs {
+        if qs_open {
             draw_quick_settings_flyout(&mut cv);
         } else {
             draw_notification_toasts(&mut cv);
         }
-        if let Some((mx, my)) = cm {
+        if let Some((mx, my)) = ctx_m {
             draw_context_menu(&mut cv, mx, my);
         }
         present_frame();
     };
 
     set_pointer(cx, cy, false);
-    render_scene(&st, quick_settings, ctx_menu);
+    render_scene_no_cursor(&st, quick_settings_open, ctx_menu);
     save_and_draw_cursor(cx, cy, &mut saved_bg, &mut saved_x, &mut saved_y);
 
     loop {
         let mut moved = false;
-        let mut lclick = false;
-        let mut rclick = false;
+        let mut left_clicked = false;
+        let mut right_clicked = false;
         let mut cur_left = prev_left;
         let mut cur_right = prev_right;
         let mut exit_gui = false;
@@ -3204,36 +3511,62 @@ pub fn run_live_desktop() {
 
         while let Some(ev) = crate::arch::ps2_poll_event() {
             match ev {
-                crate::arch::Ps2Event::Key(27) => {
-                    if ctx_menu.is_some() { ctx_menu = None; scene_dirty = true; }
-                    else if quick_settings { quick_settings = false; scene_dirty = true; }
-                    else if st.launchpad_open { st.launchpad_open = false; scene_dirty = true; }
-                    else { exit_gui = true; break; }
-                }
-                crate::arch::Ps2Event::Key(3) => { exit_gui = true; break; }
-                crate::arch::Ps2Event::Key(ch) => {
+                crate::arch::Ps2Event::Key(k) => {
                     if st.active_app == Some(AppIcon::Terminal) {
-                        if crate::gfx::desktop_state::term_on_key(ch) {
-                            exit_gui = true;
-                            break;
-                        }
-                        scene_dirty = true;
-                    } else if st.active_app == Some(AppIcon::Notes) {
-                        crate::gfx::desktop_state::notes_on_key(ch);
-                        scene_dirty = true;
-                    } else if st.active_app == Some(AppIcon::Calculator) {
-                        match ch {
-                            b'0'..=b'9' | b'+' | b'-' | b'*' | b'/' | b'%' | b'=' => {
-                                let buf = [ch];
-                                if let Ok(s) = core::str::from_utf8(&buf) {
-                                    crate::gfx::desktop_state::calc_press(s);
+                        match k {
+                            27 => {
+                                st.active_app = None;
+                                scene_dirty = true;
+                            }
+                            b'\r' | b'\n' => {
+                                let mut cmd_copy = [0u8; 64];
+                                let clen;
+                                {
+                                    let mut t = GUI_TERM.lock();
+                                    clen = t.input_len;
+                                    cmd_copy[..clen].copy_from_slice(&t.input[..clen]);
+                                    t.input_len = 0;
+                                }
+                                let s = core::str::from_utf8(&cmd_copy[..clen]).unwrap_or("");
+                                if gui_term_exec(s) {
+                                    st.active_app = None;
+                                }
+                                scene_dirty = true;
+                            }
+                            0x08 | 0x7f => {
+                                let mut t = GUI_TERM.lock();
+                                if t.input_len > 0 {
+                                    t.input_len -= 1;
                                     scene_dirty = true;
                                 }
                             }
-                            b'\r' | b'\n' => { crate::gfx::desktop_state::calc_press("="); scene_dirty = true; }
-                            0x08 | 0x7f => { crate::gfx::desktop_state::calc_press("DEL"); scene_dirty = true; }
-                            b'c' | b'C' => { crate::gfx::desktop_state::calc_press("AC"); scene_dirty = true; }
+                            0x20..=0x7e => {
+                                let mut t = GUI_TERM.lock();
+                                if t.input_len < 63 {
+                                    let i = t.input_len;
+                                    t.input[i] = k;
+                                    t.input_len += 1;
+                                    scene_dirty = true;
+                                }
+                            }
                             _ => {}
+                        }
+                    } else if k == 27 || k == 3 {
+                        if ctx_menu.is_some() {
+                            ctx_menu = None;
+                            scene_dirty = true;
+                        } else if quick_settings_open {
+                            quick_settings_open = false;
+                            scene_dirty = true;
+                        } else if st.launchpad_open {
+                            st.launchpad_open = false;
+                            scene_dirty = true;
+                        } else if st.active_app.is_some() {
+                            st.active_app = None;
+                            scene_dirty = true;
+                        } else {
+                            exit_gui = true;
+                            break;
                         }
                     }
                 }
@@ -3243,16 +3576,19 @@ pub fn run_live_desktop() {
                         cy = (cy + dy).clamp(0, max_y);
                         moved = true;
                     }
-                    if left && !cur_left { lclick = true; }
-                    if right && !cur_right { rclick = true; }
-                    if left != cur_left { cur_left = left; moved = true; }
-                    cur_right = right;
+                    if left && !cur_left { left_clicked = true; }
+                    if right && !cur_right { right_clicked = true; }
+                    if left != cur_left || right != cur_right {
+                        cur_left = left;
+                        cur_right = right;
+                        moved = true;
+                    }
                 }
             }
         }
 
         if exit_gui { break; }
-        if !moved && !lclick && !rclick && !scene_dirty {
+        if !moved && !left_clicked && !right_clicked && !scene_dirty {
             core::hint::spin_loop();
             continue;
         }
@@ -3261,112 +3597,146 @@ pub fn run_live_desktop() {
         prev_right = cur_right;
         set_pointer(cx, cy, cur_left);
 
-        // Right-click opens desktop context menu anywhere!
-        if rclick {
-            quick_settings = false;
-            st.launchpad_open = false;
+        // Right-click opens/moves desktop context menu anywhere outside topbar/taskbar
+        if right_clicked {
+            quick_settings_open = false;
             ctx_menu = Some((cx, cy));
             scene_dirty = true;
         }
 
-        if lclick {
-            // 1. Context menu hit-test
+        if left_clicked {
+            let mut handled = false;
+
+            // 1. Context menu hit-testing (highest z-order)
             if let Some((mx, my)) = ctx_menu {
-                let mw = 204;
-                let row_h = 28;
-                let mh = (CTX_ITEMS.len() as i32) * row_h + 12;
-                let rx = mx.clamp(6, w - mw - 6);
-                let ry = my.clamp(TOPBAR_H + 6, TASKBAR_Y - mh - 6);
-                ctx_menu = None;
-                scene_dirty = true;
-                if pt_in(cx, cy, rx, ry, mw, mh) {
-                    let idx = ((cy - (ry + 6)) / row_h).clamp(0, (CTX_ITEMS.len() as i32) - 1);
+                let mw = 196;
+                let row_h = 26;
+                let mh = (CTX_ITEMS.len() as i32) * row_h + 10;
+                let x = mx.min(w - mw - 8).max(4);
+                let y = my.min(TASKBAR_Y - mh - 4).max(TOPBAR_H + 4);
+                if pt_in(cx, cy, x, y, mw, mh) {
+                    let idx = ((cy - (y + 5)) / row_h).clamp(0, (CTX_ITEMS.len() - 1) as i32) as usize;
                     match idx {
-                        0 => st.active_app = Some(AppIcon::Terminal),
-                        1 => st.active_app = Some(AppIcon::Files),
-                        2 => st.active_app = Some(AppIcon::Monitor),
-                        3 => st.active_app = Some(AppIcon::Modules),
-                        4 => {
+                        0 => { st.launchpad_open = false; st.active_app = Some(AppIcon::Terminal); }
+                        1 => { st.launchpad_open = false; st.active_app = Some(AppIcon::Files); }
+                        2 => { st.launchpad_open = false; st.active_app = Some(AppIcon::Monitor); }
+                        3 => { st.launchpad_open = false; st.active_app = Some(AppIcon::Modules); }
+                        4 => { st.launchpad_open = false; st.active_app = Some(AppIcon::Settings); }
+                        5 => {
                             let next = if config().wallpaper == WallpaperKind::Violet { WallpaperKind::Obsidian } else { WallpaperKind::Violet };
                             set_wallpaper(next);
                         }
-                        5 => st.active_app = Some(AppIcon::Settings),
-                        _ => {
-                            crate::sysapi::notify::push("Desktop", "Lucid OS 0.18.0", "Notification Center is active.", crate::sysapi::notify::Urgency::Normal);
+                        6 => {
+                            crate::sysapi::notify::push("Lucid OS", "Desktop Notification", "Live toast via org.lucid.notifyd", crate::sysapi::notify::Urgency::Normal);
                         }
+                        7 => { let _ = drivers::audio::play_chime(); }
+                        8 => drivers::power::reboot(),
+                        _ => {}
                     }
+                    handled = true;
                 }
-            } else if cy < TOPBAR_H && cx >= w - 240 {
-                // 2. Top-right tray toggles Quick Settings / Control Center flyout
-                quick_settings = !quick_settings;
+                ctx_menu = None;
                 scene_dirty = true;
-            } else if quick_settings {
-                // 3. Quick Settings Flyout hit-testing
-                let qx = w - 316 - 12;
-                let qy = TOPBAR_H + 8;
-                if !pt_in(cx, cy, qx, qy, 316, 326) {
-                    quick_settings = false;
+            }
+
+            // 2. Topbar click -> Top-right opens Quick Settings flyout, Top-left toggles Launchpad
+            if !handled && cy < TOPBAR_H {
+                if cx >= w - 220 {
+                    quick_settings_open = !quick_settings_open;
                     scene_dirty = true;
-                } else {
-                    if pt_in(cx, cy, qx + 16, qy + 68, 42, 28) {
+                    handled = true;
+                } else if cx <= 110 {
+                    st.launchpad_open = !st.launchpad_open;
+                    quick_settings_open = false;
+                    scene_dirty = true;
+                    handled = true;
+                }
+            }
+
+            // 3. Quick Settings flyout hit-testing
+            if !handled && quick_settings_open {
+                let fw = 304;
+                let fh = 314;
+                let fx = w - fw - 12;
+                let fy = TOPBAR_H + 8;
+                if pt_in(cx, cy, fx, fy, fw, fh) {
+                    if pt_in(cx, cy, fx + 16, fy + 68, 42, 28) {
                         let v = drivers::audio::snapshot().volume_pct.saturating_sub(10);
                         drivers::audio::set_volume(v);
-                    } else if pt_in(cx, cy, qx + 64, qy + 68, 42, 28) {
-                        let v = (drivers::audio::snapshot().volume_pct + 10).min(100);
+                    } else if pt_in(cx, cy, fx + 64, fy + 68, 42, 28) {
+                        let v = drivers::audio::snapshot().volume_pct.saturating_add(10).min(100);
                         drivers::audio::set_volume(v);
-                    } else if pt_in(cx, cy, qx + 112, qy + 68, 80, 28) {
+                    } else if pt_in(cx, cy, fx + 112, fy + 68, 68, 28) {
                         let _ = drivers::audio::toggle_mute();
-                    } else if pt_in(cx, cy, qx + 198, qy + 68, 102, 28) {
+                    } else if pt_in(cx, cy, fx + 186, fy + 68, 102, 28) {
                         let _ = drivers::audio::play_chime();
-                    } else if pt_in(cx, cy, qx + 16, qy + 108, 284, 32) {
+                    } else if pt_in(cx, cy, fx + 16, fy + 108, 130, 42) {
                         let _ = crate::sysapi::notify::toggle_dnd();
-                    } else if pt_in(cx, cy, qx + 16, qy + 168, 90, 28) {
-                        crate::sysapi::clipboard::set_power_profile(crate::sysapi::clipboard::PowerProfile::LowPower);
-                    } else if pt_in(cx, cy, qx + 112, qy + 168, 90, 28) {
-                        crate::sysapi::clipboard::set_power_profile(crate::sysapi::clipboard::PowerProfile::Balanced);
-                    } else if pt_in(cx, cy, qx + 208, qy + 168, 90, 28) {
-                        crate::sysapi::clipboard::set_power_profile(crate::sysapi::clipboard::PowerProfile::Performance);
-                    } else if pt_in(cx, cy, qx + 16, qy + 224, 140, 28) {
+                    } else if pt_in(cx, cy, fx + 158, fy + 108, 130, 42) {
                         let next = if config().wallpaper == WallpaperKind::Violet { WallpaperKind::Obsidian } else { WallpaperKind::Violet };
                         set_wallpaper(next);
-                    } else if pt_in(cx, cy, qx + 164, qy + 224, 136, 28) {
-                        let next = if config().corners == CornerStyle::Rounded { CornerStyle::Sharp } else { CornerStyle::Rounded };
-                        set_corners(next);
-                    } else if pt_in(cx, cy, qx + 16, qy + 284, 284, 30) {
-                        exit_gui = true;
+                    } else if pt_in(cx, cy, fx + 16, fy + 184, 86, 28) {
+                        crate::sysapi::clipboard::set_power_profile(crate::sysapi::clipboard::PowerProfile::LowPower);
+                    } else if pt_in(cx, cy, fx + 108, fy + 184, 86, 28) {
+                        crate::sysapi::clipboard::set_power_profile(crate::sysapi::clipboard::PowerProfile::Balanced);
+                    } else if pt_in(cx, cy, fx + 200, fy + 184, 86, 28) {
+                        crate::sysapi::clipboard::set_power_profile(crate::sysapi::clipboard::PowerProfile::Performance);
+                    } else if pt_in(cx, cy, fx + 16, fy + 272, 130, 28) {
+                        quick_settings_open = false;
+                        st.launchpad_open = false;
+                        st.active_app = Some(AppIcon::Settings);
+                    } else if pt_in(cx, cy, fx + 158, fy + 272, 130, 28) {
+                        drivers::power::reboot();
                     }
                     scene_dirty = true;
+                    handled = true;
+                } else {
+                    quick_settings_open = false;
+                    scene_dirty = true;
                 }
-            } else if cx >= w - 320 && cy >= TOPBAR_H + 10 && cy <= TOPBAR_H + 200 && crate::sysapi::notify::count() > 0 {
-                // 4. Click notification toast to dismiss
+            }
+
+            // 4. Notification toast dismiss click
+            if !handled && !quick_settings_open && cx >= w - 320 && cy >= TOPBAR_H + 10 && cy <= TOPBAR_H + 200 && crate::sysapi::notify::count() > 0 {
                 crate::sysapi::notify::clear_all();
                 scene_dirty = true;
-            } else if cy >= TASKBAR_Y {
-                // 5. Taskbar hit-testing (exact 1:1 match with draw_taskbar)
+                handled = true;
+            }
+
+            // 5. Taskbar hit-testing (exact pixel match to draw_taskbar!)
+            if !handled && cy >= TASKBAR_Y {
                 let slot_w = 38;
                 let group_w = 34 + 10 + 6 * slot_w;
                 let x0 = (w - group_w) / 2;
                 if pt_in(cx, cy, x0, TASKBAR_Y + 4, 34, 36) {
                     st.launchpad_open = !st.launchpad_open;
                     scene_dirty = true;
+                    handled = true;
                 } else {
                     let pinned = [
-                        AppIcon::Files, AppIcon::Prism, AppIcon::Terminal,
-                        AppIcon::Monitor, AppIcon::Modules, AppIcon::Settings,
+                        AppIcon::Files,
+                        AppIcon::Prism,
+                        AppIcon::Terminal,
+                        AppIcon::Monitor,
+                        AppIcon::Modules,
+                        AppIcon::Settings,
                     ];
                     let mut bx = x0 + 46;
                     for &ic in pinned.iter() {
                         if pt_in(cx, cy, bx, TASKBAR_Y + 2, 34, 38) {
                             st.launchpad_open = false;
-                            st.active_app = if st.active_app == Some(ic) { None } else { Some(ic) };
+                            st.active_app = Some(ic);
                             scene_dirty = true;
+                            handled = true;
                             break;
                         }
                         bx += slot_w;
                     }
                 }
-            } else if st.launchpad_open {
-                // 6. Launchpad 5x2 grid hit-testing
+            }
+
+            // 6. Launchpad 5x2 grid hit-testing
+            if !handled && st.launchpad_open {
                 let apps = [
                     AppIcon::Files, AppIcon::Prism, AppIcon::Terminal, AppIcon::Monitor, AppIcon::Modules,
                     AppIcon::Settings, AppIcon::Media, AppIcon::Calculator, AppIcon::Clock, AppIcon::Notes,
@@ -3389,93 +3759,109 @@ pub fn run_live_desktop() {
                     st.active_app = Some(ic);
                 }
                 scene_dirty = true;
-            } else if let Some(app) = st.active_app {
-                // 7. Active window close 'X' + per-app interactive controls
-                let close_box = match app {
-                    AppIcon::Files      => (260 + 760 - 35, 84, 35, 32),
-                    AppIcon::Prism      => (230 + 820 - 35, 88, 35, 32),
-                    AppIcon::Terminal   => (280 + 720 - 35, 120, 35, 32),
-                    AppIcon::Monitor    => (250 + 780 - 35, 102, 35, 32),
-                    AppIcon::Settings   => (286 + 708 - 35, 114, 35, 32),
-                    AppIcon::Media      => (340 + 600 - 35, 150, 35, 32),
-                    AppIcon::Calculator => (460 + 360 - 35, 108, 35, 32),
-                    AppIcon::Clock      => (360 + 560 - 35, 154, 35, 32),
-                    AppIcon::Notes      => (260 + 760 - 35, 128, 35, 32),
-                    AppIcon::Modules    => (260 + 760 - 35, 114, 35, 32),
-                    _                   => (0, 0, 0, 0),
-                };
-                if pt_in(cx, cy, close_box.0, close_box.1, close_box.2, close_box.3) {
-                    st.active_app = None;
-                    scene_dirty = true;
-                } else {
-                    match app {
-                        AppIcon::Settings => {
-                            if pt_in(cx, cy, 818, 174, 76, 26) { set_corners(CornerStyle::Rounded); scene_dirty = true; }
-                            else if pt_in(cx, cy, 898, 174, 76, 26) { set_corners(CornerStyle::Sharp); scene_dirty = true; }
-                            else if pt_in(cx, cy, 818, 220, 76, 42) { set_wallpaper(WallpaperKind::Violet); scene_dirty = true; }
-                            else if pt_in(cx, cy, 898, 220, 76, 42) { set_wallpaper(WallpaperKind::Obsidian); scene_dirty = true; }
-                        }
-                        AppIcon::Monitor => {
-                            for i in 0..4i32 {
-                                if pt_in(cx, cy, 250 + 18 + i * 122, 102 + 44, 112, 26) {
-                                    crate::gfx::desktop_state::set_monitor_tab(i as u8);
-                                    scene_dirty = true;
-                                }
+                handled = true;
+            }
+
+            // 7. In-Window controls & close buttons for EVERY app!
+            if !handled {
+                if let Some(app) = st.active_app {
+                    let close_box = match app {
+                        AppIcon::Files      => (260 + 760 - 35, 84, 35, 32),
+                        AppIcon::Prism      => (230 + 820 - 35, 88, 35, 32),
+                        AppIcon::Terminal   => (260 + 760 - 35, 110, 35, 32),
+                        AppIcon::Monitor    => (260 + 760 - 35, 108, 35, 32),
+                        AppIcon::Modules    => (260 + 760 - 35, 114, 35, 32),
+                        AppIcon::Settings   => (286 + 708 - 35, 114, 35, 32),
+                        AppIcon::Media      => (340 + 600 - 35, 150, 35, 32),
+                        AppIcon::Calculator => (460 + 360 - 35, 108, 35, 32),
+                        AppIcon::Clock      => (360 + 560 - 35, 154, 35, 32),
+                        AppIcon::Notes      => (260 + 760 - 35, 128, 35, 32),
+                    };
+                    if pt_in(cx, cy, close_box.0, close_box.1, close_box.2, close_box.3) {
+                        st.active_app = None;
+                        scene_dirty = true;
+                    } else {
+                        match app {
+                            AppIcon::Settings => {
+                                if pt_in(cx, cy, 818, 174, 76, 26) { set_corners(CornerStyle::Rounded); scene_dirty = true; }
+                                else if pt_in(cx, cy, 898, 174, 76, 26) { set_corners(CornerStyle::Sharp); scene_dirty = true; }
+                                else if pt_in(cx, cy, 818, 220, 76, 42) { set_wallpaper(WallpaperKind::Violet); scene_dirty = true; }
+                                else if pt_in(cx, cy, 898, 220, 76, 42) { set_wallpaper(WallpaperKind::Obsidian); scene_dirty = true; }
                             }
-                        }
-                        AppIcon::Calculator => {
-                            const KEYS: [[&str; 4]; 5] = [
-                                ["AC", "+/-", "%", "/"],
-                                ["7",  "8",   "9", "x"],
-                                ["4",  "5",   "6", "-"],
-                                ["1",  "2",   "3", "+"],
-                                ["0",  ".",   "DEL", "="],
-                            ];
-                            let disp_x = 460 + 16;
-                            let bw = (360 - 32 - 24) / 4;
-                            let bh = 46;
-                            let ky0 = 108 + 46 + 94;
-                            for (r, row) in KEYS.iter().enumerate() {
-                                for (c, &lbl) in row.iter().enumerate() {
-                                    let bx = disp_x + (c as i32) * (bw + 8);
-                                    let by = ky0 + (r as i32) * (bh + 8);
-                                    if pt_in(cx, cy, bx, by, bw, bh) {
-                                        crate::gfx::desktop_state::calc_press(lbl);
+                            AppIcon::Files => {
+                                // Clickable sidebar folders at x=268..408, y=128 + idx*24
+                                for idx in 0..FILES_DIRS.len() {
+                                    let sy = 84 + 48 + (idx as i32) * 24 - 4;
+                                    if pt_in(cx, cy, 268, sy, 140, 24) {
+                                        *FILES_DIR_IDX.lock() = idx;
                                         scene_dirty = true;
+                                        break;
                                     }
                                 }
                             }
-                        }
-                        AppIcon::Files => {
-                            // Sidebar folder clicks
-                            for idx in 0..crate::gfx::desktop_state::FILE_DIRS.len() {
-                                let sy = 84 + 48 + (idx as i32) * 24 - 4;
-                                if pt_in(cx, cy, 268, sy, 140, 24) {
-                                    crate::gfx::desktop_state::set_files_dir(idx);
+                            AppIcon::Calculator => {
+                                const KEYS: [[&str; 4]; 5] = [
+                                    ["AC", "+/-", "%", "/"],
+                                    ["7",  "8",   "9", "x"],
+                                    ["4",  "5",   "6", "-"],
+                                    ["1",  "2",   "3", "+"],
+                                    ["0",  ".",   "DEL", "="],
+                                ];
+                                let disp_x = 460 + 16;
+                                let disp_w = 360 - 32;
+                                let gap = 8;
+                                let bw = (disp_w - gap * 3) / 4;
+                                let bh = 46;
+                                let ky0 = 108 + 46 + 94;
+                                for (r, row) in KEYS.iter().enumerate() {
+                                    for (c, &lbl) in row.iter().enumerate() {
+                                        let bx = disp_x + (c as i32) * (bw + gap);
+                                        let by = ky0 + (r as i32) * (bh + gap);
+                                        if pt_in(cx, cy, bx, by, bw, bh) {
+                                            calc_press(lbl);
+                                            scene_dirty = true;
+                                        }
+                                    }
+                                }
+                            }
+                            AppIcon::Media => {
+                                let py = 150 + 276 - 62;
+                                let x_end = 340 + 600;
+                                if pt_in(cx, cy, x_end - 224, py + 24, 46, 24) {
+                                    let v = drivers::audio::snapshot().volume_pct.saturating_sub(10);
+                                    drivers::audio::set_volume(v);
+                                    scene_dirty = true;
+                                } else if pt_in(cx, cy, x_end - 172, py + 24, 46, 24) {
+                                    let v = drivers::audio::snapshot().volume_pct.saturating_add(10).min(100);
+                                    drivers::audio::set_volume(v);
+                                    scene_dirty = true;
+                                } else if pt_in(cx, cy, x_end - 120, py + 24, 48, 24) {
+                                    let _ = drivers::audio::toggle_mute();
+                                    scene_dirty = true;
+                                } else if pt_in(cx, cy, x_end - 66, py + 24, 52, 24) {
+                                    let _ = drivers::audio::play_chime();
                                     scene_dirty = true;
                                 }
                             }
-                            // File row clicks
-                            let ry0 = 84 + 36 + 10 + 60 + 23;
-                            if pt_in(cx, cy, 260 + 170, ry0, 560, 260) {
-                                let r = ((cy - ry0) / 20).max(0) as usize;
-                                crate::gfx::desktop_state::set_files_row(r);
+                            AppIcon::Clock => {
+                                // Clickable timezone cards on right half of Clock window
+                                let rx = 360 + 18 + 248 + 16;
+                                let rw = 560 - 248 - 52;
+                                for (i, tz_item) in crate::sysapi::timezone::TIMEZONES.iter().take(4).enumerate() {
+                                    let ry = 154 + 50 + (i as i32) * 52;
+                                    if pt_in(cx, cy, rx, ry, rw, 46) {
+                                        let _ = crate::sysapi::timezone::set_timezone(tz_item.id);
+                                        scene_dirty = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            AppIcon::Monitor => {
+                                // Clicking anywhere inside Monitor refreshes live telemetry snapshot
                                 scene_dirty = true;
                             }
+                            _ => {}
                         }
-                        AppIcon::Clock => {
-                            // Click any of the 4 timezone rows to switch live system timezone!
-                            let rx = 360 + 18 + 248 + 16;
-                            let rw = 560 - 248 - 52;
-                            for i in 0..4usize {
-                                let ry = 154 + 50 + (i as i32) * 52;
-                                if pt_in(cx, cy, rx, ry, rw, 46) {
-                                    let _ = crate::sysapi::timezone::set_timezone(crate::sysapi::timezone::TIMEZONES[i].id);
-                                    scene_dirty = true;
-                                }
-                            }
-                        }
-                        _ => {}
                     }
                 }
             }
@@ -3484,7 +3870,7 @@ pub fn run_live_desktop() {
         if exit_gui { break; }
 
         if scene_dirty {
-            render_scene(&st, quick_settings, ctx_menu);
+            render_scene_no_cursor(&st, quick_settings_open, ctx_menu);
             save_and_draw_cursor(cx, cy, &mut saved_bg, &mut saved_x, &mut saved_y);
         } else {
             restore_cursor_bg(&saved_bg, saved_x, saved_y);
