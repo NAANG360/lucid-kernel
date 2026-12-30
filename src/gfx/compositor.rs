@@ -3172,6 +3172,10 @@ pub fn run_live_desktop() {
                     draw_topbar(&mut cv, "Settings", &["System", "Display", "Network"], 0);
                     draw_taskbar(&mut cv, Some(AppIcon::Settings), false, 0);
                 }
+                _ => {
+                    draw_topbar(&mut cv, "Lucid", &[], 0);
+                    draw_taskbar(&mut cv, st.active_app, false, 0);
+                }
             }
         }
         if qs {
@@ -3398,6 +3402,7 @@ pub fn run_live_desktop() {
                     AppIcon::Clock      => (360 + 560 - 35, 154, 35, 32),
                     AppIcon::Notes      => (260 + 760 - 35, 128, 35, 32),
                     AppIcon::Modules    => (260 + 760 - 35, 114, 35, 32),
+                    _                   => (0, 0, 0, 0),
                 };
                 if pt_in(cx, cy, close_box.0, close_box.1, close_box.2, close_box.3) {
                     st.active_app = None;
