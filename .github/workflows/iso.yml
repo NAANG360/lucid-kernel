@@ -29,7 +29,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xorriso mtools dosfstools qemu-system-x86 ovmf git
 
-      - name: Build x86_64 Lucid Kernel (v0.18.0)
+      - name: Build x86_64 Lucid Kernel (v0.19.0)
         run: |
           cargo build --release --target x86_64-unknown-none
           ls -lh target/x86_64-unknown-none/release/lucid-kernel
@@ -61,7 +61,7 @@ jobs:
           cat << 'EOF' > iso_root/boot/limine/limine.conf
           timeout: 3
 
-          /Lucid OS 0.18.0 (x86_64 - HP 15-bw094au)
+          /Lucid OS 0.19.0 (x86_64 - HP 15-bw094au)
               protocol: limine
               path: boot():/boot/lucid-kernel
               resolution: 1280x720x32
@@ -74,18 +74,18 @@ jobs:
             -no-emul-boot -boot-load-size 4 -boot-info-table -hfsplus \
             -apm-block-size 2048 --efi-boot boot/limine/limine-uefi-cd.bin \
             -efi-boot-part --efi-boot-image --protective-msdos-label \
-            iso_root -o lucid-os-0.18.0-x86_64.iso
+            iso_root -o lucid-os-0.19.0-x86_64.iso
 
-          ./limine-bin/limine bios-install lucid-os-0.18.0-x86_64.iso
-          sha256sum lucid-os-0.18.0-x86_64.iso > lucid-os-0.18.0-x86_64.iso.sha256
-          ls -lh lucid-os-0.18.0-x86_64.iso
+          ./limine-bin/limine bios-install lucid-os-0.19.0-x86_64.iso
+          sha256sum lucid-os-0.19.0-x86_64.iso > lucid-os-0.19.0-x86_64.iso.sha256
+          ls -lh lucid-os-0.19.0-x86_64.iso
 
       - name: Boot-test 646 MiB x86_64 ISO in QEMU (Auto-Boot Animation + Live GUI + HDA Audio)
         run: |
           mkfifo /tmp/qemu-x64-in
           qemu-system-x86_64 \
             -m 512M \
-            -cdrom lucid-os-0.18.0-x86_64.iso \
+            -cdrom lucid-os-0.19.0-x86_64.iso \
             -audiodev none,id=snd0 \
             -device intel-hda -device hda-duplex,audiodev=snd0 \
             -device rtl8139 \
@@ -106,7 +106,7 @@ jobs:
           wait $QEMU_PID 2>/dev/null || true
 
           cat qemu-x86_64.log
-          grep -q "Lucid Kernel 0.18.0 (x86_64)" qemu-x86_64.log
+          grep -q "Lucid Kernel 0.19.0 (x86_64)" qemu-x86_64.log
           grep -q "x86_64 PCIe Bus" qemu-x86_64.log
           grep -q "HDA Audio Ctrl" qemu-x86_64.log
           grep -q "HDA CORB/RIRB" qemu-x86_64.log
@@ -115,25 +115,25 @@ jobs:
       - name: Upload x86_64 Bootable ISO Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lucid-os-0.18.0-x86_64-iso
+          name: lucid-os-0.19.0-x86_64-iso
           path: |
-            lucid-os-0.18.0-x86_64.iso
-            lucid-os-0.18.0-x86_64.iso.sha256
+            lucid-os-0.19.0-x86_64.iso
+            lucid-os-0.19.0-x86_64.iso.sha256
             qemu-x86_64.log
 
-      - name: Publish Bootable ISO to GitHub Release (v0.18.0-x86_64)
+      - name: Publish Bootable ISO to GitHub Release (v0.19.0-x86_64)
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v0.18.0-x86_64"
+          TAG="v0.19.0-x86_64"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" lucid-os-0.18.0-x86_64.iso lucid-os-0.18.0-x86_64.iso.sha256 qemu-x86_64.log --clobber
+            gh release upload "$TAG" lucid-os-0.19.0-x86_64.iso lucid-os-0.19.0-x86_64.iso.sha256 qemu-x86_64.log --clobber
           else
             gh release create "$TAG" \
-              lucid-os-0.18.0-x86_64.iso \
-              lucid-os-0.18.0-x86_64.iso.sha256 \
+              lucid-os-0.19.0-x86_64.iso \
+              lucid-os-0.19.0-x86_64.iso.sha256 \
               qemu-x86_64.log \
-              --title "Lucid OS 0.18.0 (646 MiB x86_64 Hybrid UEFI+BIOS ISO — HP 15-bw094au)" \
+              --title "Lucid OS 0.19.0 (646 MiB x86_64 Hybrid UEFI+BIOS ISO — HP 15-bw094au)" \
               --notes "646 MiB Hybrid UEFI + BIOS ISO with 640 MiB FAT32 Lucid System RootFS, automatic boot animation -> live dirty-rect PS/2 mouse desktop, visible desktop notification toasts, and HDA CORB/RIRB 48kHz PCM startup chime."
           fi

@@ -39,7 +39,7 @@ pub fn init() {
     register_node(
         "/home/lucid/README.txt",
         NodeKind::RegularFile,
-        b"Welcome to Lucid OS 0.18.0.\nNative frosted-glass desktop with Start popover, Files, Prism, and Settings.\n",
+        b"Welcome to Lucid OS 0.19.0.\nNative frosted-glass desktop with Start popover, Files, Prism, and Settings.\n",
     );
     register_node(
         "/home/lucid/notes.md",
@@ -57,13 +57,13 @@ pub fn init() {
     register_node(
         "/etc/os-release",
         NodeKind::RegularFile,
-        b"NAME=\"Lucid\"\nINIT=\"Gumball\"\nVERSION=\"0.18.0\"\nID=lucid\nFORMATS=\"lap,lpk,lkx,llib,lbin\"\n",
+        b"NAME=\"Lucid\"\nINIT=\"Gumball\"\nVERSION=\"0.19.0\"\nID=lucid\nFORMATS=\"lap,lpk,lkx,llib,lbin\"\n",
     );
     register_node("/etc/hostname", NodeKind::RegularFile, b"lucid\n");
     register_node(
         "/proc/version",
         NodeKind::RegularFile,
-        b"Lucid Kernel 0.18.0 (Gumball PID 1)\n",
+        b"Lucid Kernel 0.19.0 (Gumball PID 1)\n",
     );
     register_node("/dev/console", NodeKind::CharDevice, b"");
     register_node("/dev/null", NodeKind::CharDevice, b"");

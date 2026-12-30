@@ -1045,7 +1045,7 @@ fn gui_term_ensure_init() {
     let mut t = GUI_TERM.lock();
     if !t.inited {
         t.inited = true;
-        t.push_line("Lucid OS 0.18.0 Userspace Terminal (gsh-gui)");
+        t.push_line("Lucid OS 0.19.0 Userspace Terminal (gsh-gui)");
         t.push_line("Type 'help' for commands, 'exit' to close window.");
     }
 }
@@ -1130,7 +1130,7 @@ fn gui_term_exec(raw: &str) -> bool {
         }
         "uname" => {
             let mut b = StackBuf::<80>::new();
-            let _ = write!(b, "Lucid OS 0.18.0 {} (Gumball PID 1)", crate::arch::ARCH_NAME);
+            let _ = write!(b, "Lucid OS 0.19.0 {} (Gumball PID 1)", crate::arch::ARCH_NAME);
             GUI_TERM.lock().push_line(b.as_str());
         }
         "uptime" => {
@@ -1706,7 +1706,7 @@ fn draw_settings_window(cv: &mut Canvas, x: i32, y: i32, w: i32, h: i32, focused
     cv.draw_ui_clipped(cx + 14, cy + 11, cx + cw - 12, sbuf.as_str(), FIG_INK_BLACK, Style::Bold);
     let (live_d, total_d) = drivers::counts();
     let mut dbuf = StackBuf::<80>::new();
-    let _ = write!(dbuf, "LucidOS 0.18.0 ({})  |  {} daemons  |  {} drivers ({} live)", crate::arch::ARCH_NAME, crate::gumball::services::running_count(), total_d, live_d);
+    let _ = write!(dbuf, "LucidOS 0.19.0 ({})  |  {} daemons  |  {} drivers ({} live)", crate::arch::ARCH_NAME, crate::gumball::services::running_count(), total_d, live_d);
     cv.draw_ui_clipped(cx + 14, cy + 32, cx + cw - 12, dbuf.as_str(), FIG_INK_MUTED, Style::SmallBold);
 }
 
@@ -2820,7 +2820,7 @@ fn draw_oobe_stage(cv: &mut Canvas, stage: u32, spin_step: u32) {
             let h1w = ui_font::measure(h1, Style::LargeBold);
             cv.draw_ui(cx - h1w / 2, cy - 84, h1, 0x0000_0000, Style::LargeBold);
 
-            let sub = "Running LucidOS 0.18.0  -  Your desktop. Your pace.";
+            let sub = "Running LucidOS 0.19.0  -  Your desktop. Your pace.";
             let sw = ui_font::measure(sub, Style::Regular);
             cv.draw_ui(cx - sw / 2, cy - 52, sub, 0x002E_2647, Style::Regular);
 
@@ -3306,7 +3306,7 @@ fn draw_recovery_frame(cv: &mut Canvas, fade: u32, fault_code: Option<&str>) {
         let fw = ui_font::measure(fbuf.as_str(), Style::SmallBold);
         cv.draw_ui(cx - fw / 2, cv.h - 38, fbuf.as_str(), fg_dim, Style::SmallBold);
     } else {
-        let meta = "Lucid Recovery 0.18.0  |  USB-C DFU Standby";
+        let meta = "Lucid Recovery 0.19.0  |  USB-C DFU Standby";
         let mw = ui_font::measure(meta, Style::SmallBold);
         cv.draw_ui(cx - mw / 2, cv.h - 38, meta, fg_dim, Style::SmallBold);
     }
@@ -3345,10 +3345,154 @@ pub fn launch_recovery_mode() {
 }
 
 
-/// Live interactive PS/2 mouse + keyboard desktop session (x86_64 / HP 15-bw094au).
-/// Full left-click, right-click context menu, Quick Settings flyout, interactive GUI Terminal,
-/// working Calculator, live System Monitor, clickable Files/Clock/Media/Settings/AppMgr,
-/// and zero-lag 28x28 dirty-rect cursor updates.
+/// Multi-Window Z-Order Manager & Click-and-Drag Titlebar Engine (x86_64 / HP 15-bw094au).
+#[cfg(target_arch = "x86_64")]
+const MAX_OPEN_WINDOWS: usize = 8;
+
+#[cfg(target_arch = "x86_64")]
+#[derive(Clone, Copy)]
+struct DesktopWindow {
+    app: AppIcon,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    minimized: bool,
+}
+
+#[cfg(target_arch = "x86_64")]
+impl DesktopWindow {
+    const fn empty() -> Self {
+        Self { app: AppIcon::Files, x: 0, y: 0, w: 0, h: 0, minimized: false }
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+#[derive(Clone, Copy)]
+struct DragState {
+    win_idx: usize,
+    grab_dx: i32,
+    grab_dy: i32,
+}
+
+#[cfg(target_arch = "x86_64")]
+struct WindowManager {
+    wins: [DesktopWindow; MAX_OPEN_WINDOWS],
+    count: usize,
+}
+
+#[cfg(target_arch = "x86_64")]
+impl WindowManager {
+    const fn new() -> Self {
+        Self { wins: [DesktopWindow::empty(); MAX_OPEN_WINDOWS], count: 0 }
+    }
+
+    fn default_rect(app: AppIcon, cascade: i32, screen_w: i32, screen_h: i32) -> (i32, i32, i32, i32) {
+        let (bx, by, bw, bh) = match app {
+            AppIcon::Files      => (180, 68, 760, 504),
+            AppIcon::Prism      => (150, 74, 820, 488),
+            AppIcon::Terminal   => (220, 96, 760, 444),
+            AppIcon::Monitor    => (200, 92, 760, 452),
+            AppIcon::Modules    => (210, 98, 760, 444),
+            AppIcon::Settings   => (240, 98, 708, 384),
+            AppIcon::Media      => (300, 134, 600, 276),
+            AppIcon::Calculator => (440, 96, 360, 432),
+            AppIcon::Clock      => (320, 138, 560, 286),
+            AppIcon::Notes      => (220, 114, 760, 360),
+            AppIcon::Trash      => (220, 88, 760, 504),
+        };
+        let off = (cascade % 5) * 26;
+        let x = (bx + off).clamp(8, (screen_w - bw - 8).max(8));
+        let y = (by + off).clamp(TOPBAR_H + 4, (screen_h - TASKBAR_H - bh - 4).max(TOPBAR_H + 4));
+        (x, y, bw, bh)
+    }
+
+    fn top_visible_idx(&self) -> Option<usize> {
+        for i in (0..self.count).rev() {
+            if !self.wins[i].minimized {
+                return Some(i);
+            }
+        }
+        None
+    }
+
+    fn focused_app(&self) -> Option<AppIcon> {
+        self.top_visible_idx().map(|i| self.wins[i].app)
+    }
+
+    /// Move window `idx` to the top of the Z-stack (`count - 1`) and return its new index.
+    fn raise(&mut self, idx: usize) -> usize {
+        if idx >= self.count || self.count == 0 {
+            return idx;
+        }
+        let win = self.wins[idx];
+        for i in idx..(self.count - 1) {
+            self.wins[i] = self.wins[i + 1];
+        }
+        let top = self.count - 1;
+        self.wins[top] = win;
+        self.wins[top].minimized = false;
+        top
+    }
+
+    /// Open `app` if not open, or raise/un-minimize it if already open.
+    fn open_or_focus(&mut self, app: AppIcon, screen_w: i32, screen_h: i32) {
+        for i in 0..self.count {
+            if self.wins[i].app == app {
+                self.raise(i);
+                return;
+            }
+        }
+        if self.count >= MAX_OPEN_WINDOWS {
+            // Evict bottom-most window when stack is full
+            for i in 1..self.count {
+                self.wins[i - 1] = self.wins[i];
+            }
+            self.count -= 1;
+        }
+        let (x, y, w, h) = Self::default_rect(app, self.count as i32, screen_w, screen_h);
+        let idx = self.count;
+        self.wins[idx] = DesktopWindow { app, x, y, w, h, minimized: false };
+        self.count += 1;
+    }
+
+    /// Toggle minimize if `app` is currently the top focused window; otherwise open/focus it.
+    fn toggle_from_taskbar(&mut self, app: AppIcon, screen_w: i32, screen_h: i32) {
+        if let Some(top) = self.top_visible_idx() {
+            if self.wins[top].app == app {
+                self.wins[top].minimized = true;
+                return;
+            }
+        }
+        self.open_or_focus(app, screen_w, screen_h);
+    }
+
+    fn close(&mut self, idx: usize) {
+        if idx >= self.count {
+            return;
+        }
+        for i in idx..(self.count - 1) {
+            self.wins[i] = self.wins[i + 1];
+        }
+        self.count -= 1;
+    }
+
+    fn hit_test(&self, px: i32, py: i32) -> Option<usize> {
+        for i in (0..self.count).rev() {
+            let win = self.wins[i];
+            if !win.minimized && pt_in(px, py, win.x, win.y, win.w, win.h) {
+                return Some(i);
+            }
+        }
+        None
+    }
+}
+
+/// Live interactive PS/2 mouse + keyboard multi-window desktop session (x86_64 / HP 15-bw094au).
+/// Supports up to 8 simultaneous overlapping windows with Z-order click-to-focus,
+/// real click-and-drag titlebar movement, minimize/close controls, right-click context menu,
+/// Quick Settings flyout, floating GUI Terminal, live System Monitor, working Calculator,
+/// Files sidebar, Clock timezone switcher, Media audio controls, and zero-lag dirty-rect cursor.
 #[cfg(target_arch = "x86_64")]
 pub fn run_live_desktop() {
     let Some(fb) = gfx::info() else { return };
@@ -3358,14 +3502,11 @@ pub fn run_live_desktop() {
     let max_x = w - 1;
     let max_y = h - 1;
 
-    let mut st = DemoState {
-        active_app: None,
-        launchpad_open: false,
-        oobe_stage: None,
-        oobe_spin: 0,
-    };
+    let mut wm = WindowManager::new();
+    let mut launchpad_open = false;
     let mut quick_settings_open = false;
     let mut ctx_menu: Option<(i32, i32)> = None;
+    let mut drag: Option<DragState> = None;
 
     let mut cx = w / 2;
     let mut cy = h / 2;
@@ -3419,72 +3560,54 @@ pub fn run_live_desktop() {
         }
     };
 
-    let render_scene_no_cursor = |st: &DemoState, qs_open: bool, ctx_m: Option<(i32, i32)>| {
+    let render_scene_no_cursor = |wm: &WindowManager, lp_open: bool, qs_open: bool, ctx_m: Option<(i32, i32)>| {
         let cfg = config();
         let mut cv = Canvas { w, h, corners: cfg.corners };
         cv.draw_alpine_wallpaper();
-        if st.launchpad_open {
+
+        if lp_open {
             draw_launchpad_overlay(&mut cv, 256);
             draw_topbar(&mut cv, "Launchpad", &[], 0);
             draw_taskbar(&mut cv, None, true, 0);
         } else {
-            match st.active_app {
-                None => {
-                    draw_topbar(&mut cv, "Lucid", &[], 0);
-                    draw_taskbar(&mut cv, None, false, 0);
-                }
-                Some(AppIcon::Files) => {
-                    draw_files_window(&mut cv, 260, 84, 760, 504, true);
-                    draw_topbar(&mut cv, "Files", &["File", "Edit", "View", "Go"], 0);
-                    draw_taskbar(&mut cv, Some(AppIcon::Files), false, 0);
-                }
-                Some(AppIcon::Prism) => {
-                    draw_prism_window(&mut cv, 230, 88, 820, 488, true);
-                    draw_topbar(&mut cv, "Prism", &["File", "Edit", "View", "History"], 0);
-                    draw_taskbar(&mut cv, Some(AppIcon::Prism), false, 0);
-                }
-                Some(AppIcon::Terminal) => {
-                    draw_terminal_window(&mut cv, 260, 110, 760, 444, true);
-                    draw_topbar(&mut cv, "Terminal", &["Shell", "Edit", "View"], 0);
-                    draw_taskbar(&mut cv, Some(AppIcon::Terminal), false, 0);
-                }
-                Some(AppIcon::Monitor) => {
-                    draw_monitor_window(&mut cv, 260, 108, 760, 452, true);
-                    draw_topbar(&mut cv, "System Monitor", &["Processes", "Memory", "Drivers"], 0);
-                    draw_taskbar(&mut cv, Some(AppIcon::Monitor), false, 0);
-                }
-                Some(AppIcon::Modules) => {
-                    draw_appmgr_window(&mut cv, 260, 114, 760, 444, true);
-                    draw_topbar(&mut cv, "App Manager", &["Bundles", "Packages", "Security"], 0);
-                    draw_taskbar(&mut cv, Some(AppIcon::Modules), false, 0);
-                }
-                Some(AppIcon::Settings) => {
-                    draw_settings_window(&mut cv, 286, 114, 708, 384, true);
-                    draw_topbar(&mut cv, "Settings", &["System", "Display", "Network"], 0);
-                    draw_taskbar(&mut cv, Some(AppIcon::Settings), false, 0);
-                }
-                Some(AppIcon::Media) => {
-                    draw_media_window(&mut cv, 340, 150, 600, 276);
-                    draw_topbar(&mut cv, "Media", &["Playback", "Library"], 0);
-                    draw_taskbar(&mut cv, Some(AppIcon::Media), false, 0);
-                }
-                Some(AppIcon::Calculator) => {
-                    draw_calculator_window(&mut cv, 460, 108, 360, 432);
-                    draw_topbar(&mut cv, "Calculator", &["Mode", "Edit"], 0);
-                    draw_taskbar(&mut cv, Some(AppIcon::Calculator), false, 0);
-                }
-                Some(AppIcon::Clock) => {
-                    draw_clock_window(&mut cv, 360, 154, 560, 286);
-                    draw_topbar(&mut cv, "Clock", &["World", "Timezone"], 0);
-                    draw_taskbar(&mut cv, Some(AppIcon::Clock), false, 0);
-                }
-                Some(AppIcon::Notes) => {
-                    draw_notes_window(&mut cv, 260, 128, 760, 360);
-                    draw_topbar(&mut cv, "Notes", &["File", "Edit"], 0);
-                    draw_taskbar(&mut cv, Some(AppIcon::Notes), false, 0);
+            let top_vis = wm.top_visible_idx();
+            // Draw every open, non-minimized window in Z-order (bottom -> top)
+            for i in 0..wm.count {
+                let win = wm.wins[i];
+                if win.minimized { continue; }
+                let focused = top_vis == Some(i);
+                match win.app {
+                    AppIcon::Files | AppIcon::Trash => draw_files_window(&mut cv, win.x, win.y, win.w, win.h, focused),
+                    AppIcon::Prism      => draw_prism_window(&mut cv, win.x, win.y, win.w, win.h, focused),
+                    AppIcon::Terminal   => draw_terminal_window(&mut cv, win.x, win.y, win.w, win.h, focused),
+                    AppIcon::Monitor    => draw_monitor_window(&mut cv, win.x, win.y, win.w, win.h, focused),
+                    AppIcon::Modules    => draw_appmgr_window(&mut cv, win.x, win.y, win.w, win.h, focused),
+                    AppIcon::Settings   => draw_settings_window(&mut cv, win.x, win.y, win.w, win.h, focused),
+                    AppIcon::Media      => draw_media_window(&mut cv, win.x, win.y, win.w, win.h),
+                    AppIcon::Calculator => draw_calculator_window(&mut cv, win.x, win.y, win.w, win.h),
+                    AppIcon::Clock      => draw_clock_window(&mut cv, win.x, win.y, win.w, win.h),
+                    AppIcon::Notes      => draw_notes_window(&mut cv, win.x, win.y, win.w, win.h),
                 }
             }
+
+            let focused_app = wm.focused_app();
+            let (tb_name, tb_menus): (&str, &[&str]) = match focused_app {
+                Some(AppIcon::Files) | Some(AppIcon::Trash) => ("Files", &["File", "Edit", "View", "Go"]),
+                Some(AppIcon::Prism)      => ("Prism", &["File", "Edit", "View", "History"]),
+                Some(AppIcon::Terminal)   => ("Terminal", &["Shell", "Edit", "View"]),
+                Some(AppIcon::Monitor)    => ("System Monitor", &["Processes", "Memory", "Drivers"]),
+                Some(AppIcon::Modules)    => ("App Manager", &["Bundles", "Packages", "Security"]),
+                Some(AppIcon::Settings)   => ("Settings", &["System", "Display", "Network"]),
+                Some(AppIcon::Media)      => ("Media", &["Playback", "Library"]),
+                Some(AppIcon::Calculator) => ("Calculator", &["Mode", "Edit"]),
+                Some(AppIcon::Clock)      => ("Clock", &["World", "Timezone"]),
+                Some(AppIcon::Notes)      => ("Notes", &["File", "Edit"]),
+                None                      => ("Lucid", &[]),
+            };
+            draw_topbar(&mut cv, tb_name, tb_menus, 0);
+            draw_taskbar(&mut cv, focused_app, false, 0);
         }
+
         if qs_open {
             draw_quick_settings_flyout(&mut cv);
         } else {
@@ -3497,12 +3620,13 @@ pub fn run_live_desktop() {
     };
 
     set_pointer(cx, cy, false);
-    render_scene_no_cursor(&st, quick_settings_open, ctx_menu);
+    render_scene_no_cursor(&wm, launchpad_open, quick_settings_open, ctx_menu);
     save_and_draw_cursor(cx, cy, &mut saved_bg, &mut saved_x, &mut saved_y);
 
     loop {
         let mut moved = false;
         let mut left_clicked = false;
+        let mut left_released = false;
         let mut right_clicked = false;
         let mut cur_left = prev_left;
         let mut cur_right = prev_right;
@@ -3512,11 +3636,13 @@ pub fn run_live_desktop() {
         while let Some(ev) = crate::arch::ps2_poll_event() {
             match ev {
                 crate::arch::Ps2Event::Key(k) => {
-                    if st.active_app == Some(AppIcon::Terminal) {
+                    if wm.focused_app() == Some(AppIcon::Terminal) && !launchpad_open {
                         match k {
                             27 => {
-                                st.active_app = None;
-                                scene_dirty = true;
+                                if let Some(top) = wm.top_visible_idx() {
+                                    wm.close(top);
+                                    scene_dirty = true;
+                                }
                             }
                             b'\r' | b'\n' => {
                                 let mut cmd_copy = [0u8; 64];
@@ -3529,7 +3655,9 @@ pub fn run_live_desktop() {
                                 }
                                 let s = core::str::from_utf8(&cmd_copy[..clen]).unwrap_or("");
                                 if gui_term_exec(s) {
-                                    st.active_app = None;
+                                    if let Some(top) = wm.top_visible_idx() {
+                                        wm.close(top);
+                                    }
                                 }
                                 scene_dirty = true;
                             }
@@ -3552,17 +3680,19 @@ pub fn run_live_desktop() {
                             _ => {}
                         }
                     } else if k == 27 || k == 3 {
-                        if ctx_menu.is_some() {
+                        if drag.is_some() {
+                            drag = None;
+                        } else if ctx_menu.is_some() {
                             ctx_menu = None;
                             scene_dirty = true;
                         } else if quick_settings_open {
                             quick_settings_open = false;
                             scene_dirty = true;
-                        } else if st.launchpad_open {
-                            st.launchpad_open = false;
+                        } else if launchpad_open {
+                            launchpad_open = false;
                             scene_dirty = true;
-                        } else if st.active_app.is_some() {
-                            st.active_app = None;
+                        } else if let Some(top) = wm.top_visible_idx() {
+                            wm.close(top);
                             scene_dirty = true;
                         } else {
                             exit_gui = true;
@@ -3577,6 +3707,7 @@ pub fn run_live_desktop() {
                         moved = true;
                     }
                     if left && !cur_left { left_clicked = true; }
+                    if !left && cur_left { left_released = true; }
                     if right && !cur_right { right_clicked = true; }
                     if left != cur_left || right != cur_right {
                         cur_left = left;
@@ -3588,7 +3719,7 @@ pub fn run_live_desktop() {
         }
 
         if exit_gui { break; }
-        if !moved && !left_clicked && !right_clicked && !scene_dirty {
+        if !moved && !left_clicked && !left_released && !right_clicked && !scene_dirty {
             core::hint::spin_loop();
             continue;
         }
@@ -3597,8 +3728,28 @@ pub fn run_live_desktop() {
         prev_right = cur_right;
         set_pointer(cx, cy, cur_left);
 
-        // Right-click opens/moves desktop context menu anywhere outside topbar/taskbar
+        // End active titlebar drag when left mouse button is released
+        if left_released || !cur_left {
+            drag = None;
+        }
+
+        // Update dragged window position live while dragging
+        if let Some(d) = drag {
+            if cur_left && d.win_idx < wm.count {
+                let win = &mut wm.wins[d.win_idx];
+                let nx = (cx - d.grab_dx).clamp(-win.w + 96, w - 96);
+                let ny = (cy - d.grab_dy).clamp(TOPBAR_H, TASKBAR_Y - 34);
+                if win.x != nx || win.y != ny {
+                    win.x = nx;
+                    win.y = ny;
+                    scene_dirty = true;
+                }
+            }
+        }
+
+        // Right-click opens desktop context menu
         if right_clicked {
+            drag = None;
             quick_settings_open = false;
             ctx_menu = Some((cx, cy));
             scene_dirty = true;
@@ -3607,7 +3758,7 @@ pub fn run_live_desktop() {
         if left_clicked {
             let mut handled = false;
 
-            // 1. Context menu hit-testing (highest z-order)
+            // 1. Context menu hit-testing
             if let Some((mx, my)) = ctx_menu {
                 let mw = 196;
                 let row_h = 26;
@@ -3617,11 +3768,11 @@ pub fn run_live_desktop() {
                 if pt_in(cx, cy, x, y, mw, mh) {
                     let idx = ((cy - (y + 5)) / row_h).clamp(0, (CTX_ITEMS.len() - 1) as i32) as usize;
                     match idx {
-                        0 => { st.launchpad_open = false; st.active_app = Some(AppIcon::Terminal); }
-                        1 => { st.launchpad_open = false; st.active_app = Some(AppIcon::Files); }
-                        2 => { st.launchpad_open = false; st.active_app = Some(AppIcon::Monitor); }
-                        3 => { st.launchpad_open = false; st.active_app = Some(AppIcon::Modules); }
-                        4 => { st.launchpad_open = false; st.active_app = Some(AppIcon::Settings); }
+                        0 => { launchpad_open = false; wm.open_or_focus(AppIcon::Terminal, w, h); }
+                        1 => { launchpad_open = false; wm.open_or_focus(AppIcon::Files, w, h); }
+                        2 => { launchpad_open = false; wm.open_or_focus(AppIcon::Monitor, w, h); }
+                        3 => { launchpad_open = false; wm.open_or_focus(AppIcon::Modules, w, h); }
+                        4 => { launchpad_open = false; wm.open_or_focus(AppIcon::Settings, w, h); }
                         5 => {
                             let next = if config().wallpaper == WallpaperKind::Violet { WallpaperKind::Obsidian } else { WallpaperKind::Violet };
                             set_wallpaper(next);
@@ -3639,14 +3790,14 @@ pub fn run_live_desktop() {
                 scene_dirty = true;
             }
 
-            // 2. Topbar click -> Top-right opens Quick Settings flyout, Top-left toggles Launchpad
+            // 2. Topbar click
             if !handled && cy < TOPBAR_H {
                 if cx >= w - 220 {
                     quick_settings_open = !quick_settings_open;
                     scene_dirty = true;
                     handled = true;
                 } else if cx <= 110 {
-                    st.launchpad_open = !st.launchpad_open;
+                    launchpad_open = !launchpad_open;
                     quick_settings_open = false;
                     scene_dirty = true;
                     handled = true;
@@ -3683,8 +3834,8 @@ pub fn run_live_desktop() {
                         crate::sysapi::clipboard::set_power_profile(crate::sysapi::clipboard::PowerProfile::Performance);
                     } else if pt_in(cx, cy, fx + 16, fy + 272, 130, 28) {
                         quick_settings_open = false;
-                        st.launchpad_open = false;
-                        st.active_app = Some(AppIcon::Settings);
+                        launchpad_open = false;
+                        wm.open_or_focus(AppIcon::Settings, w, h);
                     } else if pt_in(cx, cy, fx + 158, fy + 272, 130, 28) {
                         drivers::power::reboot();
                     }
@@ -3703,13 +3854,13 @@ pub fn run_live_desktop() {
                 handled = true;
             }
 
-            // 5. Taskbar hit-testing (exact pixel match to draw_taskbar!)
+            // 5. Taskbar hit-testing (multi-window open/focus/minimize toggle)
             if !handled && cy >= TASKBAR_Y {
                 let slot_w = 38;
                 let group_w = 34 + 10 + 6 * slot_w;
                 let x0 = (w - group_w) / 2;
                 if pt_in(cx, cy, x0, TASKBAR_Y + 4, 34, 36) {
-                    st.launchpad_open = !st.launchpad_open;
+                    launchpad_open = !launchpad_open;
                     scene_dirty = true;
                     handled = true;
                 } else {
@@ -3724,8 +3875,8 @@ pub fn run_live_desktop() {
                     let mut bx = x0 + 46;
                     for &ic in pinned.iter() {
                         if pt_in(cx, cy, bx, TASKBAR_Y + 2, 34, 38) {
-                            st.launchpad_open = false;
-                            st.active_app = Some(ic);
+                            launchpad_open = false;
+                            wm.toggle_from_taskbar(ic, w, h);
                             scene_dirty = true;
                             handled = true;
                             break;
@@ -3736,7 +3887,7 @@ pub fn run_live_desktop() {
             }
 
             // 6. Launchpad 5x2 grid hit-testing
-            if !handled && st.launchpad_open {
+            if !handled && launchpad_open {
                 let apps = [
                     AppIcon::Files, AppIcon::Prism, AppIcon::Terminal, AppIcon::Monitor, AppIcon::Modules,
                     AppIcon::Settings, AppIcon::Media, AppIcon::Calculator, AppIcon::Clock, AppIcon::Notes,
@@ -3754,46 +3905,57 @@ pub fn run_live_desktop() {
                         break;
                     }
                 }
-                st.launchpad_open = false;
+                launchpad_open = false;
                 if let Some(ic) = hit_app {
-                    st.active_app = Some(ic);
+                    wm.open_or_focus(ic, w, h);
                 }
                 scene_dirty = true;
                 handled = true;
             }
 
-            // 7. In-Window controls & close buttons for EVERY app!
-            if !handled {
-                if let Some(app) = st.active_app {
-                    let close_box = match app {
-                        AppIcon::Files      => (260 + 760 - 35, 84, 35, 32),
-                        AppIcon::Prism      => (230 + 820 - 35, 88, 35, 32),
-                        AppIcon::Terminal   => (260 + 760 - 35, 110, 35, 32),
-                        AppIcon::Monitor    => (260 + 760 - 35, 108, 35, 32),
-                        AppIcon::Modules    => (260 + 760 - 35, 114, 35, 32),
-                        AppIcon::Settings   => (286 + 708 - 35, 114, 35, 32),
-                        AppIcon::Media      => (340 + 600 - 35, 150, 35, 32),
-                        AppIcon::Calculator => (460 + 360 - 35, 108, 35, 32),
-                        AppIcon::Clock      => (360 + 560 - 35, 154, 35, 32),
-                        AppIcon::Notes      => (260 + 760 - 35, 128, 35, 32),
-                    };
-                    if pt_in(cx, cy, close_box.0, close_box.1, close_box.2, close_box.3) {
-                        st.active_app = None;
+            // 7. Multi-Window Z-order hit-testing, Titlebar Drag, Minimize/Close & Window-Relative Controls!
+            if !handled && !launchpad_open {
+                if let Some(hit_idx) = wm.hit_test(cx, cy) {
+                    let was_top = wm.top_visible_idx() == Some(hit_idx);
+                    let idx = wm.raise(hit_idx);
+                    if !was_top {
                         scene_dirty = true;
+                    }
+                    let win = wm.wins[idx];
+
+                    // Close ('X') button: rightmost 35px of titlebar
+                    if pt_in(cx, cy, win.x + win.w - 35, win.y, 35, 36) {
+                        wm.close(idx);
+                        scene_dirty = true;
+                    }
+                    // Minimize ('_') button: 3rd control from right (win.x + win.w - 103 .. -69)
+                    else if pt_in(cx, cy, win.x + win.w - 103, win.y, 34, 36) {
+                        wm.wins[idx].minimized = true;
+                        scene_dirty = true;
+                    }
+                    // Titlebar drag area (left of window control buttons)
+                    else if cy >= win.y && cy < win.y + 36 && cx < win.x + win.w - 103 {
+                        drag = Some(DragState {
+                            win_idx: idx,
+                            grab_dx: cx - win.x,
+                            grab_dy: cy - win.y,
+                        });
                     } else {
-                        match app {
+                        // Window-relative in-app interactive controls (work at ANY dragged x,y!)
+                        match win.app {
                             AppIcon::Settings => {
-                                if pt_in(cx, cy, 818, 174, 76, 26) { set_corners(CornerStyle::Rounded); scene_dirty = true; }
-                                else if pt_in(cx, cy, 898, 174, 76, 26) { set_corners(CornerStyle::Sharp); scene_dirty = true; }
-                                else if pt_in(cx, cy, 818, 220, 76, 42) { set_wallpaper(WallpaperKind::Violet); scene_dirty = true; }
-                                else if pt_in(cx, cy, 898, 220, 76, 42) { set_wallpaper(WallpaperKind::Obsidian); scene_dirty = true; }
+                                let seg_x = win.x + win.w - 176;
+                                let sx = seg_x + 80;
+                                if pt_in(cx, cy, seg_x, win.y + 60, 76, 26) { set_corners(CornerStyle::Rounded); scene_dirty = true; }
+                                else if pt_in(cx, cy, sx, win.y + 60, 76, 26) { set_corners(CornerStyle::Sharp); scene_dirty = true; }
+                                else if pt_in(cx, cy, seg_x, win.y + 106, 76, 42) { set_wallpaper(WallpaperKind::Violet); scene_dirty = true; }
+                                else if pt_in(cx, cy, sx, win.y + 106, 76, 42) { set_wallpaper(WallpaperKind::Obsidian); scene_dirty = true; }
                             }
-                            AppIcon::Files => {
-                                // Clickable sidebar folders at x=268..408, y=128 + idx*24
-                                for idx in 0..FILES_DIRS.len() {
-                                    let sy = 84 + 48 + (idx as i32) * 24 - 4;
-                                    if pt_in(cx, cy, 268, sy, 140, 24) {
-                                        *FILES_DIR_IDX.lock() = idx;
+                            AppIcon::Files | AppIcon::Trash => {
+                                for didx in 0..FILES_DIRS.len() {
+                                    let sy = win.y + 48 + (didx as i32) * 24 - 4;
+                                    if pt_in(cx, cy, win.x + 8, sy, 140, 24) {
+                                        *FILES_DIR_IDX.lock() = didx;
                                         scene_dirty = true;
                                         break;
                                     }
@@ -3807,12 +3969,12 @@ pub fn run_live_desktop() {
                                     ["1",  "2",   "3", "+"],
                                     ["0",  ".",   "DEL", "="],
                                 ];
-                                let disp_x = 460 + 16;
-                                let disp_w = 360 - 32;
+                                let disp_x = win.x + 16;
+                                let disp_w = win.w - 32;
                                 let gap = 8;
                                 let bw = (disp_w - gap * 3) / 4;
                                 let bh = 46;
-                                let ky0 = 108 + 46 + 94;
+                                let ky0 = win.y + 46 + 94;
                                 for (r, row) in KEYS.iter().enumerate() {
                                     for (c, &lbl) in row.iter().enumerate() {
                                         let bx = disp_x + (c as i32) * (bw + gap);
@@ -3825,8 +3987,8 @@ pub fn run_live_desktop() {
                                 }
                             }
                             AppIcon::Media => {
-                                let py = 150 + 276 - 62;
-                                let x_end = 340 + 600;
+                                let py = win.y + win.h - 62;
+                                let x_end = win.x + win.w;
                                 if pt_in(cx, cy, x_end - 224, py + 24, 46, 24) {
                                     let v = drivers::audio::snapshot().volume_pct.saturating_sub(10);
                                     drivers::audio::set_volume(v);
@@ -3844,11 +4006,10 @@ pub fn run_live_desktop() {
                                 }
                             }
                             AppIcon::Clock => {
-                                // Clickable timezone cards on right half of Clock window
-                                let rx = 360 + 18 + 248 + 16;
-                                let rw = 560 - 248 - 52;
+                                let rx = win.x + 18 + 248 + 16;
+                                let rw = win.w - 248 - 52;
                                 for (i, tz_item) in crate::sysapi::timezone::TIMEZONES.iter().take(4).enumerate() {
-                                    let ry = 154 + 50 + (i as i32) * 52;
+                                    let ry = win.y + 50 + (i as i32) * 52;
                                     if pt_in(cx, cy, rx, ry, rw, 46) {
                                         let _ = crate::sysapi::timezone::set_timezone(tz_item.id);
                                         scene_dirty = true;
@@ -3857,7 +4018,6 @@ pub fn run_live_desktop() {
                                 }
                             }
                             AppIcon::Monitor => {
-                                // Clicking anywhere inside Monitor refreshes live telemetry snapshot
                                 scene_dirty = true;
                             }
                             _ => {}
@@ -3870,7 +4030,7 @@ pub fn run_live_desktop() {
         if exit_gui { break; }
 
         if scene_dirty {
-            render_scene_no_cursor(&st, quick_settings_open, ctx_menu);
+            render_scene_no_cursor(&wm, launchpad_open, quick_settings_open, ctx_menu);
             save_and_draw_cursor(cx, cy, &mut saved_bg, &mut saved_x, &mut saved_y);
         } else {
             restore_cursor_bg(&saved_bg, saved_x, saved_y);

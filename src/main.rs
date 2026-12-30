@@ -36,7 +36,7 @@ pub extern "C" fn _start() -> ! {
 pub extern "C" fn kmain(boot_arg: usize) -> ! {
     gfx::init();
 
-    kprintln!("Lucid Kernel 0.18.0 ({})", arch::ARCH_NAME);
+    kprintln!("Lucid Kernel 0.19.0 ({})", arch::ARCH_NAME);
 
     time::init();
     arch::report_boot_state(boot_arg);
@@ -106,7 +106,7 @@ fn panic(info: &PanicInfo) -> ! {
     }
 
     kprintln!("\n============================================================");
-    kprintln!("[KERNEL PANIC] Lucid Kernel 0.18.0 ({})", arch::ARCH_NAME);
+    kprintln!("[KERNEL PANIC] Lucid Kernel 0.19.0 ({})", arch::ARCH_NAME);
     kprintln!("[KERNEL PANIC] Reason   : {}", msg_buf.as_str());
     kprintln!("[KERNEL PANIC] Location : {}", loc_buf.as_str());
     kprintln!("[KERNEL PANIC] Signature: {:#018x} | CPU0 halted.", LUCID_CREATOR_MAGIC);
