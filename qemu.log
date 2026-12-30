@@ -1,0 +1,201 @@
+Lucid Kernel 0.19.0 (AArch64)
+[boot] Exception Level : EL1
+[boot] DTB Pointer     : 0x0000000048000000
+[boot] DTB Magic       : OK (0xd00dfeed)
+[PASS] Driver Stack      : 200 registered (52 live hardware, 148 standby)
+[PASS] System APIs       : notifyd (3 msgs) | locationd | clockd (IST) | diskd (4 vols) | pasteboardd | powerd
+[PASS] App Manager       : 10 proprietary .lap bundles | 6 signed .lpk images ready
+[PASS] Core Subsystems   : clock=62500000 Hz | vfs=21 nodes | fb=qemu-ramfb | input=ready
+[PASS] PMM & 4KB VMM     : VA 0x100000042 -> PA 0x408a0042 (251/256 pages free)
+[darwin-svc] Hello from Lucid Darwin BSD write(1)!
+[PASS] Darwin Mach traps : task_self_trap=3 mach_reply_port=4
+[PASS] Darwin BSD trap   : getpid=0 write_bytes=51
+[PASS] Linux SVC trap    : getpid=0
+[el0-darwin] Hello from genuine EL0 userspace!
+[PASS] EL0 -> EL1 Return : Darwin exit(0) from EL0 (SPSR=0x3c0)
+[init] gumballd online (pid=1, ipc_port=2)
+[PASS] Gumball Bootstrap : registered 'org.lucid.gumball.bootstrap'
+[ OK ] Started org.lucid.deviced        (pid=2 , port=6 ) - Hotplug & Hardware Device Tree Manager
+[ OK ] Started org.lucid.syslogd        (pid=3 , port=7 ) - Kernel & Userspace Structured Ring Logger
+[ OK ] Started org.lucid.powerd         (pid=4 , port=8 ) - Power Policy, Thermal & Battery Manager
+[ OK ] Started org.lucid.clockd         (pid=5 , port=9 ) - Kernel RTC, Timezone DB & NTP Sync
+[ OK ] Started org.lucid.vfsd           (pid=6 , port=10) - Virtual Filesystem & Automounter
+[ OK ] Started org.lucid.diskd          (pid=7 , port=11) - Disk Utility, GPT & SMART Health Broker
+[ OK ] Started org.lucid.netd           (pid=8 , port=12) - TCP/IPv4/v6 Stack, DHCP & Routing Daemon
+[ OK ] Started org.lucid.firewalld      (pid=9 , port=13) - Stateful Packet Filter & Sandbox Rules
+[ OK ] Started org.lucid.mdnsd          (pid=10, port=14) - mDNS / Bonjour Local Service Discovery
+[ OK ] Started org.lucid.wifid          (pid=11, port=15) - 802.11ax/ac Supplicant & Roaming Service
+[ OK ] Started org.lucid.bluetoothd     (pid=12, port=16) - Bluetooth 5.3 HCI, A2DP & BLE GATT
+[ OK ] Started org.lucid.locationd      (pid=13, port=17) - GNSS & Wi-Fi Geolocation Services API
+[ OK ] Started org.lucid.audiod         (pid=14, port=18) - Low-Latency 48kHz PCM Audio Mixer
+[ OK ] Started org.lucid.displayd       (pid=15, port=19) - KMS / Framebuffer & Display Mode Daemon
+[ OK ] Started org.lucid.compositor     (pid=16, port=20) - Frosted-Glass Desktop Window Compositor
+[ OK ] Started org.lucid.fontd          (pid=17, port=21) - Lucid Sans Typeface & Glyph Cache Server
+[ OK ] Started org.lucid.inputd         (pid=18, port=22) - HID Keyboard, Pointer & Gesture Broker
+[ OK ] Started org.lucid.pasteboardd    (pid=19, port=23) - System Clipboard & Drag-Drop IPC Broker
+[ OK ] Started org.lucid.notifyd        (pid=20, port=24) - Notification Center & DND Dispatcher
+[ OK ] Started org.lucid.securityd      (pid=21, port=25) - Sandbox, Seatbelt & Entitlements Broker
+[ OK ] Started org.lucid.keychaind      (pid=22, port=26) - Encrypted Keychain & Enclave Agent
+[ OK ] Started org.lucid.authd          (pid=23, port=27) - Local PAM & Biometric Authentication
+[ OK ] Started org.lucid.spotlightd     (pid=24, port=28) - VFS Metadata & Launchpad App Indexer
+[ OK ] Started org.lucid.camerad        (pid=25, port=29) - CSI-2 / UVC Camera ISP Pipeline Broker
+[ OK ] Started org.lucid.sensord        (pid=26, port=30) - IMU, Ambient Light & Proximity Fusion
+[ OK ] Started org.lucid.cupsd          (pid=27, port=31) - IPP / AirPrint Spooler & Queue Manager
+[ OK ] Started org.lucid.crond          (pid=28, port=32) - Periodic Maintenance & Job Scheduler
+[ OK ] Started org.lucid.accessibilityd (pid=29, port=33) - Voice, Contrast & Assistive Tech Broker
+[ OK ] Started org.lucid.backupd        (pid=30, port=34) - Incremental Local Snapshot Service
+[ OK ] Started org.lucid.netbiosd       (pid=31, port=35) - SMB / Local File Sharing Discovery
+[ OK ] Started org.lucid.updated        (pid=32, port=36) - OTA Delta & .lkx Package Update Service
+[ OK ] Started org.lucid.telemetryd     (pid=33, port=37) - Local Performance & Thermal Telemetry
+[ OK ] Started org.lucid.crashd         (pid=34, port=38) - DFU Recovery & Fault Dump Archiver
+[PASS] Gumball Services  : 34 background daemons online
+[kmod] loaded native .lkx 'lucid_fb.lkx' (abi=v1, arch=1, bound_syms=4)
+[lucid-lkx] lucid_fb.lkx init() OK
+[lucid-dev] registered device: lucid-display0
+[PASS] Native Loader     : .lbin + .llib + .lkx ready
+[kmod] loaded Linux .ko 'virtio_net.ko' (machine=0xb7, sections=4, bound_kpi_syms=3)
+[linux-ko] virtio_net.ko compat init OK
+[kmod] loaded Darwin .kext 'UnifiedRed.kext' (cputype=0x100000c, filetype=0xb, bound_kpi_syms=4)
+[darwin-kext] UnifiedRed.kext compat start OK
+
+Gumball Shell (gsh) 0.19.0 - type 'help' for commands.
+gumball# services
+org.lucid.gumballd     pid=1  port=2  Running Root Init & Mach IPC Bootstrap Supervisor
+org.lucid.deviced      pid=2  port=6  Running Hotplug & Hardware Device Tree Manager
+org.lucid.syslogd      pid=3  port=7  Running Kernel & Userspace Structured Ring Logger
+org.lucid.powerd       pid=4  port=8  Running Power Policy, Thermal & Battery Manager
+org.lucid.clockd       pid=5  port=9  Running Kernel RTC, Timezone DB & NTP Sync
+org.lucid.vfsd         pid=6  port=10 Running Virtual Filesystem & Automounter
+org.lucid.diskd        pid=7  port=11 Running Disk Utility, GPT & SMART Health Broker
+org.lucid.netd         pid=8  port=12 Running TCP/IPv4/v6 Stack, DHCP & Routing Daemon
+org.lucid.firewalld    pid=9  port=13 Running Stateful Packet Filter & Sandbox Rules
+org.lucid.mdnsd        pid=10 port=14 Running mDNS / Bonjour Local Service Discovery
+org.lucid.wifid        pid=11 port=15 Running 802.11ax/ac Supplicant & Roaming Service
+org.lucid.bluetoothd   pid=12 port=16 Running Bluetooth 5.3 HCI, A2DP & BLE GATT
+org.lucid.locationd    pid=13 port=17 Running GNSS & Wi-Fi Geolocation Services API
+org.lucid.audiod       pid=14 port=18 Running Low-Latency 48kHz PCM Audio Mixer
+org.lucid.displayd     pid=15 port=19 Running KMS / Framebuffer & Display Mode Daemon
+org.lucid.compositor   pid=16 port=20 Running Frosted-Glass Desktop Window Compositor
+org.lucid.fontd        pid=17 port=21 Running Lucid Sans Typeface & Glyph Cache Server
+org.lucid.inputd       pid=18 port=22 Running HID Keyboard, Pointer & Gesture Broker
+org.lucid.pasteboardd  pid=19 port=23 Running System Clipboard & Drag-Drop IPC Broker
+org.lucid.notifyd      pid=20 port=24 Running Notification Center & DND Dispatcher
+org.lucid.securityd    pid=21 port=25 Running Sandbox, Seatbelt & Entitlements Broker
+org.lucid.keychaind    pid=22 port=26 Running Encrypted Keychain & Enclave Agent
+org.lucid.authd        pid=23 port=27 Running Local PAM & Biometric Authentication
+org.lucid.spotlightd   pid=24 port=28 Running VFS Metadata & Launchpad App Indexer
+org.lucid.camerad      pid=25 port=29 Running CSI-2 / UVC Camera ISP Pipeline Broker
+org.lucid.sensord      pid=26 port=30 Running IMU, Ambient Light & Proximity Fusion
+org.lucid.cupsd        pid=27 port=31 Running IPP / AirPrint Spooler & Queue Manager
+org.lucid.crond        pid=28 port=32 Running Periodic Maintenance & Job Scheduler
+org.lucid.accessibilityd pid=29 port=33 Running Voice, Contrast & Assistive Tech Broker
+org.lucid.backupd      pid=30 port=34 Running Incremental Local Snapshot Service
+org.lucid.netbiosd     pid=31 port=35 Running SMB / Local File Sharing Discovery
+org.lucid.updated      pid=32 port=36 Running OTA Delta & .lkx Package Update Service
+org.lucid.telemetryd   pid=33 port=37 Running Local Performance & Thermal Telemetry
+org.lucid.crashd       pid=34 port=38 Running DFU Recovery & Fault Dump Archiver
+Total running services: 34
+gumball# notify
+[notifyd] Notification Center (DND=false):
+  #1  [gumballd] System Ready - 34 background daemons online (Low)
+  #2  [wifid   ] Connected to LucidWi-Fi - 5 GHz WPA3-SAE (192.168.1.42) (Normal)
+  #3  [diskd   ] Volumes Mounted - LucidRoot (240 GiB) & UserData verified (Low)
+gumball# location
+[locationd] enabled=true | perm='While Using' | provider=WifiTriangulation | lat=25.372000 lon=85.991000 | alt=44m | acc=+-12m | sats=11
+gumball# tz
+[clockd] Asia/Kolkata (IST, UTC+5:30) | Local 2026-12-30 11:42:12 | NTP=true (time.lucid.os)
+gumball# diskutil
+[diskd] Block Devices & Volumes:
+  /dev/disk0  Lucid NVMe SSD 256GB   PCIe Gen4 x4 GPT   262144 MiB  SMART=PASSED
+  /dev/disk1  VirtIO Block Volume    VirtIO-MMIO  GPT    32768 MiB  SMART=PASSED
+  /dev/disk2  Lucid Early RamFS      RAM          Raw       16 MiB  SMART=OK
+  /dev/disk3  ZRAM Compressed Swap   RAM-LZ4      Swap     512 MiB  SMART=OK
+    disk0s1  EFI            FAT32  /boot/efi      48/512    MiB  [mounted]
+    disk0s2  LucidRoot      APFS   /           14280/245760 MiB  [mounted]
+    disk0s3  LucidRecovery  APFS   /recovery    1120/8192   MiB  [unmounted]
+    disk1s1  UserData       ext4   /home        4310/32768  MiB  [mounted]
+    disk2s0  RamFS          ramfs  /run            2/16     MiB  [mounted]
+gumball# pmset
+[powerd] profile=Balanced | battery=92% | ac=true | cpu_temp=41C | brightness=80%
+gumball# wifi
+[wifid] wlan0 | state=Connected | ssid=LucidWi-Fi | ip=192.168.1.42 | reg=IN | tx=128 rx=384
+gumball# bt
+[bluetoothd] hci0 (Lucid-Host) | enabled=true | connected=2
+  [0] Lucid Pods Pro   A4:83:E7:11:22:33  A2DP/AVRCP  88%  paired=true conn=true
+  [1] Keychron K2      DC:2C:26:44:55:66  HID-Host    94%  paired=true conn=true
+  [2] MX Master 3S     E8:9E:B4:77:88:99  BLE-HOGP    72%  paired=true conn=false
+  [3] Redmi Note 7     64:CC:2E:AA:BB:CC  OBEX/PAN    65%  paired=false conn=false
+gumball# audio
+[audiod] sink='VirtIO-Sound Stereo Out' | vol=74% | muted=false | 48000Hz/2ch/24b | streams=1 | frames=256
+gumball# neofetch
+
+                     [38;2;167;139;250mlucid[38;2;244;245;247m@[38;2;167;139;250mgumball[0m
+  [38;2;240;244;248m      _.._      [0m   [38;2;118;87;255m-------------[0m
+  [38;2;240;244;248m    .' .-'`     [0m   [38;2;167;139;250mOS:[38;2;244;245;247m Lucid 0.19.0 AArch64
+  [38;2;200;220;244m   /  /         [0m   [38;2;167;139;250mKernel:[38;2;244;245;247m Lucid 0.19.0
+  [38;2;200;220;244m   |  |         [0m   [38;2;167;139;250mUptime:[38;2;244;245;247m 4.262s (62.5 MHz)
+  [38;2;167;139;250m   \  '.___.;   [0m   [38;2;167;139;250mFormats:[38;2;244;245;247m .lkx / .llib / .lbin
+  [38;2;167;139;250m    '._  _.'    [0m   [38;2;167;139;250mDrivers:[38;2;244;245;247m 200 (52 live)
+  [38;2;118;87;255m       ``       [0m   [38;2;167;139;250mMemory:[38;2;244;245;247m 20 KiB / 1024 KiB
+                     [38;2;167;139;250mDisplay:[38;2;244;245;247m 1280x720 (qemu-ramfb)
+                     [38;2;167;139;250mVFS/IPC:[38;2;244;245;247m 21 nodes, 39 ports
+                     [48;2;118;87;255m   [0m[48;2;167;139;250m   [0m[48;2;118;217;235m   [0m[48;2;240;244;248m   [0m[48;2;92;184;120m   [0m[0m
+
+gumball# bootanim 1
+[desktop] Boot animation 1 (Orbital) complete.
+gumball# bootanim 2
+[desktop] Boot animation 2 (Textstart) complete.
+gumball# oobe
+[desktop] Lucid OOBE active.
+gumball# gui
+[desktop] Returned to gsh (Esc).
+gumball# launchpad
+[desktop] Launchpad (10 apps) active.
+gumball# files
+[desktop] Files app active.
+gumball# prism
+[desktop] Prism browser active.
+gumball# calc
+[desktop] Calculator app active.
+gumball# clock
+[desktop] Clock app active.
+gumball# notes
+[desktop] Notes app active.
+gumball# media
+[desktop] Media app active.
+gumball# corners sharp
+[settings] Window corners set to Sharp.
+gumball# settings
+[desktop] Settings active.
+gumball# lpm list
+[appmgrd] Installed Proprietary .lap Bundles:
+  /Applications/Files.lap          com.lucid.files        v0.11.0   8.4 MB  [Verified]
+  /Applications/Prism.lap          com.lucid.prism        v0.11.0  14.2 MB  [Verified]
+  /Applications/Terminal.lap       com.lucid.terminal     v0.11.0   3.8 MB  [Verified]
+  /Applications/Monitor.lap        com.lucid.monitor      v0.11.0   5.2 MB  [Verified]
+  /Applications/Modules.lap        com.lucid.modules      v0.11.0   4.1 MB  [Verified]
+  /Applications/Settings.lap       com.lucid.settings     v0.11.0   7.6 MB  [Verified]
+  /Applications/Media.lap          com.lucid.media        v0.11.0   9.8 MB  [Verified]
+  /Applications/Calculator.lap     com.lucid.calculator   v0.11.0   2.9 MB  [Verified]
+  /Applications/Clock.lap          com.lucid.clock        v0.11.0   3.4 MB  [Verified]
+  /Applications/Notes.lap          com.lucid.notes        v0.11.0   4.6 MB  [Verified]
+[appmgrd] Available .lpk Installer Packages (/home/lucid/Downloads):
+  LucidStudio.lpk    -> LucidStudio.lap    v2.4.0  LUCD-RSA4096-9F4A  installed=false
+  CosmosCanvas.lpk   -> CosmosCanvas.lap   v1.8.2  LUCD-RSA4096-3C1E  installed=false
+  WaveEdit.lpk       -> WaveEdit.lap       v1.1.0  LUCD-RSA4096-7B22  installed=false
+  VoidCAD.lpk        -> VoidCAD.lap        v3.0.1  LUCD-RSA4096-E019  installed=false
+  KryptVault.lpk     -> KryptVault.lap     v1.5.0  LUCD-RSA4096-44D0  installed=false
+  PulseIDE.lpk       -> PulseIDE.lap       v2.0.0  LUCD-RSA4096-A811  installed=false
+gumball# lpm install LucidStudio.lpk
+[appmgrd] Verified & installed Lucid Studio (2.4.0) into /Applications/LucidStudio.lap.
+gumball# lpk
+[appmgrd] Proprietary .lpk Installer UI active.
+gumball# appmgr
+[appmgrd] Lucid App Manager UI active.
+gumball# recovery
+[recovery] Lucid Recovery Mode (DFU) active.
+gumball# tty
+[tty0] Returned to raw framebuffer console.
+gumball# halt
+[gsh] Halting Lucid Kernel cleanly.
+qemu-system-aarch64: terminating on signal 15 from pid 4831 (/usr/bin/bash)
