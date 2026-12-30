@@ -1,6 +1,7 @@
 //! # Display, Linear Framebuffer HAL & Raw Hardware Console (`gfx`)
 
 pub mod compositor;
+pub mod desktop_state;
 pub mod font;
 pub mod icons;
 pub mod moon_sprite;
